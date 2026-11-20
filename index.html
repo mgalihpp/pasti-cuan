@@ -218,9 +218,10 @@ function calcPartners(T,K3,price,upTo){
 }
 
 
+const WSOL="So11111111111111111111111111111111111111112";
 const USDC_MINT="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const WALLETS=[{n:"Wallet utama",a:"By6HpsukcTeVsV6FyBzhQJ2nzdHP46kXaSPtrCGUzoaR",ws:[]},{n:"PDA HawkFi",a:"FRX2rMo5RaNGP5ykNxZAfyrPyyH2LEYTs9reG5u6fsqd",ws:["jaCVEH66z7EkyQxvCYoPd2GX929rbSYmKmH9WXvYgiS"]}];
-const RPCS=["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"];
+const RPCS=["/api/rpc","https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"];
 const COLORS=["#0a84ff","#30d158","#ff9f0a","#ff6482","#64d2ff","#bf5af2"];
 const $=id=>document.getElementById(id);
 const fmt=(n,d=2)=>n==null||isNaN(n)?"--":Number(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -259,11 +260,18 @@ async function rpc(method,params){
   for(const u of RPCS){try{const j=await jget(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});if(j.result!==undefined)return j.result}catch(e){}}
   throw new Error("rpc");
 }
+async function tokenAccts(a){
+  const r=await rpc("getTokenAccountsByOwner",[a,{programId:"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"},{encoding:"jsonParsed"}]);
+  let ws=0,us=0;for(const x of r.value||[]){const i=x.account.data.parsed.info,v=+(i.tokenAmount.uiAmount||0);if(i.mint===WSOL)ws+=v;else if(i.mint===USDC_MINT)us+=v}
+  return {ws,us};
+}
 async function getBal(){try{await Promise.all(WALLETS.map(async w=>{
   const r=await rpc("getBalance",[w.a,{commitment:"confirmed"}]);
-  let ws=0;for(const t of w.ws){try{const b=await rpc("getAccountInfo",[t,{encoding:"jsonParsed",commitment:"confirmed"}]);ws+=+(b.value.data.parsed.info.tokenAmount.uiAmount||0)}catch(_){}}
-  S.bal[w.a]=r.value/1e9+ws;S.ws[w.a]=ws;
-  try{const j=await jget("https://lite-api.jup.ag/ultra/v1/balances/"+w.a);S.usdc[w.a]=+(j[USDC_MINT]?.uiAmount||0)}catch(_){S.usdc[w.a]=S.usdc[w.a]||0}
+  let ws=0,us=S.usdc[w.a]||0;
+  try{const t=await tokenAccts(w.a);ws=t.ws;us=t.us}
+  catch(_){for(const t of w.ws){try{const b=await rpc("getAccountInfo",[t,{encoding:"jsonParsed",commitment:"confirmed"}]);ws+=+(b.value.data.parsed.info.tokenAmount.uiAmount||0)}catch(_){}}
+    try{const j=await jget("https://lite-api.jup.ag/ultra/v1/balances/"+w.a);us=+(j[USDC_MINT]?.uiAmount||0)}catch(_){}}
+  S.bal[w.a]=r.value/1e9+ws;S.ws[w.a]=ws;S.usdc[w.a]=us;
  }));S.ok.rpc=true}catch(e){S.ok.rpc=false}}
 async function getDlmm(){try{await Promise.all(WALLETS.map(async w=>{const j=await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user="+w.a);const t=j.total||{};S.dl[w.a]={pos:+(t.balancesSol||0),fee:+(t.unclaimedFeesSol||0),pnl:+(t.pnlSol||0),n:j.totalPositions||0}}));S.ok.dl=true}catch(e){S.ok.dl=false}}
 const walSol=()=>WALLETS.reduce((s,w)=>s+(S.bal[w.a]||0),0);

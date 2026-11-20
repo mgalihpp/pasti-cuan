@@ -13,6 +13,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node scripts/snapshot.mjs
+        env:
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
       - name: Commit
         run: |
           git config user.name "mgalihpp"

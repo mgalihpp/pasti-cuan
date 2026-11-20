@@ -11,8 +11,16 @@ for(const a of WALLETS){wal+=await rpc(a);const m=await j("https://dlmm.datapi.m
 let price=null;
 try{price=(await j("https://lite-api.jup.ag/price/v3?ids=So11111111111111111111111111111111111111112")).So11111111111111111111111111111111111111112.usdPrice}catch{}
 price=price||mPrice;if(!(price>0))throw new Error("harga tidak ada");
-let wsol=0;for(const a of WSOL_STORAGE){try{const r=await j("https://solana-rpc.publicnode.com",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"getAccountInfo",params:[a,{encoding:"jsonParsed"}]})});wsol+=+(r.result.value.data.parsed.info.tokenAmount.uiAmount||0)}catch{}}
-let usdc=0;for(const a of WALLETS){try{const b=await j("https://lite-api.jup.ag/ultra/v1/balances/"+a);usdc+=+(b[USDC]?.uiAmount||0)}catch{}}
+const RPC_URL=process.env.SOLANA_RPC_URL;
+let wsol=0,usdc=0;
+for(const a of WALLETS){try{
+  if(!RPC_URL)throw 0;
+  const r=await j(RPC_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"getTokenAccountsByOwner",params:[a,{programId:"TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"},{encoding:"jsonParsed"}]})});
+  for(const x of r.result.value){const i=x.account.data.parsed.info,v=+(i.tokenAmount.uiAmount||0);if(i.mint==="So11111111111111111111111111111111111111112")wsol+=v;else if(i.mint===USDC)usdc+=v}
+}catch{
+  try{const b=await j("https://lite-api.jup.ag/ultra/v1/balances/"+a);usdc+=+(b[USDC]?.uiAmount||0)}catch{}
+}}
+if(!RPC_URL)for(const a of WSOL_STORAGE){try{const r=await j("https://solana-rpc.publicnode.com",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"getAccountInfo",params:[a,{encoding:"jsonParsed"}]})});wsol+=+(r.result.value.data.parsed.info.tokenAmount.uiAmount||0)}catch{}}
 const sol=wal+wsol+usdc/price+pos+fee,usd=sol*price;
 const hist=JSON.parse(fs.readFileSync(HIST,"utf8"));
 const trx=fs.existsSync(TRX)?JSON.parse(fs.readFileSync(TRX,"utf8")).rows:[];

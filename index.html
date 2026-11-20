@@ -130,7 +130,7 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
     </div>
     <h2>Grafik</h2>
     <div class="grp"><div class="pad">
-      <div class="seg" id="seg"><button data-k="usd" class="on">USD</button><button data-k="pnlT">PnL</button><button data-k="sol">SOL</button><button data-k="cmp">USD vs SOL</button></div>
+      <div class="seg" id="seg"><button data-k="usd" class="on">USD</button><button data-k="pnlT">PnL $</button><button data-k="pnlS">PnL SOL</button><button data-k="sol">SOL</button><button data-k="cmp">USD vs SOL</button></div>
       <div id="chart"></div>
     </div></div>
     <h2>Wallet</h2>
@@ -368,15 +368,23 @@ function chartCmp(){
   svg.addEventListener("pointerdown",show);svg.addEventListener("pointermove",ev=>{if(ev.pointerType!=="mouse"||ev.buttons===0)show(ev)});
   svg.addEventListener("pointerleave",hide);svg.addEventListener("pointerup",ev=>{if(ev.pointerType!=="mouse")setTimeout(hide,2500)});
 }
+// PnL dalam SOL = saldo SOL dikurangi modal bersih (SOL awal + setoran - penarikan, dihitung pada harga saat transaksi)
+function pnlSol(r){
+  if(!T)return 0;
+  const dep=T.rows.filter(t=>t.tipe!=="Awal"&&t.d<=r.d).reduce((a,t)=>a+t.usd/t.harga,0);
+  return r.sol-T.awal.sol-dep;
+}
+const sSgn=v=>(v>=0?"+":"-")+fmt(Math.abs(v),4)+" SOL";
 function chart(){
   if(ck==="cmp")return chartCmp();
-  const pts=rows.map(r=>r[ck]);const W=420,H=190,pad=8,base=H-pad-18;
+  const val=r=>ck==="pnlS"?pnlSol(r):r[ck];
+  const pts=rows.map(val);const W=420,H=190,pad=8,base=H-pad-18;
   const mn=Math.min(...pts),mx=Math.max(...pts),rg=(mx-mn)||1;
   const x=i=>pad+i*(W-2*pad)/Math.max(pts.length-1,1),y=v=>base-(v-mn)/rg*(H-2*pad-34);
   const d=pts.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" ");
   const area=d+` L${x(pts.length-1)} ${base} L${x(0)} ${base} Z`;
   const col=ck==="sol"?"#bf5af2":(pts[pts.length-1]>=pts[0]?"#30d158":"#ff453a");
-  const lbl=v=>ck==="sol"?fmt(v,2):"$"+fmt(v,0);
+  const lbl=v=>ck==="sol"?fmt(v,2):ck==="pnlS"?(v>=0?"+":"-")+fmt(Math.abs(v),2):"$"+fmt(v,0);
   $("chart").style.position="relative";
   $("chart").innerHTML=`<svg id="csv" viewBox="0 0 ${W} ${H}" style="touch-action:pan-y"><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
   <path d="${area}" fill="url(#g)"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>
@@ -393,9 +401,9 @@ function chart(){
     const r=rows[i];$("cl").setAttribute("x1",x(i));$("cl").setAttribute("x2",x(i));$("cl").setAttribute("opacity","1");
     $("cd").setAttribute("cx",x(i));$("cd").setAttribute("cy",y(pts[i]));
     tt.innerHTML=`<div style="color:var(--mut)">${new Date(r.d).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}${r.auto?" ⚡":""}</div>
-      <div class="num" style="font-weight:700;margin:3px 0">${ck==="sol"?fmt(r.sol,4)+" SOL":usd(r[ck])}</div>
+      <div class="num" style="font-weight:700;margin:3px 0">${ck==="sol"?fmt(r.sol,4)+" SOL":ck==="pnlS"?sSgn(pnlSol(r)):usd(r[ck])}</div>
       <div class="num" style="color:var(--mut)">Saldo ${fmt(r.sol,3)} SOL<br>Harga $${fmt(r.price)}<br>Nilai ${usd(r.usd)}</div>
-      <div class="num ${r.pnlD>=0?"up":"dn"}" style="margin-top:3px">Harian ${r.pnlD==null?"--":sgn(r.pnlD)}<br>Total ${sgn(r.pnlT)}</div>`;
+      <div class="num ${r.pnlD>=0?"up":"dn"}" style="margin-top:3px">Harian ${r.pnlD==null?"--":sgn(r.pnlD)}<br>Total ${sgn(r.pnlT)}<br>PnL SOL ${sSgn(pnlSol(r))}</div>`;
     tt.style.display="block";const w=tt.offsetWidth;let l=x(i)/W*rc.width+10;if(l+w>rc.width)l=x(i)/W*rc.width-w-10;tt.style.left=Math.max(0,l)+"px";
   }
   function hide(){$("cl").setAttribute("opacity","0");tt.style.display="none";$("cd").setAttribute("cx",x(pts.length-1));$("cd").setAttribute("cy",y(pts[pts.length-1]))}

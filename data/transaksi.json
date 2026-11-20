@@ -104,6 +104,14 @@
    "harga": 72.64,
    "saldo": 16.75751,
    "catatan": "Perkiraan: saldo sebelum tarik memakai laporan 18 Nov, harga SOL 20 Nov. Ubah di sini kalau angka sebenarnya beda."
+  },
+  {
+   "d": "2026-11-20",
+   "nama": "Luqman",
+   "tipe": "Tarik semua",
+   "usd": -137.83,
+   "harga": 68.9433,
+   "saldo": 11.585869
   }
  ]
 }

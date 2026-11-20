@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Pasti Cuan | Laporan Harian DLMM</title>
+<style>
+:root{--bg:#0b0f17;--card:#131a26;--card2:#18212f;--line:#222c3d;--tx:#e8edf5;--mut:#8493a8;--up:#2ee59d;--dn:#ff5d73;--ac:#7c8cff;--sol:#9945ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#05070b;color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif}
+#app{max-width:480px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.num{font-variant-numeric:tabular-nums}
+/* ticker */
+.tick{position:sticky;top:0;z-index:20;background:#0a0e15f2;backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top);overflow:hidden;height:calc(38px + env(safe-area-inset-top))}
+.track{display:flex;gap:28px;white-space:nowrap;width:max-content;animation:mq 22s linear infinite;padding:10px 14px;font-size:12.5px}
+.tick:active .track{animation-play-state:paused}
+@keyframes mq{to{transform:translateX(-50%)}}
+.ti{display:flex;gap:7px;align-items:center;color:var(--mut)}
+.ti b{color:var(--tx);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--mut)}
+.live .dot{background:var(--up);box-shadow:0 0 0 0 #2ee59d99;animation:p 1.8s infinite}
+.err .dot{background:var(--dn)}
+@keyframes p{70%{box-shadow:0 0 0 7px #2ee59d00}100%{box-shadow:0 0 0 0 #2ee59d00}}
+.flash-up{animation:fu .8s}.flash-dn{animation:fd .8s}
+@keyframes fu{from{color:var(--up)}}@keyframes fd{from{color:var(--dn)}}
+header{padding:18px 18px 6px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.2px}
+header small{color:var(--mut);font-size:11.5px;display:block;margin-top:2px}
+.pill{font-size:11px;padding:5px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--mut)}
+.hero{margin:10px 16px;padding:20px 18px;border-radius:22px;background:radial-gradient(120% 140% at 0% 0%,#2a2f6b 0%,#161b33 45%,#121826 100%);border:1px solid #2b3354}
+.hero .lbl{font-size:12px;color:#aab4e6}
+.hero .big{font-size:34px;font-weight:700;margin:6px 0 2px;letter-spacing:-.5px}
+.hero .sub{font-size:13px;color:#b9c2e8}
+.chg{display:inline-block;margin-top:12px;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:600}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.chg.up{background:#2ee59d1f}.chg.dn{background:#ff5d731f}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 16px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px}
+.c .l{font-size:11.5px;color:var(--mut)}.c .v{font-size:17px;font-weight:650;margin-top:5px}
+.c .s{font-size:11.5px;color:var(--mut);margin-top:3px}
+h2{font-size:13px;color:var(--mut);font-weight:600;margin:20px 18px 8px;text-transform:uppercase;letter-spacing:.8px}
+.box{margin:0 16px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.seg{display:flex;gap:6px;margin-bottom:8px}
+.seg button{flex:1;padding-left:2px;padding-right:2px;background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:10px;padding:7px 0;font-size:12px}
+.seg button.on{background:var(--ac);border-color:var(--ac);color:#0b0f17;font-weight:700}
+svg{display:block;width:100%}
+.row{display:flex;justify-content:space-between;align-items:center;padding:13px 2px;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.row .a{font-size:14px;font-weight:600}.row .b{font-size:11.5px;color:var(--mut);margin-top:3px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .r{text-align:right}.row .r div:first-child{font-size:14px;font-weight:600}.row .r div:last-child{font-size:11.5px;margin-top:3px}
+.av{width:36px;height:36px;border-radius:12px;background:var(--card2);display:grid;place-items:center;font-weight:700;margin-right:12px;color:var(--ac)}
+.rl{display:flex;align-items:center}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;background:#0d121bf5;backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:30}
+nav button{flex:1;background:none;border:0;color:var(--mut);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0}
+nav button.on{color:var(--tx)}nav svg{width:22px;height:22px}
+nav button.on svg{stroke:var(--ac)}
+.tab{display:none}.tab.on{display:block}
+label{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px}
+input,textarea{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:12px;font-size:16px;font-family:inherit}
+.btn{width:100%;margin-top:14px;background:var(--ac);color:#0b0f17;border:0;border-radius:12px;padding:13px;font-weight:700;font-size:15px}
+.btn.g{background:var(--card2);color:var(--tx);border:1px solid var(--line)}
+.note{font-size:11.5px;color:var(--mut);margin:10px 18px;line-height:1.5}
+.wal{display:flex;justify-content:space-between;font-size:13px;padding:9px 0;border-bottom:1px solid var(--line)}
+.wal:last-child{border:0}.wal span:first-child{color:var(--mut)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="tick" id="tick"><div class="track" id="track"></div></div>
+
+  <section class="tab on" id="t-home">
+    <div id="warn" style="display:none;margin:10px 16px 0;padding:10px 12px;border-radius:12px;background:#ff5d7322;border:1px solid #ff5d7355;font-size:12px;line-height:1.5;color:#ffb3be"></div>
+    <header><div><h1>Pasti Cuan</h1><small>Laporan Harian DLMM Meteora</small></div><span class="pill" id="upd">memuat...</span></header>
+    <div class="hero">
+      <div class="lbl">Total saldo live (wallet + posisi DLMM)</div>
+      <div class="big num" id="hSol">-- SOL</div>
+      <div class="sub num" id="hUsd">≈ $--</div>
+      <span class="chg" id="hChg">menunggu data</span>
+    </div>
+    <div class="grid">
+      <div class="c"><div class="l">Harga SOL</div><div class="v num" id="gPrice">--</div><div class="s" id="gPriceS">live</div></div>
+      <div class="c"><div class="l">Net worth laporan</div><div class="v num" id="gNw">--</div><div class="s" id="gNwS"></div></div>
+      <div class="c" style="grid-column:span 2"><div class="l">PnL total</div><div class="v num" id="gPnl">--</div><div class="s" id="gPnlS"></div></div>
+      
+    </div>
+    <h2>Grafik</h2>
+    <div class="box">
+      <div class="seg" id="seg"><button data-k="usd" class="on">Nilai USD</button><button data-k="pnlT">PnL total</button><button data-k="sol">Saldo SOL</button><button data-k="cmp">USD vs SOL</button></div>
+      <div id="chart"></div>
+    </div>
+    <h2>Wallet</h2>
+    <div class="box" id="wallets"></div>
+    <div class="note">Total live = SOL di wallet utama + PDA HawkFi + nilai posisi DLMM terbuka + fee belum diklaim (data Meteora). Token selain SOL tidak dihitung. Kalau beda dengan angka lpagent di sheet, itu karena waktu pengambilan atau penarikan yang belum tercatat.</div>
+  </section>
+
+  <section class="tab" id="t-daily">
+    <header><div><h1>Riwayat Harian</h1><small>Terbaru di atas, ketuk baris untuk edit</small></div></header>
+    <div class="box" id="list"></div>
+  </section>
+
+  <section class="tab" id="t-partner">
+    <header><div><h1>Partner</h1><small>Bagi hasil sistem unit (per laporan terakhir)</small></div></header>
+    <div class="box" id="plist"></div>
+    <div class="note">Nilai partner dari sheet Partner, dihitung pada laporan terakhir. Belum otomatis mengikuti harga live.</div>
+  </section>
+
+  <section class="tab" id="t-input">
+    <header><div><h1>Input Laporan</h1><small>Koreksi manual</small></div></header>
+    <div class="box">
+      <div class="note" style="margin:0 0 4px">Server mencatat otomatis tiap 08.00 WIB. Baris hari ini selalu live. Form ini untuk koreksi manual (tersimpan di perangkat ini).</div>
+      <label>Tanggal</label><input type="date" id="iD">
+      <label>Saldo / net worth (SOL)</label><input type="number" inputmode="decimal" step="any" id="iS">
+      <label>Harga SOL (USD)</label><input type="number" inputmode="decimal" step="any" id="iP">
+            <label>Setoran (+) / penarikan (-) hari ini, USD (opsional)</label><input type="number" inputmode="decimal" step="any" id="iDep" placeholder="0">
+      <label>Catatan</label><textarea id="iN" rows="2"></textarea>
+      <button class="btn g" id="bFill">Isi dari data live</button>
+      <button class="btn" id="bSave">Simpan di perangkat ini</button>
+      <button class="btn g" id="bDel" style="display:none">Hapus entri tanggal ini</button>
+      <button class="btn g" id="bCopy">Salin baris untuk Google Sheet</button>
+    </div>
+    <div class="note">Entri manual hanya tersimpan di browser perangkat ini. Untuk koreksi permanen, edit data/history.json atau data/setoran.json di repo.</div>
+  </section>
+
+  <nav id="nav">
+    <button data-t="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Beranda</button>
+    <button data-t="daily"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Harian</button>
+    <button data-t="partner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.5 3.3-5.5 6.5-5.5s5.9 2 6.5 5.5"/><path d="M16 5a3.2 3.2 0 0 1 0 6M18 14.8c1.9.7 3 2.4 3.4 5"/></svg>Partner</button>
+    <button data-t="input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Input</button>
+  </nav>
+</div>
+
+<script>
+const DATA = {"rows": [{"d": "2026-10-16", "sol": 3.7765, "price": 105.32, "usd": 397.76, "pnlD": 0, "pnlT": 0, "fee": 0.0, "note": "Modal awal. PnL hari ini $0.00"}, {"d": "2026-10-17", "sol": 3.81307, "price": 103.52, "usd": 394.7290064, "pnlD": -3.0309936, "pnlT": -3.0309936, "fee": 0.07127, "note": "Posisi PEPE/SOL: PnL +0.03657 SOL (+0.97%), liquidity 3.74 SOL"}, {"d": "2026-10-18", "sol": 6.030244, "price": 102.3169, "usd": 616.9958723, "pnlD": 22.26686592, "pnlT": 19.23587232, "fee": 0.3544, "note": "Posisi PEPE/SOL: PnL +0.3007 SOL (+3.86%), liquidity 3.99 SOL"}, {"d": "2026-10-19", "sol": 6.463, "price": 105.14, "usd": 679.51982, "pnlD": 62.52394768, "pnlT": 81.75982, "fee": 0.6943, "note": "Posisi PEPE/SOL: PnL +0.7318 SOL (+2.55%), liquidity 6.36 SOL"}, {"d": "2026-10-20", "sol": 6.7965, "price": 106.76, "usd": 725.59434, "pnlD": 46.07452, "pnlT": 127.83434, "fee": 1.0082, "note": "Posisi PEPE/SOL ditutup. PnL posisi +1.10 SOL (+1.99%), total fee 1.0082 SOL."}, {"d": "2026-10-21", "sol": 7.24, "price": 106.26, "usd": 769.3224, "pnlD": 43.72806, "pnlT": 171.5624, "fee": 1.54, "note": "Posisi PEPE/SOL baru: PnL +0.08204 SOL (+1.15%), liquidity 7.16 SOL."}, {"d": "2026-10-22", "sol": 7.221, "price": 105.35, "usd": 760.73235, "pnlD": -8.59005, "pnlT": 162.97235, "fee": 1.63, "note": "Close Posisi PEPE/SOL. liqudity 7.14 SOL"}, {"d": "2026-10-23", "sol": 7.6675, "price": 104.04, "usd": 797.7267, "pnlD": 36.99435, "pnlT": 199.9667, "fee": 0.4652, "note": "Posisi DOGE/SOL: PnL +0.4578 SOL (+2.12%), liquidity 7.43 SOL"}, {"d": "2026-10-24", "sol": 7.8961, "price": 102.36, "usd": 808.244796, "pnlD": 10.518096, "pnlT": 210.484796, "fee": 0.7103, "note": "Posisi DOGE/SOL: PnL +0.6864 SOL (+1.86%), liquidity 7.64 SOL"}, {"d": "2026-10-25", "sol": 8.22, "price": 102.04, "usd": 838.7688, "pnlD": 30.524004, "pnlT": 241.0088, "fee": 1.2, "note": "Posisi DOGE/SOL, liqudity 8.01 SOL"}, {"d": "2026-10-26", "sol": 8.43, "price": 101.07, "usd": 852.0201, "pnlD": 13.2513, "pnlT": 254.2601, "fee": 1.55, "note": "Saldo dari total net worth wallet (lpagent) 8.43 SOL"}, {"d": "2026-10-27", "sol": 12.72, "price": 100.69, "usd": 1280.7768, "pnlD": 128.7567, "pnlT": 383.0168, "fee": 2.77, "note": "Saldo dari total net worth wallet (lpagent) 12.72 SOL, sudah termasuk setoran Salman dan Hafis 2.9649 SOL"}, {"d": "2026-10-28", "sol": 12.788673077962551, "price": 101.0821182126997, "usd": 1292.706164, "pnlD": 11.92936385, "pnlT": 394.9461639, "fee": 3.25352791396109, "note": "Net worth 12.789 SOL: posisi DOGE/SOL 12.660 + fee belum klaim 0.017 + rent posisi 0.042 + saldo wallet 0.058 + DOGE di wallet 0.012. PnL realized kemarin +0.449 SOL dari 52 posisi (38 profit). Pool sama dengan kemarin (DOGE/SOL)."}, {"d": "2026-10-29", "sol": 12.85186951, "price": 102.18913734297894, "usd": 1313.321458, "pnlD": 20.61529462, "pnlT": 415.5614585, "fee": 3.693419059116155, "note": "Net worth 12.852 SOL: posisi DOGE/SOL 12.729 + fee belum klaim 0.010 + rent posisi 0.042 + saldo wallet 0.071. PnL realized kemarin +0.186 SOL dari 46 posisi (24 profit)."}, {"d": "2026-10-30", "sol": 13.124561758122482, "price": 92.85, "usd": 1218.615559, "pnlD": -94.70589923, "pnlT": 320.8555592, "fee": 3.9714477806409234, "note": "Net worth 13.125 SOL: posisi DOGE/SOL 12.898 + fee belum klaim 0.115 + rent posisi 0.042 + saldo wallet 0.063 + USDC 0.007. PnL realized kemarin +0.106 SOL dari 39 posisi (24 profit). Pool sama dengan kemarin (DOGE/SOL)."}, {"d": "2026-10-31", "sol": 13.343513, "price": 96.21949683697916, "usd": 1283.906107, "pnlD": 65.29054766, "pnlT": 386.1461069, "fee": 0.3081, "note": "Net worth 13.344 SOL: posisi DOGE/SOL 13.111 + fee belum klaim 0.002 + rent posisi 0.042 + saldo wallet 0.139 + DOGE di wallet 0.043 + USDC 0.007. PnL realized kemarin +0.181 SOL dari 21 posisi (12 profit). Pindah pool: posisi aktif sekarang DOGE/SOL bin step 25 (4n9rkp...), sebelumnya DOGE/SOL bin step 10 (4tdi...), jadi fee kumulatif pool baru mulai dari 0. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-01", "sol": 13.994646071576703, "price": 95.33050518356625, "usd": 1334.11668, "pnlD": 50.21057297, "pnlT": 436.3566799, "fee": 0.987, "note": "Net worth 13.995 SOL: posisi DOGE/SOL 13.797 + fee belum klaim 0.002 + rent posisi 0.042 + saldo wallet 0.147 + USDC 0.007. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini masih 0 karena belum ada posisi tertutup. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-02", "sol": 14.14162, "price": 94.64660483128203, "usd": 1338.45632, "pnlD": 4.339639946, "pnlT": 440.6963198, "fee": 1.0852, "note": "Net worth 14.142 SOL: posisi DOGE/SOL 13.939 + fee belum klaim 0.004 + rent posisi 0.042 + saldo wallet 0.148 + DOGE di wallet 0.002 + USDC 0.007. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini masih 0 karena belum ada posisi tertutup. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-03", "sol": 14.675705006415875, "price": 91.84156695013152, "usd": 1347.839744, "pnlD": 9.383424073, "pnlT": 450.0797439, "fee": 1.3208830816274233, "note": "Net worth 14.676 SOL: posisi DOGE/SOL 14.519 + fee belum klaim 0.002 + rent posisi 0.042 + saldo wallet 0.040 + DOGE di wallet 0.066 + USDC 0.007. PnL realized kemarin +1.285 SOL dari 1 posisi (1 profit). Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.321 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-04", "sol": 14.875610358461449, "price": 92.80187409292364, "usd": 1380.48452, "pnlD": 32.64477565, "pnlT": 482.7245195, "fee": 1.79, "note": "Net worth 14.8756 SOL: posisi DOGE/SOL 14.7724 + fee belum klaim 0.0034 + rent posisi 0.0419 + saldo wallet 0.0405 + DOGE di wallet 0.0105 + USDC 0.0069. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.321 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-05", "sol": 15.369291536732801, "price": 95.373604016751, "usd": 1465.824725, "pnlD": 85.3402055, "pnlT": 568.064725, "fee": 2.44, "note": "Net worth 15.3693 SOL: posisi DOGE/SOL 15.1296 + fee belum klaim 0.0056 + rent posisi 0.0419 + saldo wallet 0.1512 + DOGE di wallet 0.0343 + USDC 0.0067. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.3209 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-06", "sol": 15.392348927564033, "price": 89.55915820597096, "usd": 1378.525813, "pnlD": -87.29891228, "pnlT": 480.7658128, "fee": 2.44, "note": "Net worth 15.3923 SOL: posisi DOGE/SOL 15.0912 + fee belum klaim 0.0020 + rent posisi 0.0419 + saldo wallet 0.1633 + DOGE di wallet 0.0869 + USDC 0.0072. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.3209 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-07", "sol": 16.117308205790142, "price": 90.00555348342351, "usd": 1450.647246, "pnlD": 72.12143296, "pnlT": 552.8872457, "fee": 3.65, "note": "Net worth 16.1173 SOL: posisi DOGE/SOL 15.6607 + fee belum klaim 0.0027 + rent posisi 0.0419 + saldo wallet 0.3997 + DOGE di wallet 0.0052 + USDC 0.0071. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.3209 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-08", "sol": 16.132547045532004, "price": 89.57703724906904, "usd": 1445.105768, "pnlD": -5.541478105, "pnlT": 547.3457676, "fee": 3.83, "note": "Net worth 16.1325 SOL: posisi DOGE/SOL 15.6615 + fee belum klaim 0.0063 + rent posisi 0.0419 + saldo wallet 0.4013 + DOGE di wallet 0.0144 + USDC 0.0072. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.3209 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-09", "sol": 24.349833, "price": 86.1925868454553, "usd": 2098.775096, "pnlD": -73.66667205, "pnlT": 473.6790956, "fee": 4.08, "note": "Net worth 24.349833 SOL: posisi DOGE/SOL 24.131902 + fee belum klaim 0.000143 + rent posisi 0.041900 + saldo wallet 0.090910 + DOGE di wallet 0.077536 + USDC 0.007442. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.320883 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-10", "sol": 24.626013762019, "price": 86.58444067159564, "usd": 2132.229628, "pnlD": 33.45453203, "pnlT": 507.1336276, "fee": 4.53, "note": "Net worth 24.6260 SOL: posisi DOGE/SOL 24.4563 + fee belum klaim 0.0039 + rent posisi 0.0419 + saldo wallet 0.0946 + DOGE di wallet 0.0218 + USDC 0.0074. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.3209 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-11", "sol": 24.79945882592847, "price": 83.40408897554413, "usd": 2068.37627, "pnlD": -63.85335709, "pnlT": 443.2802705, "fee": 4.78, "note": "Net worth 24.799 SOL: posisi DOGE/SOL 24.612 + fee belum klaim 0.009 + rent posisi 0.042 + saldo wallet 0.100 + DOGE di wallet 0.029 + USDC 0.008. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.321 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-12", "sol": 24.682586, "price": 83.38612211206892, "usd": 2058.18513, "pnlD": -10.19114023, "pnlT": 433.0891303, "fee": 4.96, "note": "Net worth 24.6826 SOL: posisi DOGE/SOL 24.5996 + fee belum klaim 0.0001 + rent posisi 0.0419 + saldo wallet 0.0325 + DOGE di wallet 0.0007 + USDC 0.0077. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.3209 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-13", "sol": 24.801594, "price": 81.62613776941073, "usd": 2024.458329, "pnlD": -33.72680149, "pnlT": 399.3623288, "fee": 5.16, "note": "Net worth 24.801594 SOL: posisi DOGE/SOL 24.491668 + fee belum klaim 0.002936 + rent posisi 0.041900 + saldo wallet 0.254090 + DOGE di wallet 0.003142 + USDC 0.007859. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.320883 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-14", "sol": 27.43953488, "price": 75.2337398566222, "usd": 2064.378829, "pnlD": -160.1317965, "pnlT": 239.2305323, "fee": 5.35, "note": "Net worth 27.4395 SOL: posisi DOGE/SOL 27.3335 + fee belum klaim 0.0087 + rent posisi 0.0419 + saldo wallet 0.0409 + DOGE di wallet 0.0063 + USDC 0.0082. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.3209 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-15", "sol": 27.38, "price": 68.16, "usd": 1866.2208, "pnlD": -198.1580289, "pnlT": 41.07250333, "fee": 5.65, "note": "Net worth 27.233435 SOL: posisi DOGE/SOL 27.146408 + fee belum klaim 0.004763 + rent posisi 0.041900 + saldo wallet 0.028135 + DOGE di wallet 0.003092 + USDC 0.009136. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.320883 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-16", "sol": 16.795825, "price": 72.663378, "usd": 1220.441381, "pnlD": 85.72561104, "pnlT": 126.7981144, "fee": 6.0, "note": "Net worth 16.795825 SOL: posisi DOGE/SOL 16.438927 + fee belum klaim 0.002138 + rent posisi 0.041900 + saldo wallet 0.279206 + DOGE di wallet 0.024779 + USDC 0.008875. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.320883 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-17", "sol": 16.928029, "price": 71.368035, "usd": 1208.120166, "pnlD": -12.32121464, "pnlT": 114.4768997, "fee": 6.19, "note": "Net worth 16.928029 SOL: posisi DOGE/SOL 16.234498 + fee belum klaim 0.000461 + rent posisi 0.041900 + saldo wallet 0.273593 + DOGE di wallet 0.368541 + USDC 0.009036. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.320883 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}, {"d": "2026-11-18", "sol": 16.75751, "price": 74.962475, "usd": 1256.184424, "pnlD": 48.06425828, "pnlT": 162.541158, "fee": 4.2434395, "note": "Net worth 16.757510 SOL: posisi DOGE/SOL 16.404466 + fee belum klaim 0.006971 + rent posisi 0.041900 + saldo wallet 0.295087 + DOGE di wallet 0.000484 + USDC 0.008603. PnL realized kemarin +3.106472 SOL dari 6 posisi (6 profit): 1 posisi di DOGE/SOL bin step 25 (4n9r...) dan 5 posisi di TTWO/SOL bin step 10 (7qZP...), semuanya ditutup 17 Nov. Pindah pool: posisi aktif sekarang DOGE/SOL bin step 10 (4tdi...), sebelumnya DOGE/SOL bin step 25 (4n9r...), jadi fee kumulatif pool ini 4.243440 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."}], "partners": [{"n": "Faiz", "dep": 100, "share": 0.1313384737, "pnlSol": 1.090583281, "valSol": 2.034708281, "valUsd": 152.5267686, "pnlUsd": 53.08676864, "out": 0.944125}, {"n": "Luqman", "dep": 100, "share": 0.1313384737, "pnlSol": 1.090583281, "valSol": 2.034708281, "valUsd": 152.5267686, "pnlUsd": 53.08676864, "out": 0.944125}, {"n": "Rezki", "dep": -31.12619467, "share": 0, "pnlSol": 3.063180506, "valSol": 0, "valUsd": 0, "pnlUsd": 31.68619467, "out": -3.063180506}, {"n": "Salman", "dep": 827.0094611, "share": 0.6585398519, "pnlSol": 1.805122258, "valSol": 10.60917779, "valUsd": 795.2902246, "pnlUsd": -31.15923654, "out": 8.804055528}, {"n": "Hafis", "dep": 100, "share": 0.07878320071, "pnlSol": 0.274404397, "valSol": 1.262714761, "valUsd": 94.65622369, "pnlUsd": -5.343776308, "out": 0.9883103638}, {"n": "Galih (pengelola)", "dep": 0.0, "share": 0.0, "pnlSol": 0.8162008911, "valSol": 0.8162008911, "valUsd": 61.18443889, "pnlUsd": 61.18443889, "out": 0.0}], "meta": {"navSol": null, "units": null, "partnerPct": null}};
+const WALLETS=[{n:"Wallet utama",a:"By6HpsukcTeVsV6FyBzhQJ2nzdHP46kXaSPtrCGUzoaR"},{n:"PDA HawkFi",a:"FRX2rMo5RaNGP5ykNxZAfyrPyyH2LEYTs9reG5u6fsqd"}];
+const RPCS=["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"];
+const $=id=>document.getElementById(id);
+const fmt=(n,d=2)=>n==null||isNaN(n)?"--":Number(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const usd=n=>(n<0?"-$":"$")+fmt(Math.abs(n));
+const sgn=n=>(n>=0?"+":"-")+"$"+fmt(Math.abs(n));
+let extra=[];try{extra=JSON.parse(localStorage.getItem("lh_extra")||"[]")}catch(e){}
+let rows=[...DATA.rows];
+extra.forEach(e=>{const i=rows.findIndex(r=>r.d===e.d);if(i>=0)rows[i]=e;else rows.push(e)});
+rows.sort((a,b)=>a.d<b.d?-1:1);
+let last=rows[rows.length-1];
+let SET=[];
+const depFor=d=>SET.filter(x=>x.d===d).reduce((t,x)=>t+(+x.usd||0),0);
+const wibToday=()=>new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
+function vrows(){
+  if(!haveAll()||!S.price)return rows;
+  const today=wibToday();
+  if(extra.find(x=>x.d===today))return rows;
+  const base=rows.filter(r=>r.d<today),prev=base[base.length-1];if(!prev)return rows;
+  const sol=totalSol(),u=sol*S.price,pd=u-prev.usd-depFor(today);
+  return [...base,{d:today,sol,price:S.price,usd:u,pnlD:pd,pnlT:prev.pnlT+pd,live:true,note:"Live: wallet "+fmt(walSol(),4)+" + posisi DLMM "+fmt(dlSol(),4)+" SOL"}];
+}
+let tried=false;
+const S={price:null,prev:null,bal:{},ok:{price:false,rpc:false}};
+
+// ---------- live data ----------
+async function jget(u,opt){const c=new AbortController();const t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(u,{...opt,signal:c.signal});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}}
+async function getPrice(){
+  const srcs=[
+   async()=>(await jget("https://lite-api.jup.ag/price/v3?ids=So11111111111111111111111111111111111111112"))["So11111111111111111111111111111111111111112"].usdPrice,
+   async()=>+(await jget("https://api.coinbase.com/v2/prices/SOL-USD/spot")).data.amount,
+   async()=>(await jget("https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd")).solana.usd];
+  for(const s of srcs){try{const p=await s();if(p>0){if(S.price!=null)S.prev=S.price;S.price=p;S.ok.price=true;return}}catch(e){}}
+  S.ok.price=false;
+}
+async function rpc(method,params){
+  for(const u of RPCS){try{const j=await jget(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});if(j.result!==undefined)return j.result}catch(e){}}
+  throw new Error("rpc");
+}
+async function getBal(){
+  try{
+    await Promise.all(WALLETS.map(async w=>{const r=await rpc("getBalance",[w.a,{commitment:"confirmed"}]);S.bal[w.a]=r.value/1e9}));
+    S.ok.rpc=true;
+  }catch(e){S.ok.rpc=false}
+}
+S.dl={};S.ok.dl=false;
+async function getDlmm(){
+  try{
+    await Promise.all(WALLETS.map(async w=>{const j=await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user="+w.a);const t=j.total||{};
+      S.dl[w.a]={pos:+(t.balancesSol||0),fee:+(t.unclaimedFeesSol||0),pnl:+(t.pnlSol||0),n:j.totalPositions||0}}));
+    S.ok.dl=true;
+  }catch(e){S.ok.dl=false}
+}
+const walSol=()=>WALLETS.reduce((s,w)=>s+(S.bal[w.a]||0),0);
+const dlSol=()=>WALLETS.reduce((s,w)=>s+((S.dl[w.a]?.pos||0)+(S.dl[w.a]?.fee||0)),0);
+const totalSol=()=>walSol()+dlSol();
+const haveAll=()=>Object.keys(S.bal).length===WALLETS.length&&Object.keys(S.dl).length===WALLETS.length;
+
+// ---------- render ----------
+function renderTicker(){
+  const p=S.price,tot=totalSol(),have=haveAll();
+  const dir=S.prev==null?"":(p>S.prev?"flash-up":p<S.prev?"flash-dn":"");
+  const ok=S.ok.price&&S.ok.rpc&&S.ok.dl;
+  const item=(l,v,cls="")=>`<div class="ti ${ok?"live":"err"}"><span class="dot"></span>${l} <b class="num ${cls}">${v}</b></div>`;
+  const one=item("SOL/USD",p?"$"+fmt(p):"--",dir)+
+    item("Total saldo (wallet + DLMM)",have?fmt(tot,4)+" SOL":"--")+
+    item("Nilai",have&&p?"$"+fmt(tot*p):"--")+
+    item("Laporan "+last.d.slice(5),fmt(last.sol,3)+" SOL");
+  $("track").innerHTML=one+one;
+}
+function render(){
+  const p=S.price,have=haveAll(),tot=totalSol();
+  $("hSol").textContent=have?fmt(tot,4)+" SOL":"-- SOL";
+  $("hUsd").textContent=have&&p?"≈ $"+fmt(tot*p):"≈ $--";
+  const V=vrows(),L=V[V.length-1];
+  const nwNow=L.usd,pnlNow=L.pnlT,base=L.usd-L.pnlT;
+  const pct=base?pnlNow/base*100:0;
+  $("hChg").className="chg "+(pnlNow>=0?"up":"dn");
+  $("hChg").textContent=`PnL total ${sgn(pnlNow)} (${pct>=0?"+":""}${fmt(pct,1)}%)`;
+  $("gPrice").textContent=p?"$"+fmt(p):"--";
+  $("gPriceS").textContent=S.ok.price?"live, tiap 15 dtk":"gagal ambil, coba lagi";
+  $("gNw").textContent=usd(nwNow);$("gNwS").textContent=fmt(L.sol,3)+" SOL, "+(L.live?"live":L.d);
+  $("gPnl").className="v num "+(pnlNow>=0?"up":"dn");$("gPnl").textContent=sgn(pnlNow);
+  $("gPnlS").textContent=(L.live?"live":"laporan "+L.d)+", hari ini "+(L.pnlD==null?"--":sgn(L.pnlD));
+  $("wallets").innerHTML=WALLETS.map(w=>{const d=S.dl[w.a];return `<div class="wal"><span>${w.n}<br><small style="font-size:10.5px">${w.a.slice(0,6)}…${w.a.slice(-6)}</small></span><span class="num" style="text-align:right">${S.bal[w.a]!=null?fmt(S.bal[w.a],4)+" SOL":"--"}<br><small style="color:var(--mut);font-size:11px">${d?"posisi "+fmt(d.pos,4)+" + fee "+fmt(d.fee,4)+" ("+d.n+" posisi)":"posisi --"}</small></span></div>`}).join("")+`<div class="wal"><span>Total</span><span class="num"><b>${haveAll()?fmt(totalSol(),4)+" SOL":"--"}</b></span></div>`;
+  const bad=!S.ok.price&&!S.ok.rpc&&!S.ok.dl;
+  $("warn").style.display=bad&&tried?"block":"none";
+  $("warn").textContent="Data live tidak bisa diambil di sini. Biasanya karena file dibuka di pratinjau/aplikasi yang memblokir koneksi keluar. Buka file ini langsung di Chrome atau Safari, atau pasang di Vercel, lalu coba lagi.";
+  $("upd").textContent=(S.ok.price||S.ok.rpc)?"live "+new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"offline";
+  renderTicker();
+}
+let ck="usd";
+function chartCmp(){
+  const rows=vrows();
+  const W=420,H=200,pad=8,base=H-pad-18,n=rows.length;
+  const u0=rows[0].usd,s0=rows[0].sol;
+  const A=rows.map(r=>(r.usd/u0-1)*100),B=rows.map(r=>(r.sol/s0-1)*100);
+  const all=[...A,...B,0],mn=Math.min(...all),mx=Math.max(...all),rg=(mx-mn)||1;
+  const x=i=>pad+i*(W-2*pad)/Math.max(n-1,1),y=v=>base-(v-mn)/rg*(H-2*pad-42);
+  const path=a=>a.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" ");
+  const cu="#7c8cff",cs="#9945ff";
+  $("chart").style.position="relative";
+  $("chart").innerHTML=`<div style="display:flex;gap:14px;font-size:11.5px;color:var(--mut);margin:2px 2px 6px"><span><i style="display:inline-block;width:10px;height:3px;background:${cu};border-radius:2px;margin-right:5px;vertical-align:middle"></i>Total USD</span><span><i style="display:inline-block;width:10px;height:3px;background:${cs};border-radius:2px;margin-right:5px;vertical-align:middle"></i>Total SOL</span><span style="margin-left:auto">perubahan sejak ${rows[0].d.slice(5)}</span></div>
+  <svg viewBox="0 0 ${W} ${H}" style="touch-action:pan-y">
+  <line x1="${pad}" x2="${W-pad}" y1="${y(0)}" y2="${y(0)}" stroke="#2a3446" stroke-dasharray="4 4"/>
+  <path d="${path(A)}" fill="none" stroke="${cu}" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="${path(B)}" fill="none" stroke="${cs}" stroke-width="2.2" stroke-linejoin="round"/>
+  <line id="cl" x1="0" x2="0" y1="6" y2="${base}" stroke="#8493a8" stroke-dasharray="3 3" opacity="0"/>
+  <circle id="cd1" r="4.5" fill="${cu}" stroke="#0b0f17" stroke-width="2" cx="${x(n-1)}" cy="${y(A[n-1])}"/>
+  <circle id="cd2" r="4.5" fill="${cs}" stroke="#0b0f17" stroke-width="2" cx="${x(n-1)}" cy="${y(B[n-1])}"/>
+  <text x="${pad}" y="${H-3}" fill="#8493a8" font-size="10">${rows[0].d.slice(5)}</text>
+  <text x="${W-pad}" y="${H-3}" fill="#8493a8" font-size="10" text-anchor="end">${rows[n-1].d.slice(5)}</text>
+  <text x="${pad}" y="${y(0)-4}" fill="#8493a8" font-size="9.5">0%</text></svg>
+  <div id="tt" style="position:absolute;top:34px;left:0;display:none;pointer-events:none;background:#0d121bf2;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px;min-width:150px;box-shadow:0 6px 20px #0008"></div>
+  <div class="num" style="font-size:12px;margin-top:8px;color:var(--mut)">Sekarang: USD <b class="${A[n-1]>=0?"up":"dn"}">${A[n-1]>=0?"+":""}${fmt(A[n-1],1)}%</b> &nbsp; SOL <b class="${B[n-1]>=0?"up":"dn"}">${B[n-1]>=0?"+":""}${fmt(B[n-1],1)}%</b></div>`;
+  const svg=$("chart").querySelector("svg"),tt=$("tt");
+  const pc=v=>(v>=0?"+":"")+fmt(v,1)+"%";
+  function show(ev){const rc=svg.getBoundingClientRect(),px=(ev.clientX-rc.left)/rc.width*W;
+    let i=Math.round((px-pad)/((W-2*pad)/Math.max(n-1,1)));i=Math.max(0,Math.min(n-1,i));const r=rows[i];
+    $("cl").setAttribute("x1",x(i));$("cl").setAttribute("x2",x(i));$("cl").setAttribute("opacity","1");
+    $("cd1").setAttribute("cx",x(i));$("cd1").setAttribute("cy",y(A[i]));$("cd2").setAttribute("cx",x(i));$("cd2").setAttribute("cy",y(B[i]));
+    tt.innerHTML=`<div style="color:var(--mut)">${new Date(r.d).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}${r.auto?" ⚡":""}</div>
+      <div class="num" style="margin-top:4px"><span style="color:${cu}">●</span> USD <b>${usd(r.usd)}</b> <span class="${A[i]>=0?"up":"dn"}">${pc(A[i])}</span></div>
+      <div class="num" style="margin-top:2px"><span style="color:${cs}">●</span> SOL <b>${fmt(r.sol,3)}</b> <span class="${B[i]>=0?"up":"dn"}">${pc(B[i])}</span></div>
+      <div class="num" style="color:var(--mut);margin-top:4px">Harga SOL $${fmt(r.price)}<br>Selisih USD vs SOL ${fmt(A[i]-B[i],1)} poin</div>`;
+    tt.style.display="block";const w=tt.offsetWidth;let l=x(i)/W*rc.width+10;if(l+w>rc.width)l=x(i)/W*rc.width-w-10;tt.style.left=Math.max(0,l)+"px"}
+  function hide(){$("cl").setAttribute("opacity","0");tt.style.display="none";$("cd1").setAttribute("cx",x(n-1));$("cd1").setAttribute("cy",y(A[n-1]));$("cd2").setAttribute("cx",x(n-1));$("cd2").setAttribute("cy",y(B[n-1]))}
+  svg.addEventListener("pointerdown",show);svg.addEventListener("pointermove",ev=>{if(ev.pointerType!=="mouse"||ev.buttons===0)show(ev)});
+  svg.addEventListener("pointerleave",hide);svg.addEventListener("pointerup",ev=>{if(ev.pointerType!=="mouse")setTimeout(hide,2500)});
+}
+function chart(){
+  const rows=vrows();
+  if(ck==="cmp")return chartCmp();
+  const pts=rows.map(r=>r[ck]);const W=420,H=190,pad=8,base=H-pad-18;
+  const mn=Math.min(...pts),mx=Math.max(...pts),rg=(mx-mn)||1;
+  const x=i=>pad+i*(W-2*pad)/Math.max(pts.length-1,1),y=v=>base-(v-mn)/rg*(H-2*pad-34);
+  const d=pts.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" ");
+  const area=d+` L${x(pts.length-1)} ${base} L${x(0)} ${base} Z`;
+  const col=ck==="sol"?"#9945ff":(pts[pts.length-1]>=pts[0]?"#2ee59d":"#ff5d73");
+  const lbl=v=>ck==="sol"?fmt(v,2):"$"+fmt(v,0);
+  $("chart").style.position="relative";
+  $("chart").innerHTML=`<svg id="csv" viewBox="0 0 ${W} ${H}" style="touch-action:pan-y"><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+  <path d="${area}" fill="url(#g)"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>
+  <line id="cl" x1="0" x2="0" y1="14" y2="${base}" stroke="#8493a8" stroke-dasharray="3 3" opacity="0"/>
+  <circle id="cd" r="5" fill="${col}" stroke="#0b0f17" stroke-width="2" cx="${x(pts.length-1)}" cy="${y(pts[pts.length-1])}"/>
+  <text x="${pad}" y="${H-3}" fill="#8493a8" font-size="10">${rows[0].d.slice(5)}</text>
+  <text x="${W-pad}" y="${H-3}" fill="#8493a8" font-size="10" text-anchor="end">${rows[rows.length-1].d.slice(5)}</text>
+  <text x="${W-pad}" y="10" fill="#8493a8" font-size="10" text-anchor="end">maks ${lbl(mx)}  min ${lbl(mn)}</text></svg>
+  <div id="tt" style="position:absolute;top:14px;left:0;display:none;pointer-events:none;background:#0d121bf2;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px;min-width:130px;box-shadow:0 6px 20px #0008"></div>`;
+  const svg=$("chart").querySelector("svg"),tt=$("tt");
+  function show(ev){
+    const rc=svg.getBoundingClientRect(),px=(ev.clientX-rc.left)/rc.width*W;
+    let i=Math.round((px-pad)/((W-2*pad)/Math.max(pts.length-1,1)));i=Math.max(0,Math.min(pts.length-1,i));
+    const r=rows[i];$("cl").setAttribute("x1",x(i));$("cl").setAttribute("x2",x(i));$("cl").setAttribute("opacity","1");
+    $("cd").setAttribute("cx",x(i));$("cd").setAttribute("cy",y(pts[i]));
+    tt.innerHTML=`<div style="color:var(--mut)">${new Date(r.d).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}${r.auto?" ⚡":""}</div>
+      <div class="num" style="font-weight:700;margin:3px 0">${ck==="sol"?fmt(r.sol,4)+" SOL":usd(r[ck])}</div>
+      <div class="num" style="color:var(--mut)">Saldo ${fmt(r.sol,3)} SOL<br>Harga $${fmt(r.price)}<br>Nilai ${usd(r.usd)}</div>
+      <div class="num ${r.pnlD>=0?"up":"dn"}" style="margin-top:3px">Harian ${r.pnlD==null?"--":sgn(r.pnlD)}<br>Total ${sgn(r.pnlT)}</div>`;
+    tt.style.display="block";const w=tt.offsetWidth;let l=x(i)/W*rc.width+10;if(l+w>rc.width)l=x(i)/W*rc.width-w-10;tt.style.left=Math.max(0,l)+"px";
+  }
+  function hide(){$("cl").setAttribute("opacity","0");tt.style.display="none";$("cd").setAttribute("cx",x(pts.length-1));$("cd").setAttribute("cy",y(pts[pts.length-1]))}
+  svg.addEventListener("pointerdown",show);svg.addEventListener("pointermove",ev=>{if(ev.pointerType!=="mouse"||ev.buttons===0)show(ev);});
+  svg.addEventListener("pointerleave",hide);svg.addEventListener("pointerup",ev=>{if(ev.pointerType!=="mouse")setTimeout(hide,2500)});
+}
+function list(){
+  const rows=vrows();
+  $("list").innerHTML=[...rows].reverse().map(r=>`<div class="row" data-d="${r.d}" style="cursor:pointer"><div><div class="a">${r.live?"● ":r.auto?"⚡ ":""}${new Date(r.d).toLocaleDateString("id-ID",{day:"numeric",month:"short"})}</div><div class="b">${(r.note||"").replace(/</g,"&lt;")}</div></div><div class="r"><div class="num">${usd(r.usd)}</div><div class="num ${r.pnlD>=0?"up":"dn"}">${r.pnlD==null?"":sgn(r.pnlD)}</div></div></div>`).join("");
+}
+function partners(){
+  $("plist").innerHTML=DATA.partners.map(p=>`<div class="row"><div class="rl"><div class="av">${p.n[0]}</div><div><div class="a">${p.n}</div><div class="b">${p.out?"sudah keluar":"setoran bersih "+usd(p.dep)}</div></div></div><div class="r"><div class="num">${usd(p.valUsd)}</div><div class="num ${p.pnlUsd>=0?"up":"dn"}">${sgn(p.pnlUsd)}</div></div></div>`).join("");
+}
+// ---------- events ----------
+$("nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.id==="t-"+b.dataset.t));scrollTo(0,0)};
+$("seg").onclick=e=>{const b=e.target.closest("button");if(!b)return;ck=b.dataset.k;document.querySelectorAll("#seg button").forEach(x=>x.classList.toggle("on",x===b));chart()};
+$("iD").value=new Date().toISOString().slice(0,10);
+$("bFill").onclick=()=>{if(S.price)$("iP").value=S.price.toFixed(4);if(haveAll())$("iS").value=totalSol().toFixed(6)};
+function entry(){const sol=+$("iS").value,pr=+$("iP").value;if(!sol||!pr||!$("iD").value)return null;
+  const dep=+$("iDep").value||0,u=sol*pr,prev=rows.filter(r=>r.d<$("iD").value).pop()||last;
+  const pd=u-prev.usd-dep;
+  return {d:$("iD").value,sol,price:pr,usd:u,pnlD:pd,pnlT:prev.pnlT+pd,dep,note:$("iN").value}}
+function saveExtra(){try{localStorage.setItem("lh_extra",JSON.stringify(extra))}catch(_){}}
+function recompute(){for(let i=1;i<rows.length;i++){const r=rows[i];if(!extra.find(x=>x.d===r.d))continue;const p=rows[i-1],pd=r.usd-p.usd-(r.dep||0);r.pnlD=pd;r.pnlT=p.pnlT+pd}}
+function commit(e){extra=extra.filter(x=>x.d!==e.d);extra.push(e);saveExtra();
+  const i=rows.findIndex(r=>r.d===e.d);if(i>=0)rows[i]=e;else rows.push(e);rows.sort((a,b)=>a.d<b.d?-1:1);
+  recompute();list();chart();render()}
+$("bSave").onclick=()=>{const e=entry();if(!e){$("bSave").textContent="Isi tanggal, saldo, harga";setTimeout(()=>$("bSave").textContent="Simpan di perangkat ini",1500);return}
+  commit(e);$("bSave").textContent="Tersimpan";setTimeout(()=>$("bSave").textContent="Simpan di perangkat ini",1500)};
+$("bDel").onclick=()=>{const d=$("iD").value;extra=extra.filter(x=>x.d!==d);saveExtra();
+  const o=DATA.rows.find(x=>x.d===d);rows=rows.filter(r=>r.d!==d);if(o)rows.push(o);rows.sort((a,b)=>a.d<b.d?-1:1);
+  $("bDel").style.display="none";list();chart();render()};
+function editRow(d){const r=rows.find(x=>x.d===d);if(!r)return;$("iD").value=r.d;$("iS").value=r.sol;$("iP").value=r.price;$("iDep").value=r.dep||"";$("iN").value=r.note||"";
+  $("bDel").style.display=extra.find(x=>x.d===d)?"block":"none";document.querySelector('nav button[data-t="input"]').click()}
+$("list").onclick=e=>{const r=e.target.closest(".row");if(r)editRow(r.dataset.d)};
+$("bCopy").onclick=async()=>{const e=entry();if(!e)return;const t=[e.d,e.sol,e.price,"","","","",e.note].join("\t");try{await navigator.clipboard.writeText(t);$("bCopy").textContent="Tersalin"}catch(_){$("bCopy").textContent="Gagal menyalin"}setTimeout(()=>$("bCopy").textContent="Salin baris untuk Google Sheet",1500)};
+// ---------- loop ----------
+list();partners();chart();render();
+Promise.all([fetch("data/history.json",{cache:"no-store"}).then(r=>r.json()).catch(()=>null),fetch("data/setoran.json",{cache:"no-store"}).then(r=>r.json()).catch(()=>[])]).then(([h,st])=>{
+  SET=Array.isArray(st)?st:[];
+  if(Array.isArray(h)&&h.length){rows=h.map(x=>({...x}));extra.forEach(e=>{const i=rows.findIndex(r=>r.d===e.d);if(i>=0)rows[i]=e;else rows.push(e)});rows.sort((a,b)=>a.d<b.d?-1:1);last=rows[rows.length-1]}
+  list();chart();render()});;
+async function loopPrice(){await getPrice();tried=true;render();setTimeout(loopPrice,15000)}
+async function loopBal(){await Promise.all([getBal(),getDlmm()]);render();setTimeout(loopBal,20000)}
+loopPrice();loopBal();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){getPrice().then(render);Promise.all([getBal(),getDlmm()]).then(render)}});
+</script>
+</body>
+</html>

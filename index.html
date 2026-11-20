@@ -218,7 +218,8 @@ function calcPartners(T,K3,price,upTo){
 }
 
 
-const WALLETS=[{n:"Wallet utama",a:"By6HpsukcTeVsV6FyBzhQJ2nzdHP46kXaSPtrCGUzoaR"},{n:"PDA HawkFi",a:"FRX2rMo5RaNGP5ykNxZAfyrPyyH2LEYTs9reG5u6fsqd"}];
+const USDC_MINT="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const WALLETS=[{n:"Wallet utama",a:"By6HpsukcTeVsV6FyBzhQJ2nzdHP46kXaSPtrCGUzoaR",ws:[]},{n:"PDA HawkFi",a:"FRX2rMo5RaNGP5ykNxZAfyrPyyH2LEYTs9reG5u6fsqd",ws:["jaCVEH66z7EkyQxvCYoPd2GX929rbSYmKmH9WXvYgiS"]}];
 const RPCS=["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"];
 const COLORS=["#0a84ff","#30d158","#ff9f0a","#ff6482","#64d2ff","#bf5af2"];
 const $=id=>document.getElementById(id);
@@ -233,7 +234,7 @@ const wibToday=()=>new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
 
 let extra=[];try{extra=JSON.parse(localStorage.getItem("lh_extra")||"[]")}catch(e){}
 let hist=[],T=null,rows=[],last=null;
-const S={price:null,prev:null,bal:{},dl:{},ok:{price:false,rpc:false,dl:false}};
+const S={price:null,prev:null,bal:{},ws:{},usdc:{},dl:{},ok:{price:false,rpc:false,dl:false}};
 let tried=false,loaded=false,ck="usd";
 
 function rebuild(){
@@ -258,11 +259,17 @@ async function rpc(method,params){
   for(const u of RPCS){try{const j=await jget(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});if(j.result!==undefined)return j.result}catch(e){}}
   throw new Error("rpc");
 }
-async function getBal(){try{await Promise.all(WALLETS.map(async w=>{const r=await rpc("getBalance",[w.a,{commitment:"confirmed"}]);S.bal[w.a]=r.value/1e9}));S.ok.rpc=true}catch(e){S.ok.rpc=false}}
+async function getBal(){try{await Promise.all(WALLETS.map(async w=>{
+  const r=await rpc("getBalance",[w.a,{commitment:"confirmed"}]);
+  let ws=0;for(const t of w.ws){try{const b=await rpc("getTokenAccountBalance",[t,{commitment:"confirmed"}]);ws+=+(b.value.uiAmount||0)}catch(_){}}
+  S.bal[w.a]=r.value/1e9+ws;S.ws[w.a]=ws;
+  try{const j=await jget("https://lite-api.jup.ag/ultra/v1/balances/"+w.a);S.usdc[w.a]=+(j[USDC_MINT]?.uiAmount||0)}catch(_){S.usdc[w.a]=S.usdc[w.a]||0}
+ }));S.ok.rpc=true}catch(e){S.ok.rpc=false}}
 async function getDlmm(){try{await Promise.all(WALLETS.map(async w=>{const j=await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user="+w.a);const t=j.total||{};S.dl[w.a]={pos:+(t.balancesSol||0),fee:+(t.unclaimedFeesSol||0),pnl:+(t.pnlSol||0),n:j.totalPositions||0}}));S.ok.dl=true}catch(e){S.ok.dl=false}}
 const walSol=()=>WALLETS.reduce((s,w)=>s+(S.bal[w.a]||0),0);
 const dlSol=()=>WALLETS.reduce((s,w)=>s+((S.dl[w.a]?.pos||0)+(S.dl[w.a]?.fee||0)),0);
-const totalSol=()=>walSol()+dlSol();
+const usdcSol=()=>S.price?WALLETS.reduce((t,w)=>t+(S.usdc[w.a]||0),0)/S.price:0;
+const totalSol=()=>walSol()+dlSol()+usdcSol();
 const haveAll=()=>Object.keys(S.bal).length===WALLETS.length&&Object.keys(S.dl).length===WALLETS.length;
 
 function vrows(){
@@ -307,7 +314,7 @@ function renderBeranda(){
   $("gDayS").textContent=L.dep?"termasuk "+(L.dep<0?"tarik ":"setor ")+usd(Math.abs(L.dep)):(L.live?"live":"laporan "+L.d.slice(5));
   $("gPnl").className="v num "+cls(L.pnlT);$("gPnl").textContent=sgn(L.pnlT);$("gPnlS").textContent="sejak "+tgl(rows[0].d,{day:"numeric",month:"short"});
   $("gPos").textContent=have?fmt(dlSol(),3):"--";
-  $("wallets").innerHTML=WALLETS.map(w=>{const d=S.dl[w.a];return `<div class="kv blk"><div style="display:flex;justify-content:space-between"><span style="color:var(--tx)">${w.n}</span><span class="num">${S.bal[w.a]!=null?fmt(S.bal[w.a],4)+" SOL":"--"}</span></div><div class="mut num" style="font-size:12px;margin-top:4px">${w.a.slice(0,6)}…${w.a.slice(-6)} · ${d?"posisi "+fmt(d.pos,4)+" + fee "+fmt(d.fee,4):"posisi --"}</div></div>`}).join("")+`<div class="kv"><span>Total</span><b class="num">${have?fmt(tot,4)+" SOL":"--"}</b></div>`;
+  $("wallets").innerHTML=WALLETS.map(w=>{const d=S.dl[w.a];return `<div class="kv blk"><div style="display:flex;justify-content:space-between"><span style="color:var(--tx)">${w.n}</span><span class="num">${S.bal[w.a]!=null?fmt(S.bal[w.a],4)+" SOL":"--"}</span></div><div class="mut num" style="font-size:12px;margin-top:4px">${w.a.slice(0,6)}…${w.a.slice(-6)} · ${d?"posisi "+fmt(d.pos,4)+" + fee "+fmt(d.fee,4):"posisi --"}${S.ws[w.a]?" · wSOL HawkFi "+fmt(S.ws[w.a],4):""}${S.usdc[w.a]?" · USDC "+fmt(S.usdc[w.a],2):""}</div></div>`}).join("")+`<div class="kv"><span>Total</span><b class="num">${have?fmt(tot,4)+" SOL":"--"}</b></div>`;
   const pc=partnerCalc();
   if(pc){const ak=pc.P.filter(x=>!x.keluar),tv=ak.reduce((s,x)=>s+x.nilaiUsd,0);
     $("bPartner").innerHTML=`<div><div class="a">${ak.length} partner aktif</div><div class="b">Lihat rincian per orang</div></div><div class="r" style="display:flex;align-items:center"><div class="num" style="font-size:16px;font-weight:500">${usd(tv)}</div><span class="chev">›</span></div>`}

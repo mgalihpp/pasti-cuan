@@ -1,6 +1,8 @@
 // Catat saldo harian: wallet SOL + posisi DLMM + fee belum diklaim. Jalan di GitHub Actions.
 import fs from "node:fs";
 const WALLETS=["By6HpsukcTeVsV6FyBzhQJ2nzdHP46kXaSPtrCGUzoaR","FRX2rMo5RaNGP5ykNxZAfyrPyyH2LEYTs9reG5u6fsqd"];
+const WSOL_STORAGE=["jaCVEH66z7EkyQxvCYoPd2GX929rbSYmKmH9WXvYgiS"];
+const USDC="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const HIST="data/history.json",TRX="data/transaksi.json";
 const j=async(u,o)=>{for(let i=0;i<3;i++){try{const r=await fetch(u,o);if(r.ok)return await r.json()}catch{}await new Promise(r=>setTimeout(r,1500))}throw new Error("gagal: "+u)};
 const rpc=async(a)=>{for(const u of ["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"]){try{const r=await j(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"getBalance",params:[a]})});if(r.result)return r.result.value/1e9}catch{}}throw new Error("rpc gagal "+a)};
@@ -9,7 +11,9 @@ for(const a of WALLETS){wal+=await rpc(a);const m=await j("https://dlmm.datapi.m
 let price=null;
 try{price=(await j("https://lite-api.jup.ag/price/v3?ids=So11111111111111111111111111111111111111112")).So11111111111111111111111111111111111111112.usdPrice}catch{}
 price=price||mPrice;if(!(price>0))throw new Error("harga tidak ada");
-const sol=wal+pos+fee,usd=sol*price;
+let wsol=0;for(const a of WSOL_STORAGE){try{const r=await j("https://solana-rpc.publicnode.com",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"getTokenAccountBalance",params:[a]})});wsol+=+(r.result.value.uiAmount||0)}catch{}}
+let usdc=0;for(const a of WALLETS){try{const b=await j("https://lite-api.jup.ag/ultra/v1/balances/"+a);usdc+=+(b[USDC]?.uiAmount||0)}catch{}}
+const sol=wal+wsol+usdc/price+pos+fee,usd=sol*price;
 const hist=JSON.parse(fs.readFileSync(HIST,"utf8"));
 const trx=fs.existsSync(TRX)?JSON.parse(fs.readFileSync(TRX,"utf8")).rows:[];
 const today=new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
@@ -18,7 +22,7 @@ if(idx>=0&&!hist[idx].auto){console.log("baris hari ini manual, dilewati");proce
 const prev=hist.filter(r=>r.d<today).pop();
 const dep=trx.filter(x=>x.d===today&&x.tipe!=="Awal").reduce((t,x)=>t+(+x.usd||0),0);
 const pd=usd-prev.usd-dep;
-const row={d:today,sol,price,usd,pnlD:pd,pnlT:prev.pnlT+pd,dep,auto:true,note:`Otomatis: wallet ${wal.toFixed(4)} + posisi DLMM ${pos.toFixed(4)} + fee ${fee.toFixed(4)} SOL`};
+const row={d:today,sol,price,usd,pnlD:pd,pnlT:prev.pnlT+pd,dep,auto:true,note:`Otomatis: wallet ${wal.toFixed(4)} + wSOL HawkFi ${wsol.toFixed(4)} + USDC ${usdc.toFixed(2)} + posisi DLMM ${pos.toFixed(4)} + fee ${fee.toFixed(4)} SOL`};
 if(idx>=0)hist[idx]=row;else hist.push(row);
 fs.writeFileSync(HIST,JSON.stringify(hist,null,1)+"\n");
 console.log(today,sol.toFixed(4),"SOL",usd.toFixed(2),"USD");

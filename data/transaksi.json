@@ -1,0 +1,109 @@
+{
+ "awal": {
+  "sol": 3.7765,
+  "usd": 397.76,
+  "harga": 105.32,
+  "tanggal": "2026-10-16"
+ },
+ "pengelola": "Galih (pengelola)",
+ "bagiHasilPartner": 0.9,
+ "rows": [
+  {
+   "d": "2026-10-16",
+   "nama": "Faiz",
+   "tipe": "Awal",
+   "usd": 100.0,
+   "harga": 105.32,
+   "saldo": null
+  },
+  {
+   "d": "2026-10-16",
+   "nama": "Luqman",
+   "tipe": "Awal",
+   "usd": 100.0,
+   "harga": 105.32,
+   "saldo": null
+  },
+  {
+   "d": "2026-10-16",
+   "nama": "Rezki",
+   "tipe": "Awal",
+   "usd": 100.0,
+   "harga": 105.32,
+   "saldo": null
+  },
+  {
+   "d": "2026-10-16",
+   "nama": "Salman",
+   "tipe": "Awal",
+   "usd": 100.0,
+   "harga": 105.32,
+   "saldo": null
+  },
+  {
+   "d": "2026-10-18",
+   "nama": "Rezki",
+   "tipe": "Tambah",
+   "usd": 200.0,
+   "harga": 102.3169,
+   "saldo": 4.0772
+  },
+  {
+   "d": "2026-10-27",
+   "nama": "Salman",
+   "tipe": "Tambah",
+   "usd": 200.0,
+   "harga": 101.18279,
+   "saldo": 9.75
+  },
+  {
+   "d": "2026-10-27",
+   "nama": "Hafis",
+   "tipe": "Tambah",
+   "usd": 100.0,
+   "harga": 101.18279,
+   "saldo": 11.72662073
+  },
+  {
+   "d": "2026-11-09",
+   "nama": "Salman",
+   "tipe": "Tambah",
+   "usd": 527.0094611,
+   "harga": 89.57703725,
+   "saldo": 16.13254705
+  },
+  {
+   "d": "2026-11-09",
+   "nama": "Rezki",
+   "tipe": "Tambah",
+   "usd": 200.3265389,
+   "harga": 89.57703725,
+   "saldo": 22.01585685
+  },
+  {
+   "d": "2026-11-14",
+   "nama": "Rezki",
+   "tipe": "Tambah",
+   "usd": 200.0522967,
+   "harga": 78.66,
+   "saldo": 24.801594
+  },
+  {
+   "d": "2026-11-16",
+   "nama": "Rezki",
+   "tipe": "Tarik semua",
+   "usd": -731.5050302,
+   "harga": 68.1,
+   "saldo": 27.38
+  },
+  {
+   "d": "2026-11-20",
+   "nama": "Salman",
+   "tipe": "Tarik",
+   "usd": -360,
+   "harga": 72.64,
+   "saldo": 16.75751,
+   "catatan": "Perkiraan: saldo sebelum tarik memakai laporan 18 Nov, harga SOL 20 Nov. Ubah di sini kalau angka sebenarnya beda."
+  }
+ ]
+}

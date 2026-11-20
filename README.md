@@ -1,5 +1,6 @@
 # Pasti Cuan
-- `index.html`: app mobile. Ticker, saldo, dan baris hari ini selalu live dari Meteora, Jupiter, RPC Solana.
+- `index.html`: app mobile (gaya iOS). Ticker, saldo, dan baris hari ini live dari Meteora, Jupiter, RPC Solana.
 - `scripts/snapshot.mjs` + `.github/workflows`: mencatat 1 baris tiap 08.05 WIB ke `data/history.json`.
-- `data/setoran.json`: catat modal masuk/keluar, contoh `[{"d":"2026-11-21","usd":-385}]` (negatif = tarik).
-Hosting: Vercel, impor repo ini, Root Directory dibiarkan default.
+- `data/transaksi.json`: buku setoran dan penarikan partner (sumber tunggal untuk tab Partner dan PnL harian).
+  Tambah baris: `{"d":"2026-11-21","nama":"Faiz","tipe":"Tambah","usd":100,"harga":72.5,"saldo":11.4}`.
+  `tipe`: Tambah, Tarik (usd negatif), atau Tarik semua. `saldo` = saldo total SOL sesaat sebelum transaksi, `harga` = harga SOL saat itu.

@@ -1,7 +1,7 @@
 // Catat saldo harian: wallet SOL + posisi DLMM + fee belum diklaim. Jalan di GitHub Actions.
 import fs from "node:fs";
 const WALLETS=["By6HpsukcTeVsV6FyBzhQJ2nzdHP46kXaSPtrCGUzoaR","FRX2rMo5RaNGP5ykNxZAfyrPyyH2LEYTs9reG5u6fsqd"];
-const HIST="data/history.json",SET="data/setoran.json";
+const HIST="data/history.json",TRX="data/transaksi.json";
 const j=async(u,o)=>{for(let i=0;i<3;i++){try{const r=await fetch(u,o);if(r.ok)return await r.json()}catch{}await new Promise(r=>setTimeout(r,1500))}throw new Error("gagal: "+u)};
 const rpc=async(a)=>{for(const u of ["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"]){try{const r=await j(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"getBalance",params:[a]})});if(r.result)return r.result.value/1e9}catch{}}throw new Error("rpc gagal "+a)};
 let wal=0,pos=0,fee=0,mPrice=null;
@@ -11,12 +11,12 @@ try{price=(await j("https://lite-api.jup.ag/price/v3?ids=So111111111111111111111
 price=price||mPrice;if(!(price>0))throw new Error("harga tidak ada");
 const sol=wal+pos+fee,usd=sol*price;
 const hist=JSON.parse(fs.readFileSync(HIST,"utf8"));
-const setoran=fs.existsSync(SET)?JSON.parse(fs.readFileSync(SET,"utf8")):[];
+const trx=fs.existsSync(TRX)?JSON.parse(fs.readFileSync(TRX,"utf8")).rows:[];
 const today=new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
 const idx=hist.findIndex(r=>r.d===today);
 if(idx>=0&&!hist[idx].auto){console.log("baris hari ini manual, dilewati");process.exit(0)}
 const prev=hist.filter(r=>r.d<today).pop();
-const dep=setoran.filter(x=>x.d===today).reduce((t,x)=>t+(+x.usd||0),0);
+const dep=trx.filter(x=>x.d===today&&x.tipe!=="Awal").reduce((t,x)=>t+(+x.usd||0),0);
 const pd=usd-prev.usd-dep;
 const row={d:today,sol,price,usd,pnlD:pd,pnlT:prev.pnlT+pd,dep,auto:true,note:`Otomatis: wallet ${wal.toFixed(4)} + posisi DLMM ${pos.toFixed(4)} + fee ${fee.toFixed(4)} SOL`};
 if(idx>=0)hist[idx]=row;else hist.push(row);

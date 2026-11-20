@@ -261,7 +261,7 @@ async function rpc(method,params){
 }
 async function getBal(){try{await Promise.all(WALLETS.map(async w=>{
   const r=await rpc("getBalance",[w.a,{commitment:"confirmed"}]);
-  let ws=0;for(const t of w.ws){try{const b=await rpc("getTokenAccountBalance",[t,{commitment:"confirmed"}]);ws+=+(b.value.uiAmount||0)}catch(_){}}
+  let ws=0;for(const t of w.ws){try{const b=await rpc("getAccountInfo",[t,{encoding:"jsonParsed",commitment:"confirmed"}]);ws+=+(b.value.data.parsed.info.tokenAmount.uiAmount||0)}catch(_){}}
   S.bal[w.a]=r.value/1e9+ws;S.ws[w.a]=ws;
   try{const j=await jget("https://lite-api.jup.ag/ultra/v1/balances/"+w.a);S.usdc[w.a]=+(j[USDC_MINT]?.uiAmount||0)}catch(_){S.usdc[w.a]=S.usdc[w.a]||0}
  }));S.ok.rpc=true}catch(e){S.ok.rpc=false}}

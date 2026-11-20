@@ -11,7 +11,7 @@ for(const a of WALLETS){wal+=await rpc(a);const m=await j("https://dlmm.datapi.m
 let price=null;
 try{price=(await j("https://lite-api.jup.ag/price/v3?ids=So11111111111111111111111111111111111111112")).So11111111111111111111111111111111111111112.usdPrice}catch{}
 price=price||mPrice;if(!(price>0))throw new Error("harga tidak ada");
-let wsol=0;for(const a of WSOL_STORAGE){try{const r=await j("https://solana-rpc.publicnode.com",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"getTokenAccountBalance",params:[a]})});wsol+=+(r.result.value.uiAmount||0)}catch{}}
+let wsol=0;for(const a of WSOL_STORAGE){try{const r=await j("https://solana-rpc.publicnode.com",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"getAccountInfo",params:[a,{encoding:"jsonParsed"}]})});wsol+=+(r.result.value.data.parsed.info.tokenAmount.uiAmount||0)}catch{}}
 let usdc=0;for(const a of WALLETS){try{const b=await j("https://lite-api.jup.ag/ultra/v1/balances/"+a);usdc+=+(b[USDC]?.uiAmount||0)}catch{}}
 const sol=wal+wsol+usdc/price+pos+fee,usd=sol*price;
 const hist=JSON.parse(fs.readFileSync(HIST,"utf8"));

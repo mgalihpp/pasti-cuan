@@ -431,6 +431,8 @@ function sheetRiwayat(d){
 }
 
 // ---------- PARTNER ----------
+const profSol=p=>p.keluar?p.sisaSol-p.modalSol:p.pnlSol;
+const sS=v=>(v>=0?"+":"-")+fmt(Math.abs(v),4)+" SOL";
 function renderPartner(){
   const pc=partnerCalc();if(!pc){$("ptHero").innerHTML='<div class="mut">Memuat...</div>';return}
   const ak=pc.P.filter(x=>!x.keluar),tv=ak.reduce((s,x)=>s+x.nilaiUsd,0),ts=ak.reduce((s,x)=>s+x.nilaiSol,0);
@@ -440,8 +442,8 @@ function renderPartner(){
    <div class="bar">${all.map(x=>`<i style="width:${x.v/sum*100}%;background:${x.c}"></i>`).join("")}</div>
    <div class="legend">${all.map(x=>`<span><i style="background:${x.c}"></i>${esc(x.n)} ${fmt(x.v/sum*100,1)}%</span>`).join("")}</div>`;
   $("ptS").textContent=pc.live?"Dihitung live dengan saldo sekarang":"Dari laporan terakhir (data live belum masuk)";
-  const row=(p,i)=>`<a class="row" href="#partner-${slug(p.nama)}"><div class="rl"><div class="av" style="color:${COLORS[i%COLORS.length]}">${esc(p.nama[0])}</div><div style="min-width:0"><div class="a">${esc(p.nama)}${p.keluar?'<span class="tag out">keluar</span>':""}</div><div class="b">${p.keluar?"modal sudah ditarik semua":"setoran bersih "+usd(p.setorBersih)}</div></div></div><div class="r" style="display:flex;align-items:center"><div><div class="num">${usd(p.nilaiUsd)}</div><div class="num ${cls(p.pnlUsd)}">${sgn(p.pnlUsd)}</div></div><span class="chev">›</span></div></a>`;
-  $("plist").innerHTML=pc.P.map(row).join("")+`<a class="row" href="#partner-pengelola"><div class="rl"><div class="av" style="color:#aeaeb2">${esc(pc.pengelola.nama[0])}</div><div><div class="a">${esc(pc.pengelola.nama)}</div><div class="b">${fmt((1-T.bagiHasilPartner)*100,0)}% dari profit</div></div></div><div class="r" style="display:flex;align-items:center"><div><div class="num">${usd(pc.pengelola.nilaiUsd)}</div><div class="num ${cls(pc.pengelola.pnlUsd)}">${sgn(pc.pengelola.pnlUsd)}</div></div><span class="chev">›</span></div></a>`;
+  const row=(p,i)=>`<a class="row" href="#partner-${slug(p.nama)}"><div class="rl"><div class="av" style="color:${COLORS[i%COLORS.length]}">${esc(p.nama[0])}</div><div style="min-width:0"><div class="a">${esc(p.nama)}${p.keluar?'<span class="tag out">keluar</span>':""}</div><div class="b">${p.keluar?"modal sudah ditarik semua":"setoran bersih "+usd(p.setorBersih)}</div></div></div><div class="r" style="display:flex;align-items:center"><div><div class="num">${usd(p.nilaiUsd)}</div><div class="num ${cls(p.pnlUsd)}">${sgn(p.pnlUsd)}</div><div class="num" style="font-size:12px;margin-top:3px;color:var(--mut)">${fmt(p.nilaiSol,4)} SOL</div><div class="num ${cls(profSol(p))}" style="font-size:12px;margin-top:2px">${sS(profSol(p))}</div></div><span class="chev">›</span></div></a>`;
+  $("plist").innerHTML=pc.P.map(row).join("")+`<a class="row" href="#partner-pengelola"><div class="rl"><div class="av" style="color:#aeaeb2">${esc(pc.pengelola.nama[0])}</div><div><div class="a">${esc(pc.pengelola.nama)}</div><div class="b">${fmt((1-T.bagiHasilPartner)*100,0)}% dari profit</div></div></div><div class="r" style="display:flex;align-items:center"><div><div class="num">${usd(pc.pengelola.nilaiUsd)}</div><div class="num ${cls(pc.pengelola.pnlUsd)}">${sgn(pc.pengelola.pnlUsd)}</div><div class="num" style="font-size:12px;margin-top:3px;color:var(--mut)">${fmt(pc.pengelola.nilaiSol,4)} SOL</div><div class="num ${cls(pc.pengelola.nilaiSol)}" style="font-size:12px;margin-top:2px">${sS(pc.pengelola.nilaiSol)}</div></div><span class="chev">›</span></div></a>`;
   $("ptNote").textContent=`Nilai = saldo total dibagi total unit, sama seperti sheet. Profit dibagi ${fmt(T.bagiHasilPartner*100,0)}% ke partner sesuai unit dan ${fmt((1-T.bagiHasilPartner)*100,0)}% ke pengelola. Setoran dan penarikan dicatat di data/transaksi.json.`;
 }
 function sheetPartner(s){
@@ -452,7 +454,7 @@ function sheetPartner(s){
   const idx=pc.P.findIndex(x=>slug(x.nama)===s),p=pc.P[idx];if(!p)return null;
   const tx=p.tx.map(t=>`<div class="kv blk"><div style="display:flex;justify-content:space-between"><span style="color:var(--tx)">${tgl(t.d,{day:"numeric",month:"short"})}<span class="tag ${t.usd<0?"out":"in"}">${esc(t.tipe)}</span></span><b class="num ${t.usd<0?"dn":"up"}">${sgn(t.usd)}</b></div><div class="mut num" style="font-size:12.5px;margin-top:5px">${fmt(t.sol,4)} SOL · NAV ${fmt(t.nav,4)} · ${fmt(t.unit,4)} unit</div>${t.catatan?`<div style="font-size:12.5px;margin-top:6px;color:var(--warn);line-height:1.45">${esc(t.catatan)}</div>`:""}</div>`).join("");
   return {title:p.nama,html:`<div class="hero"><div class="lbl">${p.keluar?"Sudah keluar":"Nilai sekarang"}</div><div class="big num">${usd(p.nilaiUsd)}</div><div class="sub num">${fmt(p.nilaiSol,4)} SOL</div><span class="chg ${cls(p.pnlUsd)}">PnL ${sgn(p.pnlUsd)}</span></div>
-   <div class="grp">${kv("Setoran bersih",usd(p.setorBersih))}${kv("Unit dimiliki",fmt(p.unit,4))}${kv("Modal bersih",fmt(p.modalSol,4)+" SOL")}${kv("Profit",`<span class="${cls(p.pnlSol)}">${p.pnlSol>=0?"+":"-"}${fmt(Math.abs(p.pnlSol),4)} SOL</span>`)}${kv("Porsi modal aktif",fmt(p.porsiModal*100,1)+"%")}</div>
+   <div class="grp">${kv("Setoran bersih",usd(p.setorBersih))}${kv("Unit dimiliki",fmt(p.unit,4))}${kv("Modal bersih",fmt(p.modalSol,4)+" SOL")}${kv("Nilai (SOL)",fmt(p.nilaiSol,4)+" SOL")}${kv("Profit (SOL)",`<span class="${cls(profSol(p))}">${sS(profSol(p))}</span>`)}${kv("Porsi modal aktif",fmt(p.porsiModal*100,1)+"%")}</div>
    <h2>Transaksi</h2><div class="grp">${tx}</div>
    <div class="note">Penarikan mengurangi unit sesuai NAV saat tarik, jadi nilai sisa dihitung dari sisa unit dikali NAV sekarang.</div>`};
 }

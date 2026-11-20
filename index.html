@@ -79,6 +79,7 @@ nav a{flex:1;color:#8e8e93;font-size:10px;display:flex;flex-direction:column;ali
 nav a.on{color:var(--ac)}nav svg{width:25px;height:25px}
 /* form */
 label{display:block;font-size:13px;color:var(--mut);margin:14px 0 6px}
+select{width:100%;background:var(--card2);border:0;color:var(--tx);border-radius:10px;padding:12px 14px;font-size:17px;font-family:inherit;outline:none}
 input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);border-radius:10px;padding:12px 14px;font-size:17px;font-family:inherit;outline:none}
 .btn{width:100%;margin-top:14px;background:var(--ac);color:#fff;border:0;border-radius:12px;padding:14px;font-weight:600;font-size:17px}
 .btn.g{background:var(--card2);color:var(--ac)}.btn:active{opacity:.7}
@@ -154,7 +155,31 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
   </section>
 
   <section class="page" id="p-input">
-    <div class="lt"><div><h1>Input</h1><small>Koreksi manual baris harian</small></div></div>
+    <div class="lt"><div><h1>Input</h1><small>Setoran, penarikan, dan koreksi</small></div></div>
+    <div style="margin:12px 16px 0"><div class="seg" id="inSeg"><button data-t="trx" class="on">Setor / Tarik</button><button data-t="kor">Koreksi harian</button></div></div>
+    <div id="inTrx">
+      <div class="grp pad">
+        <label style="margin-top:0">Partner</label>
+        <select id="tNama"></select>
+        <input id="tBaru" placeholder="Nama partner baru" style="display:none;margin-top:8px">
+        <label>Jenis</label>
+        <div class="seg" id="tTipe" style="margin-bottom:0"><button data-v="Tambah" class="on">Setor</button><button data-v="Tarik">Tarik</button><button data-v="Tarik semua">Tarik semua</button></div>
+        <label>Jumlah (USD)</label><input type="number" inputmode="decimal" step="any" id="tUsd" placeholder="0">
+        <label>Tanggal</label><input type="date" id="tD">
+        <div style="display:flex;gap:10px"><div style="flex:1"><label>Harga SOL</label><input type="number" inputmode="decimal" step="any" id="tP"></div><div style="flex:1"><label>Saldo sebelum (SOL)</label><input type="number" inputmode="decimal" step="any" id="tS"></div></div>
+        <label style="display:flex;gap:8px;align-items:center;margin:12px 0 0;color:var(--tx)"><input type="checkbox" id="tRef" checked style="width:auto"> Dana sudah masuk/keluar di wallet</label>
+        <div class="mut" id="tHint" style="font-size:12px;margin-top:6px;line-height:1.4"></div>
+        <label>Catatan (opsional)</label><input id="tN">
+        <label>PIN</label><input type="password" inputmode="numeric" id="tPin" autocomplete="off">
+        <label style="display:flex;gap:8px;align-items:center;margin:10px 0 0"><input type="checkbox" id="tMem" style="width:auto"> Ingat PIN di perangkat ini</label>
+        <button class="btn" id="tSave">Simpan transaksi</button>
+        <button class="btn g" id="tCancel" style="display:none">Batal ubah</button>
+        <div id="tMsg" style="font-size:13px;margin-top:10px;min-height:18px"></div>
+      </div>
+      <h2>Transaksi tercatat</h2>
+      <div class="grp" id="tList"></div>
+    </div>
+    <div id="inKor" style="display:none">
     <div class="grp pad" style="margin-top:12px">
       <div class="mut" style="font-size:13px;line-height:1.5">Server mencatat otomatis tiap 08.05 WIB dan baris hari ini selalu live. Form ini hanya untuk koreksi, tersimpan di perangkat ini.</div>
       <label>Tanggal</label><input type="date" id="iD">
@@ -167,7 +192,7 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
       <button class="btn g" id="bDel" style="display:none;color:var(--dn)">Hapus entri tanggal ini</button>
       <button class="btn g" id="bCopy">Salin baris untuk Google Sheet</button>
     </div>
-    <div class="note">Setoran dan penarikan partner dicatat permanen di data/transaksi.json pada repo GitHub.</div>
+    </div>
   </section>
 
   <nav id="nav">
@@ -474,6 +499,79 @@ $("bCopy").onclick=async()=>{const e=entry();if(!e)return;const t=[e.d,e.sol,e.p
 $("iD").value=wibToday();
 function buzz(){try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}
 
+
+// ---------- SETOR / TARIK (tersimpan ke GitHub lewat /api/transaksi) ----------
+let tEdit=null,tTouched=false,tBusy=false;
+function trNames(){return T?[...new Set(T.rows.map(r=>r.nama))]:[]}
+function tSigned(){const v=+$("tUsd").value||0,t=tTipeVal();return t==="Tambah"?Math.abs(v):-Math.abs(v)}
+function tTipeVal(){return document.querySelector("#tTipe .on").dataset.v}
+function tNamaVal(){return $("tNama").value==="__baru"?$("tBaru").value.trim():$("tNama").value}
+function tAuto(){
+  if(tTouched||!last)return;
+  const pr=S.price||last.price,live=haveAll()&&S.price,tot=live?totalSol():last.sol;
+  if(tTipeVal()==="Tarik semua"){const pc=partnerCalc(),p=pc&&pc.P.find(x=>x.nama===tNamaVal());$("tUsd").value=p&&!p.keluar?p.nilaiUsd.toFixed(2):""}
+  const sg=tSigned();
+  $("tP").value=(+pr).toFixed(4);
+  $("tS").value=(tot-($("tRef").checked?sg/pr:0)).toFixed(6);
+  $("tHint").textContent=live?"Saldo dan harga diambil dari data live. Ubah kalau perlu.":"Data live belum masuk, memakai laporan terakhir.";
+}
+function tFillNames(){
+  if(!T)return;const cur=$("tNama").value,ns=trNames();
+  $("tNama").innerHTML=ns.map(n=>`<option>${esc(n)}</option>`).join("")+'<option value="__baru">Partner baru...</option>';
+  if(cur&&[...$("tNama").options].some(o=>o.value===cur))$("tNama").value=cur;
+}
+function renderTrx(){
+  if(!T)return;
+  if(!$("tNama").options.length||trNames().length+1!==$("tNama").options.length)tFillNames();
+  if(!$("tD").value)$("tD").value=wibToday();
+  if(!$("tPin").value){try{$("tPin").value=localStorage.getItem("lh_pin")||"";if($("tPin").value)$("tMem").checked=true}catch(_){}}
+  tAuto();
+  $("tList").innerHTML=[...T.rows.map((r,i)=>({r,i}))].filter(x=>x.r.tipe!=="Awal").reverse().map(({r,i})=>`<div class="kv blk"><div style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--tx)">${tgl(r.d,{day:"numeric",month:"short"})} · ${esc(r.nama)}<span class="tag ${r.usd<0?"out":"in"}">${esc(r.tipe)}</span></span><b class="num ${r.usd<0?"dn":"up"}">${sgn(r.usd)}</b></div><div class="mut num" style="font-size:12px;margin-top:5px">harga $${fmt(r.harga)} · saldo ${fmt(r.saldo,4)} SOL</div><div style="display:flex;gap:16px;margin-top:8px"><a href="#" data-ed="${i}" style="color:var(--ac);font-size:14px">Ubah</a><a href="#" data-del="${i}" style="color:var(--dn);font-size:14px">Hapus</a></div></div>`).join("")||'<div class="kv"><span>Belum ada</span></div>';
+}
+function tMsg(t,ok){const m=$("tMsg");m.textContent=t;m.style.color=ok?"var(--up)":"var(--dn)"}
+async function tPost(body){
+  const pin=$("tPin").value;if(!pin){tMsg("Isi PIN dulu");return null}
+  if(tBusy)return null;tBusy=true;
+  try{
+    const r=await fetch("/api/transaksi",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin,...body})});
+    const j=await r.json().catch(()=>({error:"respons tidak terbaca"}));
+    if(!r.ok){tMsg(j.error||"Gagal menyimpan");return null}
+    try{if($("tMem").checked)localStorage.setItem("lh_pin",pin);else localStorage.removeItem("lh_pin")}catch(_){}
+    T.rows=j.rows;buzz();return j;
+  }catch(e){tMsg("Tidak bisa terhubung ke server");return null}finally{tBusy=false}
+}
+function tReset(){tEdit=null;tTouched=false;$("tSave").textContent="Simpan transaksi";$("tCancel").style.display="none";$("tUsd").value="";$("tN").value="";$("tBaru").value=""}
+$("tNama").onchange=()=>{$("tBaru").style.display=$("tNama").value==="__baru"?"block":"none";tAuto()};
+$("tTipe").onclick=e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#tTipe button").forEach(x=>x.classList.toggle("on",x===b));$("tUsd").readOnly=b.dataset.v==="Tarik semua";tAuto()};
+$("tUsd").oninput=()=>{tTouched=false;tAuto()};$("tRef").onchange=()=>{tTouched=false;tAuto()};
+$("tP").oninput=()=>tTouched=true;$("tS").oninput=()=>tTouched=true;
+$("tCancel").onclick=()=>{tReset();tMsg("");renderTrx()};
+$("tSave").onclick=async()=>{
+  const nama=tNamaVal(),tipe=tTipeVal(),usdv=tSigned();
+  if(!nama){tMsg("Isi nama partner");return}
+  if(!usdv){tMsg("Isi jumlah USD");return}
+  if(tipe!=="Tambah"&&$("tNama").value==="__baru"){tMsg("Partner baru hanya bisa setor");return}
+  const row={d:$("tD").value,nama,tipe,usd:usdv,harga:+$("tP").value,saldo:+$("tS").value,catatan:$("tN").value};
+  $("tSave").disabled=true;tMsg("Menyimpan...",true);
+  const j=await tPost(tEdit==null?{action:"add",row}:{action:"update",index:tEdit.i,old:tEdit.old,row});
+  $("tSave").disabled=false;
+  if(j){tMsg("Tersimpan. Situs memperbarui data dalam sekitar 30 detik.",true);tReset();tFillNames();renderAll()}
+};
+$("tList").onclick=async e=>{
+  const ed=e.target.closest("[data-ed]"),del=e.target.closest("[data-del]");if(!ed&&!del)return;e.preventDefault();
+  const i=+(ed||del).dataset[ed?"ed":"del"],r=T.rows[i];
+  if(del){
+    if(!confirm(`Hapus ${r.nama} ${r.tipe} ${usd(r.usd)} (${r.d})?`))return;
+    tMsg("Menghapus...",true);const j=await tPost({action:"delete",index:i,old:r});
+    if(j){tMsg("Terhapus.",true);tFillNames();renderAll()}return;
+  }
+  tEdit={i,old:r};tTouched=true;tFillNames();$("tNama").value=r.nama;$("tBaru").style.display="none";
+  document.querySelectorAll("#tTipe button").forEach(x=>x.classList.toggle("on",x.dataset.v===r.tipe));$("tUsd").readOnly=false;
+  $("tUsd").value=Math.abs(r.usd);$("tD").value=r.d;$("tP").value=r.harga;$("tS").value=r.saldo;$("tN").value=r.catatan||"";
+  $("tSave").textContent="Simpan perubahan";$("tCancel").style.display="block";tMsg("Mengubah transaksi "+r.d,true);scrollTo({top:0,behavior:"smooth"});
+};
+$("inSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#inSeg button").forEach(x=>x.classList.toggle("on",x===b));$("inTrx").style.display=b.dataset.t==="trx"?"block":"none";$("inKor").style.display=b.dataset.t==="kor"?"block":"none"};
+
 // ---------- SHEET (drawer bawah) ----------
 const sheet=$("sheet"),scrim=$("scrim"),shBody=$("shBody");
 let sheetOpen=false,sheetBase="";
@@ -553,6 +651,7 @@ function renderAll(){
   if(pg==="beranda"){renderBeranda();chart()}
   if(pg==="riwayat"){renderRiwayat();if(arg)openSheet(sheetRiwayat(arg),"riwayat");else if(sheetOpen)closeSheet()}
   if(pg==="partner"){renderPartner();if(arg)openSheet(sheetPartner(arg),"partner");else if(sheetOpen)closeSheet()}
+  if(pg==="input")renderTrx();
   if(pg!=="riwayat"&&pg!=="partner"&&sheetOpen)closeSheet();
 }
 let prevPg="";

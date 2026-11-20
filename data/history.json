@@ -6,7 +6,7 @@
   "usd": 397.76,
   "pnlD": 0,
   "pnlT": 0,
-  "fee": 0.0,
+  "fee": 0,
   "note": "Modal awal. PnL hari ini $0.00"
  },
  {
@@ -316,7 +316,7 @@
   "usd": 1220.441381,
   "pnlD": 85.72561104,
   "pnlT": 126.7981144,
-  "fee": 6.0,
+  "fee": 6,
   "note": "Net worth 16.795825 SOL: posisi DOGE/SOL 16.438927 + fee belum klaim 0.002138 + rent posisi 0.041900 + saldo wallet 0.279206 + DOGE di wallet 0.024779 + USDC 0.008875. PnL realized kemarin +0.000 SOL dari 0 posisi (0 profit), tidak ada posisi ditutup kemarin. Pool sama dengan kemarin (DOGE/SOL bin step 25), fee kumulatif pool ini 1.320883 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."
  },
  {
@@ -338,5 +338,16 @@
   "pnlT": 162.541158,
   "fee": 4.2434395,
   "note": "Net worth 16.757510 SOL: posisi DOGE/SOL 16.404466 + fee belum klaim 0.006971 + rent posisi 0.041900 + saldo wallet 0.295087 + DOGE di wallet 0.000484 + USDC 0.008603. PnL realized kemarin +3.106472 SOL dari 6 posisi (6 profit): 1 posisi di DOGE/SOL bin step 25 (4n9r...) dan 5 posisi di TTWO/SOL bin step 10 (7qZP...), semuanya ditutup 17 Nov. Pindah pool: posisi aktif sekarang DOGE/SOL bin step 10 (4tdi...), sebelumnya DOGE/SOL bin step 25 (4n9r...), jadi fee kumulatif pool ini 4.243440 SOL. Token B3Dx dan BvZx tidak punya harga, tidak dihitung."
+ },
+ {
+  "d": "2026-11-20",
+  "sol": 11.429485406866986,
+  "price": 72.3264666543451,
+  "usd": 826.654295156089,
+  "pnlD": -429.53012884391103,
+  "pnlT": -266.98897084391103,
+  "dep": 0,
+  "auto": true,
+  "note": "Otomatis: wallet 0.2076 + posisi DLMM 11.2188 + fee 0.0031 SOL"
  }
 ]

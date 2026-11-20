@@ -12,7 +12,7 @@
    "d": "2026-10-16",
    "nama": "Faiz",
    "tipe": "Awal",
-   "usd": 100.0,
+   "usd": 100,
    "harga": 105.32,
    "saldo": null
   },
@@ -20,7 +20,7 @@
    "d": "2026-10-16",
    "nama": "Luqman",
    "tipe": "Awal",
-   "usd": 100.0,
+   "usd": 100,
    "harga": 105.32,
    "saldo": null
   },
@@ -28,7 +28,7 @@
    "d": "2026-10-16",
    "nama": "Rezki",
    "tipe": "Awal",
-   "usd": 100.0,
+   "usd": 100,
    "harga": 105.32,
    "saldo": null
   },
@@ -36,7 +36,7 @@
    "d": "2026-10-16",
    "nama": "Salman",
    "tipe": "Awal",
-   "usd": 100.0,
+   "usd": 100,
    "harga": 105.32,
    "saldo": null
   },
@@ -44,7 +44,7 @@
    "d": "2026-10-18",
    "nama": "Rezki",
    "tipe": "Tambah",
-   "usd": 200.0,
+   "usd": 200,
    "harga": 102.3169,
    "saldo": 4.0772
   },
@@ -52,7 +52,7 @@
    "d": "2026-10-27",
    "nama": "Salman",
    "tipe": "Tambah",
-   "usd": 200.0,
+   "usd": 200,
    "harga": 101.18279,
    "saldo": 9.75
   },
@@ -60,7 +60,7 @@
    "d": "2026-10-27",
    "nama": "Hafis",
    "tipe": "Tambah",
-   "usd": 100.0,
+   "usd": 100,
    "harga": 101.18279,
    "saldo": 11.72662073
   },
@@ -104,6 +104,14 @@
    "harga": 72.64,
    "saldo": 16.75751,
    "catatan": "Perkiraan: saldo sebelum tarik memakai laporan 18 Nov, harga SOL 20 Nov. Ubah di sini kalau angka sebenarnya beda."
+  },
+  {
+   "d": "2026-11-20",
+   "nama": "Hafis",
+   "tipe": "Tambah",
+   "usd": 100,
+   "harga": 71.5551,
+   "saldo": 11.558963
   }
  ]
 }

@@ -102,6 +102,12 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
 .swact{position:absolute;right:0;top:0;bottom:0;width:88px;display:grid;place-items:center;color:#fff;font-weight:600;font-size:15px;background:var(--ac)}
 .swrow>.row{transition:transform .25s cubic-bezier(.22,1,.36,1);touch-action:pan-y}
 .swrow.drag>.row{transition:none}
+/* loader */
+.sp{display:inline-block;width:18px;height:18px;margin-right:8px;vertical-align:-3px;animation:rot .75s linear infinite;flex:none}
+@keyframes rot{to{transform:rotate(360deg)}}
+.btn.loading{opacity:.75;pointer-events:none}
+.bootld{display:flex;align-items:center;justify-content:center;padding:12px;font-size:13px;color:var(--mut)}
+.bootld .sp{width:16px;height:16px}
 /* pull to refresh */
 #ptr{height:0;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;color:var(--mut);font-size:12.5px;transition:height .2s}
 #ptr.pull{transition:none}
@@ -112,6 +118,7 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
 <div id="app">
   <div class="tick"><div class="track" id="track"></div></div>
   <div class="cnav" id="cnav"><div id="cnavT">Pasti Cuan</div></div>
+  <div class="bootld" id="bootld"><svg class="sp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>Memuat data live...</div>
   <div class="warnb" id="warn"></div>
   <div id="ptr"><span id="ptrT">Tarik untuk memperbarui</span></div>
 
@@ -526,9 +533,11 @@ function renderTrx(){
   if(!$("tD").value)$("tD").value=wibToday();
   if(!$("tPin").value){try{$("tPin").value=localStorage.getItem("lh_pin")||"";if($("tPin").value)$("tMem").checked=true}catch(_){}}
   tAuto();
-  $("tList").innerHTML=[...T.rows.map((r,i)=>({r,i}))].filter(x=>x.r.tipe!=="Awal").reverse().map(({r,i})=>`<div class="kv blk"><div style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--tx)">${tgl(r.d,{day:"numeric",month:"short"})} · ${esc(r.nama)}<span class="tag ${r.usd<0?"out":"in"}">${esc(r.tipe)}</span></span><b class="num ${r.usd<0?"dn":"up"}">${sgn(r.usd)}</b></div><div class="mut num" style="font-size:12px;margin-top:5px">harga $${fmt(r.harga)} · saldo ${fmt(r.saldo,4)} SOL</div><div style="display:flex;gap:16px;margin-top:8px"><a href="#" data-ed="${i}" style="color:var(--ac);font-size:14px">Ubah</a><a href="#" data-del="${i}" style="color:var(--dn);font-size:14px">Hapus</a></div></div>`).join("")||'<div class="kv"><span>Belum ada</span></div>';
+  if(!tBusy)$("tList").innerHTML=[...T.rows.map((r,i)=>({r,i}))].filter(x=>x.r.tipe!=="Awal").reverse().map(({r,i})=>`<div class="kv blk"><div style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--tx)">${tgl(r.d,{day:"numeric",month:"short"})} · ${esc(r.nama)}<span class="tag ${r.usd<0?"out":"in"}">${esc(r.tipe)}</span></span><b class="num ${r.usd<0?"dn":"up"}">${sgn(r.usd)}</b></div><div class="mut num" style="font-size:12px;margin-top:5px">harga $${fmt(r.harga)} · saldo ${fmt(r.saldo,4)} SOL</div><div style="display:flex;gap:16px;margin-top:8px"><a href="#" data-ed="${i}" style="color:var(--ac);font-size:14px">Ubah</a><a href="#" data-del="${i}" style="color:var(--dn);font-size:14px">Hapus</a></div></div>`).join("")||'<div class="kv"><span>Belum ada</span></div>';
 }
-function tMsg(t,ok){const m=$("tMsg");m.textContent=t;m.style.color=ok?"var(--up)":"var(--dn)"}
+const SP='<svg class="sp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
+function setBusy(b,on,txt){if(on){b._h=b.innerHTML;b.innerHTML=SP+txt;b.disabled=true;b.classList.add("loading")}else{if(b._h!=null)b.innerHTML=b._h;b.disabled=false;b.classList.remove("loading")}}
+function tMsg(t,ok,load){const m=$("tMsg");m.innerHTML=(load?SP:"")+esc(t);m.style.color=load?"var(--mut)":ok?"var(--up)":"var(--dn)"}
 async function tPost(body){
   const pin=$("tPin").value;if(!pin){tMsg("Isi PIN dulu");return null}
   if(tBusy)return null;tBusy=true;
@@ -552,9 +561,9 @@ $("tSave").onclick=async()=>{
   if(!usdv){tMsg("Isi jumlah USD");return}
   if(tipe!=="Tambah"&&$("tNama").value==="__baru"){tMsg("Partner baru hanya bisa setor");return}
   const row={d:$("tD").value,nama,tipe,usd:usdv,harga:+$("tP").value,saldo:+$("tS").value,catatan:$("tN").value};
-  $("tSave").disabled=true;tMsg("Menyimpan...",true);
+  setBusy($("tSave"),true,"Menyimpan...");tMsg("Menghubungi server...",true,true);
   const j=await tPost(tEdit==null?{action:"add",row}:{action:"update",index:tEdit.i,old:tEdit.old,row});
-  $("tSave").disabled=false;
+  setBusy($("tSave"),false);
   if(j){tMsg("Tersimpan. Situs memperbarui data dalam sekitar 30 detik.",true);tReset();tFillNames();renderAll()}
 };
 $("tList").onclick=async e=>{
@@ -562,8 +571,8 @@ $("tList").onclick=async e=>{
   const i=+(ed||del).dataset[ed?"ed":"del"],r=T.rows[i];
   if(del){
     if(!confirm(`Hapus ${r.nama} ${r.tipe} ${usd(r.usd)} (${r.d})?`))return;
-    tMsg("Menghapus...",true);const j=await tPost({action:"delete",index:i,old:r});
-    if(j){tMsg("Terhapus.",true);tFillNames();renderAll()}return;
+    del.innerHTML=SP+"Menghapus...";del.style.pointerEvents="none";del.style.color="var(--mut)";tMsg("Menghubungi server...",true,true);const j=await tPost({action:"delete",index:i,old:r});
+    if(j){tMsg("Terhapus.",true);tFillNames();renderAll()}else{del.innerHTML="Hapus";del.style.pointerEvents="";del.style.color="var(--dn)"}return;
   }
   tEdit={i,old:r};tTouched=true;tFillNames();$("tNama").value=r.nama;$("tBaru").style.display="none";
   document.querySelectorAll("#tTipe button").forEach(x=>x.classList.toggle("on",x.dataset.v===r.tipe));$("tUsd").readOnly=false;
@@ -637,7 +646,7 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetOpen)dismiss()});
   addEventListener("touchmove",e=>{if(!on)return;const d=e.touches[0].clientY-y0;if(d<=0){return}if(scrollY>0){on=false;return}
     pull=Math.min(80,d*0.5);p.classList.add("pull");p.style.height=pull+"px";t.textContent=pull>=60?"Lepas untuk memperbarui":"Tarik untuk memperbarui"},{passive:true});
   addEventListener("touchend",async()=>{if(!on||pull<=0)return;on=false;p.classList.remove("pull");
-    if(pull>=60){busy=true;buzz();p.style.height="44px";t.textContent="Memperbarui...";await Promise.all([getPrice(),getBal(),getDlmm()]);tried=true;renderAll();t.textContent="Selesai"}
+    if(pull>=60){busy=true;buzz();p.style.height="44px";t.innerHTML=SP+"Memperbarui...";await Promise.all([getPrice(),getBal(),getDlmm()]);tried=true;renderAll();t.textContent="Selesai"}
     setTimeout(()=>{p.style.height="0";busy=false},350);pull=0});
 })();
 
@@ -645,6 +654,7 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetOpen)dismiss()});
 const TABS=["beranda","riwayat","partner","input"];
 function parse(){const h=(location.hash||"#beranda").slice(1);const i=h.indexOf("-");return i<0?[h,""]:[h.slice(0,i),h.slice(i+1)]}
 function renderAll(){
+  $("bootld").style.display=(last&&(haveAll()||tried))?"none":"flex";
   renderTicker();
   if(!last)return;
   let [pg,arg]=parse();if(!TABS.includes(pg))pg="beranda";

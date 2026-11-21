@@ -69,6 +69,7 @@ h2{font-size:14px;color:var(--mut);font-weight:500;margin:26px 36px 7px;letter-s
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut)}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 /* segmented */
+svg.ic{display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-right:4px;flex:none}
 .seg{display:flex;background:var(--card2);border-radius:9px;padding:2px;margin-bottom:12px;position:relative}
 .seg button{flex:1;background:transparent;border:0;color:#fff;border-radius:7px;padding:7px 2px;font-size:12px;font-weight:500;position:relative;z-index:1}
 .seg button.on{background:#636366;box-shadow:0 1px 3px rgba(0,0,0,.4)}
@@ -151,22 +152,22 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
   <div id="ptr"><span id="ptrT">Tarik untuk memperbarui</span></div>
 
   <section class="page on" id="p-beranda">
-    <div class="lt"><div><h1 id="hTitle">Pasti Cuan</h1><small id="hSub">Laporan harian DLMM Meteora</small></div></div>
+    <div class="lt"><div><h1 id="hTitle">Pasti Cuan</h1><small id="hSub" style="display:none"></small></div></div>
     <div class="hero">
-      <div class="lbl">Total saldo live</div>
+      <div class="lbl">Total saldo</div>
       <div class="big num" id="hSol">-- SOL</div>
       <div class="sub num" id="hUsd">≈ $--</div>
       <span class="chg" id="hChg">menunggu data</span>
     </div>
     <div class="grid">
-      <div class="c"><div class="l">Harga SOL</div><div class="v num" id="gPrice">--</div><div class="s" id="gPriceS"></div></div>
+      <div class="c"><div class="l"><i data-ic="sol"></i>Harga SOL</div><div class="v num" id="gPrice">--</div><div class="s" id="gPriceS"></div></div>
       <div class="c"><div class="l">PnL hari ini</div><div class="v num" id="gDay">--</div><div class="s" id="gDayS"></div></div>
       <div class="c"><div class="l">PnL total</div><div class="v num" id="gPnl">--</div><div class="s" id="gPnlS"></div></div>
       <div class="c"><div class="l">Posisi DLMM</div><div class="v num" id="gPos">--</div><div class="s">SOL + fee belum klaim</div></div>
     </div>
     <h2>Grafik</h2>
     <div class="grp"><div class="pad">
-      <div class="seg" id="seg"><button data-k="usd" class="on">USD</button><button data-k="pnlT">PnL $</button><button data-k="pnlS">PnL SOL</button><button data-k="sol">SOL</button><button data-k="cmp">USD/SOL</button></div>
+      <div class="seg" id="seg"><button data-k="usd" class="on"><i data-ic="usdc"></i>USD</button><button data-k="pnlT">PnL $</button><button data-k="pnlS">PnL SOL</button><button data-k="sol"><i data-ic="sol"></i>SOL</button><button data-k="cmp">USD/SOL</button></div>
       <div id="chart"></div>
     </div></div>
     <h2>Posisi aktif</h2>
@@ -390,9 +391,9 @@ function renderBeranda(){
   $("hChg").className="chg "+cls(L.pnlT);
   $("hChg").textContent=`PnL total ${sgn(L.pnlT)} (${pct>=0?"+":""}${fmt(pct,1)}%)`;
   $("gPrice").textContent=p?"$"+fmt(p):"--";
-  $("gPriceS").textContent=S.ok.price?"live, tiap 15 detik":"belum terambil";
+  $("gPriceS").textContent="";
   $("gDay").className="v num "+cls(L.pnlD||0);$("gDay").textContent=L.pnlD==null?"--":sgn(L.pnlD);
-  $("gDayS").textContent=L.dep?"termasuk "+(L.dep<0?"tarik ":"setor ")+usd(Math.abs(L.dep)):(L.live?"live":"laporan "+L.d.slice(5));
+  $("gDayS").textContent=L.dep?"termasuk "+(L.dep<0?"tarik ":"setor ")+usd(Math.abs(L.dep)):(L.live?"":"laporan "+L.d.slice(5));
   $("gPnl").className="v num "+cls(L.pnlT);$("gPnl").textContent=sgn(L.pnlT);$("gPnlS").textContent="sejak "+tgl(rows[0].d,{day:"numeric",month:"short"});
   $("gPos").textContent=have?fmt(dlSol(),3):"--";
   $("wallets").innerHTML=WALLETS.map(w=>{const d=S.dl[w.a];return `<div class="kv blk"><div style="display:flex;justify-content:space-between"><span style="color:var(--tx)">${w.n}</span><span class="num">${S.bal[w.a]!=null?fmt(S.bal[w.a],4)+" SOL":"--"}</span></div><div class="mut num" style="font-size:12px;margin-top:4px">${w.a.slice(0,6)}…${w.a.slice(-6)} · ${d?"posisi "+fmt(d.pos,4)+" + fee "+fmt(d.fee,4):"posisi --"}${S.ws[w.a]?" · wSOL HawkFi "+fmt(S.ws[w.a],4):""}${S.usdc[w.a]?" · USDC "+fmt(S.usdc[w.a],2):""}</div></div>`}).join("")+`<div class="kv"><span>Total</span><b class="num">${have?fmt(tot,4)+" SOL":"--"}</b></div>`;
@@ -711,21 +712,27 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetOpen)dismiss()});
 (function(){
   let y0=0,pull=0,on=false,busy=false;const p=$("ptr"),t=$("ptrT");
   addEventListener("touchstart",e=>{on=!busy&&!sheetOpen&&scrollY<=0&&parse()[0]==="beranda"&&!e.target.closest("svg,input,textarea");y0=e.touches[0].clientY;pull=0},{passive:true});
-  addEventListener("touchmove",e=>{if(!on)return;const d=e.touches[0].clientY-y0;if(d<=0){return}if(scrollY>0){on=false;return}
+  const reset=()=>{on=false;pull=0;p.classList.remove("pull");if(!busy)p.style.height="0"};
+  addEventListener("touchmove",e=>{if(!on)return;const d=e.touches[0].clientY-y0;if(d<=0){reset();return}if(scrollY>0){reset();return}
     pull=Math.min(80,d*0.5);p.classList.add("pull");p.style.height=pull+"px";t.textContent=pull>=60?"Lepas untuk memperbarui":"Tarik untuk memperbarui"},{passive:true});
-  addEventListener("touchend",async()=>{if(!on||pull<=0)return;on=false;p.classList.remove("pull");
-    if(pull>=60){busy=true;buzz();p.style.height="44px";t.innerHTML=SP+"Memperbarui...";await Promise.all([getPrice(),getBal(),getDlmm(),refreshData()]);tried=true;renderAll();t.textContent="Selesai"}
-    setTimeout(()=>{p.style.height="0";busy=false},350);pull=0});
+  addEventListener("touchcancel",reset,{passive:true});
+  addEventListener("touchend",async()=>{if(!on||pull<60){reset();return}on=false;p.classList.remove("pull");
+    busy=true;buzz();p.style.height="44px";t.innerHTML=SP+"Memperbarui...";
+    try{await Promise.all([getPrice(),getBal(),getDlmm(),refreshData()]);tried=true;renderAll();t.textContent="Selesai"}catch(_){t.textContent="Gagal"}
+    setTimeout(()=>{p.style.height="0";busy=false;pull=0},350)});
 })();
 
 
+const IC_SOL='<svg class="ic" viewBox="0 0 24 24"><defs><linearGradient id="sg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path fill="url(#sg)" d="M6.6 3.5H21.5L17.9 7.5H3Z"/><path fill="url(#sg)" d="M3 9.5H17.9L21.5 13.5H6.6Z" transform="translate(0 0)"/><path fill="url(#sg)" d="M6.6 15.5H21.5L17.9 19.5H3Z"/></svg>';
+const IC_USDC='<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#2775CA"/><path d="M8.2 5.6a7.2 7.2 0 0 0 0 12.8M15.8 5.6a7.2 7.2 0 0 1 0 12.8" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/><text x="12" y="16.3" text-anchor="middle" font-size="12" font-weight="700" font-family="Arial,sans-serif" fill="#fff">$</text></svg>';
 const AVS={
 pasti:`<svg viewBox="0 0 64 64"><defs><linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#64d2ff"/><stop offset="1" stop-color="#0a84ff"/></linearGradient><linearGradient id="gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe566"/><stop offset="1" stop-color="#ffb800"/></linearGradient></defs><rect width="64" height="64" fill="url(#gp)"/><path d="M32 18V12" stroke="#1f9d55" stroke-width="2.4" stroke-linecap="round"/><path d="M32 13Q25 5 18 9Q23 17 32 13Z" fill="#30d158"/><path d="M32 13Q40 4 47 8Q42 17 32 13Z" fill="#5ee38a"/><circle cx="32" cy="38" r="20" fill="url(#gc)" stroke="#e59400" stroke-width="2.5"/><circle cx="32" cy="38" r="15" fill="none" stroke="#e59400" stroke-width="1.4" opacity=".35"/><path d="M19 30Q22 24 28 22" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".75"/><ellipse class="bl" cx="25.5" cy="37" rx="2.4" ry="3.2" fill="#3b2a00"/><ellipse class="bl" cx="38.5" cy="37" rx="2.4" ry="3.2" fill="#3b2a00"/><circle cx="26.3" cy="35.8" r=".9" fill="#fff"/><circle cx="39.3" cy="35.8" r=".9" fill="#fff"/><circle cx="21" cy="43" r="3.2" fill="#ff6b81" opacity=".55"/><circle cx="43" cy="43" r="3.2" fill="#ff6b81" opacity=".55"/><path d="M27.5 43Q32 49 36.5 43" stroke="#3b2a00" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>`,
 pribadi:`<svg viewBox="0 0 64 64"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7df0a0"/><stop offset="1" stop-color="#1fbf5b"/></linearGradient></defs><rect width="64" height="64" fill="url(#gg)"/><path d="M13 32L15 11L30 22Z" fill="#ffa940"/><path d="M51 32L49 11L34 22Z" fill="#ffa940"/><path d="M18.5 26L19 17L26 22Z" fill="#ff9db3"/><path d="M45.5 26L45 17L38 22Z" fill="#ff9db3"/><ellipse cx="32" cy="38" rx="21" ry="17" fill="#ffb55a"/><path d="M32 22V27M27 23.5L28 27.5M37 23.5L36 27.5" stroke="#e8851c" stroke-width="2" stroke-linecap="round"/><path d="M21 38Q24.5 33 28 38M36 38Q39.5 33 43 38" stroke="#4a2c00" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="18.5" cy="43" r="3.4" fill="#ff7b9c" opacity=".55"/><circle cx="45.5" cy="43" r="3.4" fill="#ff7b9c" opacity=".55"/><path d="M30 41.5H34L32 44Z" fill="#ff6b8a"/><path d="M32 44Q29.5 48 26.5 45M32 44Q34.5 48 37.5 45" stroke="#4a2c00" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M6 40L15 41M6 46L15 44M58 40L49 41M58 46L49 44" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/></svg>`};
+document.querySelectorAll("i[data-ic]").forEach(e=>{e.outerHTML=e.dataset.ic==="sol"?IC_SOL:IC_USDC});
 // ---------- AKUN (avatar) ----------
 function applyAcc(){
   const b=$("avBtn");b.innerHTML=AVS[acc.id];b.style.background=acc.color;
-  $("hTitle").textContent=acc.name;$("hSub").textContent=acc.sub;document.title=acc.name;
+  $("hTitle").textContent=acc.name;document.title=acc.name;
   $("secPartner").style.display=acc.partner?"":"none";
   document.querySelector('#nav a[data-p="partner"]').style.display=acc.partner?"":"none";
   $("tNamaBox").style.display=acc.partner?"":"none";

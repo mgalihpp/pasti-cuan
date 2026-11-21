@@ -188,15 +188,17 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
     </div>
     <div id="inKor" style="display:none">
     <div class="grp pad" style="margin-top:12px">
-      <div class="mut" style="font-size:13px;line-height:1.5">Server mencatat otomatis tiap 08.05 WIB dan baris hari ini selalu live. Form ini hanya untuk koreksi, tersimpan di perangkat ini.</div>
+      <div class="mut" style="font-size:13px;line-height:1.5">Server mencatat otomatis tiap 08.05 WIB dan baris hari ini selalu live. Form ini untuk mengoreksi laporan satu hari, tersimpan permanen dan terkunci PIN.</div>
       <label>Tanggal</label><input type="date" id="iD">
       <label>Saldo / net worth (SOL)</label><input type="number" inputmode="decimal" step="any" id="iS">
       <label>Harga SOL (USD)</label><input type="number" inputmode="decimal" step="any" id="iP">
       <label>Setoran (+) / penarikan (-) hari ini, USD</label><input type="number" inputmode="decimal" step="any" id="iDep" placeholder="0">
       <label>Catatan</label><textarea id="iN" rows="2"></textarea>
       <button class="btn g" id="bFill">Isi dari data live</button>
-      <button class="btn" id="bSave">Simpan di perangkat ini</button>
-      <button class="btn g" id="bDel" style="display:none;color:var(--dn)">Hapus entri tanggal ini</button>
+      <label>PIN</label><input type="password" inputmode="numeric" id="iPin" autocomplete="off">
+      <button class="btn" id="bSave">Simpan koreksi</button>
+      <div id="iMsg" style="font-size:13px;margin-top:10px;min-height:18px"></div>
+      <button class="btn g" id="bDel" style="display:none;color:var(--dn)">Hapus laporan tanggal ini</button>
       <button class="btn g" id="bCopy">Salin baris untuk Google Sheet</button>
     </div>
     </div>
@@ -265,7 +267,7 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,"");
 const wibToday=()=>new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
 
-let extra=[];try{extra=JSON.parse(localStorage.getItem("lh_extra")||"[]")}catch(e){}
+let extra=[];
 let hist=[],T=null,rows=[],last=null;
 const S={price:null,prev:null,bal:{},ws:{},usdc:{},dl:{},ok:{price:false,rpc:false,dl:false}};
 let tried=false,loaded=false,ck="usd";
@@ -493,15 +495,34 @@ function sheetPartner(s){
 }
 
 // ---------- INPUT ----------
-function fillForm(r){$("iD").value=r.d;$("iS").value=r.sol;$("iP").value=r.price;$("iDep").value=r.dep||"";$("iN").value=r.note||"";$("bDel").style.display=extra.find(x=>x.d===r.d)?"block":"none"}
+function fillForm(r){$("iD").value=r.d;$("iS").value=r.sol;$("iP").value=r.price;$("iDep").value=r.dep||"";$("iN").value=r.note||"";$("bDel").style.display=(hist||[]).find(x=>x.d===r.d)?"block":"none"}
 function entry(){const sol=+$("iS").value,pr=+$("iP").value;if(!sol||!pr||!$("iD").value)return null;
   const dep=+$("iDep").value||0,u=sol*pr,prev=rows.filter(r=>r.d<$("iD").value).pop()||last,pd=u-prev.usd-dep;
   return {d:$("iD").value,sol,price:pr,usd:u,pnlD:pd,pnlT:prev.pnlT+pd,dep,note:$("iN").value}}
 function saveExtra(){try{localStorage.setItem("lh_extra",JSON.stringify(extra))}catch(_){}}
 $("bFill").onclick=()=>{if(S.price)$("iP").value=S.price.toFixed(4);if(haveAll())$("iS").value=totalSol().toFixed(6)};
-$("bSave").onclick=()=>{const e=entry();if(!e){$("bSave").textContent="Isi tanggal, saldo, harga";setTimeout(()=>$("bSave").textContent="Simpan di perangkat ini",1500);return}
-  extra=extra.filter(x=>x.d!==e.d);extra.push(e);saveExtra();rebuild();renderAll();buzz();$("bSave").textContent="Tersimpan";setTimeout(()=>$("bSave").textContent="Simpan di perangkat ini",1500)};
-$("bDel").onclick=()=>{extra=extra.filter(x=>x.d!==$("iD").value);saveExtra();rebuild();$("bDel").style.display="none";renderAll()};
+function iMsg(t,ok,load){const m=$("iMsg");m.innerHTML=(load?SP:"")+esc(t);m.style.color=load?"var(--mut)":ok?"var(--up)":"var(--dn)"}
+function getPin(){let p=$("iPin").value||$("tPin").value;if(!p){try{p=localStorage.getItem("lh_pin")||""}catch(_){}}return p}
+async function riwayatPost(body,btn,txt){
+  const pin=getPin();if(!pin){iMsg("Isi PIN dulu");return}
+  setBusy(btn,true,txt);iMsg("Menghubungi server...",true,true);
+  try{
+    const r=await fetch("/api/riwayat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin,...body})});
+    const j=await r.json().catch(()=>({error:"respons tidak terbaca"}));
+    if(!r.ok){iMsg(j.error||"Gagal menyimpan");return}
+    try{localStorage.setItem("lh_pin",pin)}catch(_){}
+    hist=j.rows;rebuild();renderAll();buzz();iMsg("Tersimpan. Situs memperbarui data dalam sekitar 30 detik.",true);
+  }catch(e){iMsg("Tidak bisa terhubung ke server")}finally{setBusy(btn,false)}
+}
+$("bSave").onclick=()=>{
+  const sol=+$("iS").value,pr=+$("iP").value;
+  if(!$("iD").value||!sol||!pr){iMsg("Isi tanggal, saldo, dan harga");return}
+  riwayatPost({action:"upsert",d:$("iD").value,sol,price:pr,dep:+$("iDep").value||0,note:$("iN").value},$("bSave"),"Menyimpan...");
+};
+$("bDel").onclick=()=>{
+  const d=$("iD").value;if(!d||!confirm("Hapus laporan "+d+"?"))return;
+  riwayatPost({action:"delete",d},$("bDel"),"Menghapus...").then(()=>{if(!(hist||[]).find(x=>x.d===d))$("bDel").style.display="none"});
+};
 $("bCopy").onclick=async()=>{const e=entry();if(!e)return;const t=[e.d,e.sol,e.price,"","","","",e.note].join("\t");try{await navigator.clipboard.writeText(t);$("bCopy").textContent="Tersalin"}catch(_){$("bCopy").textContent="Gagal menyalin"}setTimeout(()=>$("bCopy").textContent="Salin baris untuk Google Sheet",1500)};
 $("iD").value=wibToday();
 function buzz(){try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}

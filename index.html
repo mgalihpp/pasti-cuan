@@ -114,9 +114,8 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
 .bootld .sp{width:16px;height:16px}
 /* akun */
 .avbtn{position:absolute;top:calc(var(--tick) + env(safe-area-inset-top) + 14px);right:16px;z-index:38;width:38px;height:38px;border-radius:50%;border:0;color:#fff;font-weight:700;font-size:16px;display:grid;place-items:center;box-shadow:0 0 0 2px #000,0 0 0 3.5px rgba(255,255,255,.2);transition:transform .15s}
-.updl{position:absolute;top:calc(var(--tick) + env(safe-area-inset-top) + 58px);right:16px;z-index:37;max-width:46vw;text-align:right;font-size:11px;line-height:1.2;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
-.updl:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#30d158;margin-right:5px;vertical-align:1px;animation:pl 2s infinite}
-.updl.old:before{background:var(--warn,#ff9f0a);animation:none}
+.updl{position:absolute;top:calc(var(--tick) + env(safe-area-inset-top) + 14px + 27px);right:13px;z-index:39;width:11px;height:11px;border-radius:50%;background:#30d158;box-shadow:0 0 0 2.5px #000;font-size:0;pointer-events:none;animation:pl 2s infinite}
+.updl.old{background:var(--warn);animation:none}
 @keyframes pl{50%{opacity:.35}}
 .avbtn:active{transform:scale(.92)}
 .avbtn,.avmenu .c{overflow:hidden;padding:0}
@@ -145,7 +144,7 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
   <div class="tick"><div class="track" id="track"></div></div>
   <div class="cnav" id="cnav"><div id="cnavT">Pasti Cuan</div></div>
   <button class="avbtn" id="avBtn" type="button" aria-label="Pilih akun"></button>
-  <div class="updl" id="upd">memuat</div>
+  <div class="updl" id="upd"></div>
   <div id="avScrim"></div><div class="avmenu" id="avMenu"></div>
   <div class="bootld" id="bootld"><svg class="sp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span id="bootT">Memuat data live...</span></div>
   <div class="warnb" id="warn"></div>
@@ -405,7 +404,7 @@ function renderBeranda(){
   if(pc){const ak=pc.P.filter(x=>!x.keluar),tv=ak.reduce((s,x)=>s+x.nilaiUsd,0);
     $("bPartner").innerHTML=`<div><div class="a">${ak.length} partner aktif</div><div class="b">Lihat rincian per orang</div></div><div class="r" style="display:flex;align-items:center"><div class="num" style="font-size:16px;font-weight:500">${usd(tv)}</div><span class="chev">›</span></div>`}
   const tOld=Math.min(S.t.price||0,S.t.rpc||0,S.t.dl||0),age=tOld?(Date.now()-tOld)/1000:Infinity;
-  $("upd").textContent=!tOld?"offline":age<75?"live "+new Date(tOld).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"data lama "+(age<3600?Math.round(age/60)+" mnt":"> 1 jam");
+  updTxt=!tOld?"offline":age<75?"live "+new Date(tOld).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"data lama "+(age<3600?Math.round(age/60)+" mnt":"> 1 jam");
   $("upd").classList.toggle("old",!tOld||age>=75);
   const bad=!S.ok.price&&!S.ok.rpc&&!S.ok.dl;
   $("warn").style.display=bad&&tried?"block":"none";
@@ -725,6 +724,7 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetOpen)dismiss()});
 
 const IC_SOL='<svg class="ic" viewBox="0 0 24 24"><defs><linearGradient id="sg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path fill="url(#sg)" d="M6.6 3.5H21.5L17.9 7.5H3Z"/><path fill="url(#sg)" d="M3 9.5H17.9L21.5 13.5H6.6Z" transform="translate(0 0)"/><path fill="url(#sg)" d="M6.6 15.5H21.5L17.9 19.5H3Z"/></svg>';
 const IC_USDC='<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#2775CA"/><path d="M8.2 5.6a7.2 7.2 0 0 0 0 12.8M15.8 5.6a7.2 7.2 0 0 1 0 12.8" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/><text x="12" y="16.3" text-anchor="middle" font-size="12" font-weight="700" font-family="Arial,sans-serif" fill="#fff">$</text></svg>';
+let updTxt="memuat";
 const AVS={
 pasti:`<svg viewBox="0 0 64 64"><defs><linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#64d2ff"/><stop offset="1" stop-color="#0a84ff"/></linearGradient><linearGradient id="gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe566"/><stop offset="1" stop-color="#ffb800"/></linearGradient></defs><rect width="64" height="64" fill="url(#gp)"/><path d="M32 18V12" stroke="#1f9d55" stroke-width="2.4" stroke-linecap="round"/><path d="M32 13Q25 5 18 9Q23 17 32 13Z" fill="#30d158"/><path d="M32 13Q40 4 47 8Q42 17 32 13Z" fill="#5ee38a"/><circle cx="32" cy="38" r="20" fill="url(#gc)" stroke="#e59400" stroke-width="2.5"/><circle cx="32" cy="38" r="15" fill="none" stroke="#e59400" stroke-width="1.4" opacity=".35"/><path d="M19 30Q22 24 28 22" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".75"/><ellipse class="bl" cx="25.5" cy="37" rx="2.4" ry="3.2" fill="#3b2a00"/><ellipse class="bl" cx="38.5" cy="37" rx="2.4" ry="3.2" fill="#3b2a00"/><circle cx="26.3" cy="35.8" r=".9" fill="#fff"/><circle cx="39.3" cy="35.8" r=".9" fill="#fff"/><circle cx="21" cy="43" r="3.2" fill="#ff6b81" opacity=".55"/><circle cx="43" cy="43" r="3.2" fill="#ff6b81" opacity=".55"/><path d="M27.5 43Q32 49 36.5 43" stroke="#3b2a00" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>`,
 pribadi:`<svg viewBox="0 0 64 64"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7df0a0"/><stop offset="1" stop-color="#1fbf5b"/></linearGradient></defs><rect width="64" height="64" fill="url(#gg)"/><path d="M13 32L15 11L30 22Z" fill="#ffa940"/><path d="M51 32L49 11L34 22Z" fill="#ffa940"/><path d="M18.5 26L19 17L26 22Z" fill="#ff9db3"/><path d="M45.5 26L45 17L38 22Z" fill="#ff9db3"/><ellipse cx="32" cy="38" rx="21" ry="17" fill="#ffb55a"/><path d="M32 22V27M27 23.5L28 27.5M37 23.5L36 27.5" stroke="#e8851c" stroke-width="2" stroke-linecap="round"/><path d="M21 38Q24.5 33 28 38M36 38Q39.5 33 43 38" stroke="#4a2c00" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="18.5" cy="43" r="3.4" fill="#ff7b9c" opacity=".55"/><circle cx="45.5" cy="43" r="3.4" fill="#ff7b9c" opacity=".55"/><path d="M30 41.5H34L32 44Z" fill="#ff6b8a"/><path d="M32 44Q29.5 48 26.5 45M32 44Q34.5 48 37.5 45" stroke="#4a2c00" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M6 40L15 41M6 46L15 44M58 40L49 41M58 46L49 44" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/></svg>`};
@@ -739,7 +739,7 @@ function applyAcc(){
   document.querySelector('#tTipe [data-v="Tarik semua"]').style.display=acc.partner?"":"none";
   if(!acc.partner){document.querySelectorAll("#tTipe button").forEach(x=>x.classList.toggle("on",x.dataset.v==="Tambah"));$("tUsd").readOnly=false}
 }
-function openAv(){$("avMenu").innerHTML='<div class="hd">Akun</div>'+Object.values(ACCS).map(a=>`<div class="it" data-acc="${a.id}"><div class="c" style="background:${a.color}">${AVS[a.id]}</div><div><b>${esc(a.name)}</b><small>${esc(a.id==="pasti"?"Dana partner":"Wallet pribadi")}</small></div>${a.id===acc.id?'<span class="ck">✓</span>':""}</div>`).join("");$("avMenu").classList.add("on");$("avScrim").classList.add("on")}
+function openAv(){$("avMenu").innerHTML='<div class="hd">Akun <span style="float:right;text-transform:none">'+esc(updTxt)+'</span></div>'+Object.values(ACCS).map(a=>`<div class="it" data-acc="${a.id}"><div class="c" style="background:${a.color}">${AVS[a.id]}</div><div><b>${esc(a.name)}</b><small>${esc(a.id==="pasti"?"Dana partner":"Wallet pribadi")}</small></div>${a.id===acc.id?'<span class="ck">✓</span>':""}</div>`).join("");$("avMenu").classList.add("on");$("avScrim").classList.add("on")}
 function closeAv(){$("avMenu").classList.remove("on");$("avScrim").classList.remove("on")}
 $("avBtn").onclick=()=>$("avMenu").classList.contains("on")?closeAv():openAv();
 $("avScrim").onclick=closeAv;

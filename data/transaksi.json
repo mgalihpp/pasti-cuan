@@ -45,7 +45,7 @@
    "nama": "Rezki",
    "tipe": "Tambah",
    "usd": 200,
-   "harga": 102.3169,
+   "harga": 102.404247,
    "saldo": 4.0772
   },
   {
@@ -101,16 +101,16 @@
    "nama": "Salman",
    "tipe": "Tarik",
    "usd": -360,
-   "harga": 72.64,
+   "harga": 72.113738,
    "saldo": 16.75751,
-   "catatan": "Perkiraan: saldo sebelum tarik memakai laporan 18 Nov, harga SOL 20 Nov. Ubah di sini kalau angka sebenarnya beda."
+   "catatan": "Harga efektif swap onchain: 5 SOL (termasuk biaya swap) jadi 360,57 USDC, 360 USDC dikirim. Setara 4,9921 SOL."
   },
   {
    "d": "2026-11-21",
    "nama": "Luqman",
    "tipe": "Tarik semua",
    "usd": -137.83,
-   "harga": 68.9433,
+   "harga": 68.830751,
    "saldo": 11.585869
   }
  ]

@@ -1,6 +1,6 @@
 // Simpan / hapus baris laporan harian di data/history.json (lewat token GitHub di env, dikunci PIN).
 import crypto from "node:crypto";
-const REPO = process.env.GITHUB_REPO || "mgalihpp/pasti-cuan", FILE = "data/history.json";
+const REPO = process.env.GITHUB_REPO || "mgalihpp/pasti-cuan";
 const sha = (s) => crypto.createHash("sha256").update(String(s)).digest();
 const gh = (path, opt = {}) => fetch(`https://api.github.com/repos/${REPO}/${path}`, { ...opt, headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "Content-Type": "application/json", "User-Agent": "pasti-cuan" } });
 const n = (v) => (typeof v === "number" && isFinite(v) ? v : NaN);
@@ -19,6 +19,7 @@ export default async function handler(req, res) {
   if (!process.env.GITHUB_TOKEN || !process.env.APP_PIN) return res.status(503).json({ error: "Belum diatur: GITHUB_TOKEN dan APP_PIN" });
   let b; try { b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {}; } catch { return res.status(400).json({ error: "format salah" }); }
   if (!crypto.timingSafeEqual(sha(b.pin), sha(process.env.APP_PIN))) { await new Promise((r) => setTimeout(r, 800)); return res.status(401).json({ error: "PIN salah" }); }
+  const FILE = b.acc === "pribadi" ? "data/pribadi/history.json" : "data/history.json";
   try {
     const g = await gh(`contents/${FILE}?ref=main`);
     if (!g.ok) throw new Error("gagal membaca data");

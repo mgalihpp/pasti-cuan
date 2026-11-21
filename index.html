@@ -108,6 +108,18 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
 .btn.loading{opacity:.75;pointer-events:none}
 .bootld{display:flex;align-items:center;justify-content:center;padding:12px;font-size:13px;color:var(--mut)}
 .bootld .sp{width:16px;height:16px}
+/* akun */
+.avbtn{position:absolute;top:calc(var(--tick) + env(safe-area-inset-top) + 14px);right:16px;z-index:38;width:38px;height:38px;border-radius:50%;border:0;color:#fff;font-weight:700;font-size:16px;display:grid;place-items:center;box-shadow:0 0 0 2px #000,0 0 0 3.5px rgba(255,255,255,.2);transition:transform .15s}
+.avbtn:active{transform:scale(.92)}
+#avScrim{position:fixed;inset:0;z-index:55;display:none}#avScrim.on{display:block}
+.avmenu{position:absolute;top:calc(var(--tick) + env(safe-area-inset-top) + 60px);right:12px;z-index:56;width:min(290px,calc(100% - 24px));background:rgba(44,44,46,.93);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.6);overflow:hidden;transform-origin:top right;transform:scale(.9);opacity:0;pointer-events:none;transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .15s}
+.avmenu.on{transform:none;opacity:1;pointer-events:auto}
+.avmenu .hd{padding:11px 14px 5px;font-size:12px;color:var(--mut)}
+.avmenu .it{display:flex;align-items:center;gap:12px;padding:11px 14px;cursor:pointer}
+.avmenu .it+.it{box-shadow:inset 0 .5px 0 var(--line)}.avmenu .it:active{background:rgba(255,255,255,.08)}
+.avmenu .c{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;flex:none}
+.avmenu b{display:block;font-size:15px;font-weight:600}.avmenu small{color:var(--mut);font-size:12px}
+.avmenu .ck{margin-left:auto;color:var(--ac);font-size:19px}
 /* pull to refresh */
 #ptr{height:0;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;color:var(--mut);font-size:12.5px;transition:height .2s}
 #ptr.pull{transition:none}
@@ -118,12 +130,14 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
 <div id="app">
   <div class="tick"><div class="track" id="track"></div></div>
   <div class="cnav" id="cnav"><div id="cnavT">Pasti Cuan</div></div>
-  <div class="bootld" id="bootld"><svg class="sp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>Memuat data live...</div>
+  <button class="avbtn" id="avBtn" type="button" aria-label="Pilih akun"></button>
+  <div id="avScrim"></div><div class="avmenu" id="avMenu"></div>
+  <div class="bootld" id="bootld"><svg class="sp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span id="bootT">Memuat data live...</span></div>
   <div class="warnb" id="warn"></div>
   <div id="ptr"><span id="ptrT">Tarik untuk memperbarui</span></div>
 
   <section class="page on" id="p-beranda">
-    <div class="lt"><div><h1>Pasti Cuan</h1><small>Laporan harian DLMM Meteora</small></div><span class="pill" id="upd">memuat</span></div>
+    <div class="lt"><div><h1 id="hTitle">Pasti Cuan</h1><small id="hSub">Laporan harian DLMM Meteora</small><span class="pill" id="upd" style="display:inline-block;margin-top:8px">memuat</span></div></div>
     <div class="hero">
       <div class="lbl">Total saldo live</div>
       <div class="big num" id="hSol">-- SOL</div>
@@ -141,10 +155,12 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
       <div class="seg" id="seg"><button data-k="usd" class="on">USD</button><button data-k="pnlT">PnL $</button><button data-k="pnlS">PnL SOL</button><button data-k="sol">SOL</button><button data-k="cmp">USD/SOL</button></div>
       <div id="chart"></div>
     </div></div>
+    <h2>Posisi aktif</h2>
+    <div class="grp" id="pools"></div>
     <h2>Wallet</h2>
     <div class="grp" id="wallets"></div>
-    <h2>Partner</h2>
-    <div class="grp"><a class="row" href="#partner" id="bPartner"></a></div>
+    <div id="secPartner"><h2>Partner</h2>
+    <div class="grp"><a class="row" href="#partner" id="bPartner"></a></div></div>
     <div class="note">Total live = SOL di wallet utama + PDA HawkFi + posisi DLMM + fee belum diklaim. Token selain SOL tidak dihitung.</div>
   </section>
 
@@ -166,9 +182,9 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
     <div style="margin:12px 16px 0"><div class="seg" id="inSeg"><button data-t="trx" class="on">Setor / Tarik</button><button data-t="kor">Koreksi harian</button></div></div>
     <div id="inTrx">
       <div class="grp pad">
-        <label style="margin-top:0">Partner</label>
+        <div id="tNamaBox"><label style="margin-top:0">Partner</label>
         <select id="tNama"></select>
-        <input id="tBaru" placeholder="Nama partner baru" style="display:none;margin-top:8px">
+        <input id="tBaru" placeholder="Nama partner baru" style="display:none;margin-top:8px"></div>
         <label>Jenis</label>
         <div class="seg" id="tTipe" style="margin-bottom:0"><button data-v="Tambah" class="on">Setor</button><button data-v="Tarik">Tarik</button><button data-v="Tarik semua">Tarik semua</button></div>
         <label>Jumlah (USD)</label><input type="number" inputmode="decimal" step="any" id="tUsd" placeholder="0">
@@ -254,7 +270,12 @@ function calcPartners(T,K3,price,upTo){
 
 const WSOL="So11111111111111111111111111111111111111112";
 const USDC_MINT="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
-const WALLETS=[{n:"Wallet utama",a:"By6HpsukcTeVsV6FyBzhQJ2nzdHP46kXaSPtrCGUzoaR",ws:[]},{n:"PDA HawkFi",a:"FRX2rMo5RaNGP5ykNxZAfyrPyyH2LEYTs9reG5u6fsqd",ws:["jaCVEH66z7EkyQxvCYoPd2GX929rbSYmKmH9WXvYgiS"]}];
+const ACCS={
+ pasti:{id:"pasti",name:"Pasti Cuan",sub:"Dana partner, laporan harian DLMM",dir:"",partner:true,av:"P",color:"#0a84ff",wallets:[{n:"Wallet utama",a:"By6HpsukcTeVsV6FyBzhQJ2nzdHP46kXaSPtrCGUzoaR",ws:[]},{n:"PDA HawkFi",a:"FRX2rMo5RaNGP5ykNxZAfyrPyyH2LEYTs9reG5u6fsqd",ws:["jaCVEH66z7EkyQxvCYoPd2GX929rbSYmKmH9WXvYgiS"]}]},
+ pribadi:{id:"pribadi",name:"Pribadi",sub:"Wallet pribadi, DLMM Meteora",dir:"pribadi/",partner:false,av:"G",color:"#30d158",wallets:[{n:"Wallet utama",a:"81gDB9FDGqLLiCVhNMXBAk9NotKNe2MRECSm8Ck7koGa",ws:[]},{n:"PDA HawkFi",a:"8ZSH4SNS7CC7VZF1SE786XFTBvBDMvLbJnWUHc1UzXG6",ws:["Gb6nLhdqzb1i4Pp1qayhfY3tQBg1aqkeDcQgeQgyWuUK"]}]}
+};
+let acc=ACCS.pasti;try{acc=ACCS[localStorage.getItem("lh_acc")]||ACCS.pasti}catch(_){}
+let WALLETS=acc.wallets;
 const RPCS=["/api/rpc","https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"];
 const COLORS=["#0a84ff","#30d158","#ff9f0a","#ff6482","#64d2ff","#bf5af2"];
 const $=id=>document.getElementById(id);
@@ -269,7 +290,7 @@ const wibToday=()=>new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
 
 let extra=[];
 let hist=[],T=null,rows=[],last=null;
-const S={price:null,prev:null,bal:{},ws:{},usdc:{},dl:{},ok:{price:false,rpc:false,dl:false},t:{price:0,rpc:0,dl:0}};
+const S={price:null,prev:null,bal:{},ws:{},usdc:{},dl:{},life:{},ok:{price:false,rpc:false,dl:false},t:{price:0,rpc:0,dl:0}};
 let tried=false,loaded=false,ck="usd";
 
 function rebuild(){
@@ -307,24 +328,28 @@ async function getBal(){try{await Promise.all(WALLETS.map(async w=>{
     try{const j=await jget("https://lite-api.jup.ag/ultra/v1/balances/"+w.a);us=+(j[USDC_MINT]?.uiAmount||0)}catch(_){}}
   S.bal[w.a]=r.value/1e9+ws;S.ws[w.a]=ws;S.usdc[w.a]=us;
  }));S.ok.rpc=true;S.t.rpc=Date.now()}catch(e){S.ok.rpc=false}}
-async function getDlmm(){try{await Promise.all(WALLETS.map(async w=>{const j=await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user="+w.a);const t=j.total||{};S.dl[w.a]={pos:+(t.balancesSol||0),fee:+(t.unclaimedFeesSol||0),pnl:+(t.pnlSol||0),n:j.totalPositions||0}}));S.ok.dl=true;S.t.dl=Date.now()}catch(e){S.ok.dl=false}}
+async function getDlmm(){try{await Promise.all(WALLETS.map(async w=>{
+  const j=await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user="+w.a),t=j.total||{};
+  S.dl[w.a]={pos:+(t.balancesSol||0),fee:+(t.unclaimedFeesSol||0),pnl:+(t.pnlSol||0),n:j.totalPositions||0,pools:(j.pools||[]).map(p=>({x:p.tokenX,y:p.tokenY,bin:p.binStep,sol:+(p.balancesSol||0),fee:+(p.unclaimedFeesSol||0),pnl:+(p.pnlSol||0),out:!!p.outOfRange}))};
+  try{const l=await jget("https://dlmm.datapi.meteora.ag/portfolio/total?user="+w.a);S.life[w.a]={sol:+(l.totalPnlSol||0),usd:+(l.totalPnlUsd||0),n:l.totalClosedPositions||0}}catch(_){}
+ }));S.ok.dl=true;S.t.dl=Date.now()}catch(e){S.ok.dl=false}}
 const walSol=()=>WALLETS.reduce((s,w)=>s+(S.bal[w.a]||0),0);
 const dlSol=()=>WALLETS.reduce((s,w)=>s+((S.dl[w.a]?.pos||0)+(S.dl[w.a]?.fee||0)),0);
 const usdcSol=()=>S.price?WALLETS.reduce((t,w)=>t+(S.usdc[w.a]||0),0)/S.price:0;
 const totalSol=()=>walSol()+dlSol()+usdcSol();
-const haveAll=()=>Object.keys(S.bal).length===WALLETS.length&&Object.keys(S.dl).length===WALLETS.length;
+const haveAll=()=>WALLETS.every(w=>S.bal[w.a]!=null&&S.dl[w.a]);
 
 function vrows(){
   if(!rows.length)return rows;
   if(!haveAll()||!S.price)return rows;
   const today=wibToday();
   if(extra.find(x=>x.d===today))return rows;
-  const base=rows.filter(r=>r.d<today),prev=base[base.length-1];if(!prev)return rows;
+  const base=rows.filter(r=>r.d<today);let prev=base[base.length-1];if(!prev){const f=rows[0];if(!f||f.d!==today)return rows;prev={usd:f.usd,pnlT:0}}
   const sol=totalSol(),u=sol*S.price,man=(rows.find(r=>r.d===today)||{}).dep||0,dep=depFor(today)||man,pd=u-prev.usd-dep;
   return [...base,{d:today,sol,price:S.price,usd:u,pnlD:pd,pnlT:prev.pnlT+pd,dep,live:true,note:"Live: wallet "+fmt(walSol(),4)+" + posisi DLMM "+fmt(dlSol(),4)+" SOL"}];
 }
 function partnerCalc(){
-  if(!T||!last)return null;
+  if(!acc.partner||!T||!last)return null;
   const live=haveAll()&&S.price;
   const K3=live?totalSol():last.sol,price=live?S.price:last.price;
   return {...calcPartners(T,K3,price,wibToday()),live};
@@ -357,6 +382,10 @@ function renderBeranda(){
   $("gPnl").className="v num "+cls(L.pnlT);$("gPnl").textContent=sgn(L.pnlT);$("gPnlS").textContent="sejak "+tgl(rows[0].d,{day:"numeric",month:"short"});
   $("gPos").textContent=have?fmt(dlSol(),3):"--";
   $("wallets").innerHTML=WALLETS.map(w=>{const d=S.dl[w.a];return `<div class="kv blk"><div style="display:flex;justify-content:space-between"><span style="color:var(--tx)">${w.n}</span><span class="num">${S.bal[w.a]!=null?fmt(S.bal[w.a],4)+" SOL":"--"}</span></div><div class="mut num" style="font-size:12px;margin-top:4px">${w.a.slice(0,6)}…${w.a.slice(-6)} · ${d?"posisi "+fmt(d.pos,4)+" + fee "+fmt(d.fee,4):"posisi --"}${S.ws[w.a]?" · wSOL HawkFi "+fmt(S.ws[w.a],4):""}${S.usdc[w.a]?" · USDC "+fmt(S.usdc[w.a],2):""}</div></div>`}).join("")+`<div class="kv"><span>Total</span><b class="num">${have?fmt(tot,4)+" SOL":"--"}</b></div>`;
+  const pls=WALLETS.flatMap(w=>((S.dl[w.a]||{}).pools||[]));
+  const lf=WALLETS.reduce((t,w)=>{const l=S.life[w.a];return l?{sol:t.sol+l.sol,usd:t.usd+l.usd,n:t.n+l.n}:t},{sol:0,usd:0,n:0});
+  $("pools").innerHTML=(pls.length?pls.map(p=>`<div class="row" style="cursor:default"><div style="min-width:0"><div class="a">${esc(p.x)}/${esc(p.y)}<span class="tag">bin ${p.bin}</span>${p.out?'<span class="tag out">di luar range</span>':""}</div><div class="b num">fee belum klaim ${fmt(p.fee,4)} SOL</div></div><div class="r"><div class="num">${fmt(p.sol,4)} SOL</div><div class="num ${cls(p.pnl)}">${p.pnl>=0?"+":"-"}${fmt(Math.abs(p.pnl),4)}</div></div></div>`).join(""):'<div class="kv"><span>'+(have?"Tidak ada posisi terbuka":"Memuat...")+'</span></div>')
+   +(!acc.partner&&lf.n?`<div class="kv"><span>PnL realized Meteora</span><span class="num ${cls(lf.sol)}">${lf.sol>=0?"+":"-"}${fmt(Math.abs(lf.sol),2)} SOL</span></div>`:"");
   const pc=partnerCalc();
   if(pc){const ak=pc.P.filter(x=>!x.keluar),tv=ak.reduce((s,x)=>s+x.nilaiUsd,0);
     $("bPartner").innerHTML=`<div><div class="a">${ak.length} partner aktif</div><div class="b">Lihat rincian per orang</div></div><div class="r" style="display:flex;align-items:center"><div class="num" style="font-size:16px;font-weight:500">${usd(tv)}</div><span class="chev">›</span></div>`}
@@ -407,8 +436,9 @@ function chartCmp(){
 // PnL dalam SOL = saldo SOL dikurangi modal bersih (SOL awal + setoran - penarikan, dihitung pada harga saat transaksi)
 function pnlSol(r){
   if(!T)return 0;
-  const dep=T.rows.filter(t=>t.tipe!=="Awal"&&t.d<=r.d).reduce((a,t)=>a+t.usd/t.harga,0);
-  return r.sol-T.awal.sol-dep;
+  const a0=T.awal?T.awal.sol:(hist[0]?hist[0].sol:r.sol),d0=T.awal?"0000":(hist[0]?hist[0].d:"0000");
+  const dep=T.rows.filter(t=>t.tipe!=="Awal"&&t.d>d0&&t.d<=r.d).reduce((a,t)=>a+t.usd/t.harga,0);
+  return r.sol-a0-dep;
 }
 const sSgn=v=>(v>=0?"+":"-")+fmt(Math.abs(v),4)+" SOL";
 function chart(){
@@ -509,7 +539,7 @@ async function riwayatPost(body,btn,txt){
   const pin=getPin();if(!pin){iMsg("Isi PIN dulu");return}
   setBusy(btn,true,txt);iMsg("Menghubungi server...",true,true);
   try{
-    const r=await fetch("/api/riwayat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin,...body})});
+    const r=await fetch("/api/riwayat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin,acc:acc.id,...body})});
     const j=await r.json().catch(()=>({error:"respons tidak terbaca"}));
     if(!r.ok){iMsg(j.error||"Gagal menyimpan");return}
     try{localStorage.setItem("lh_pin",pin)}catch(_){}
@@ -535,7 +565,7 @@ let tEdit=null,tTouched=false,tBusy=false,tDTouched=false;
 function trNames(){return T?[...new Set(T.rows.map(r=>r.nama))]:[]}
 function tSigned(){const v=+$("tUsd").value||0,t=tTipeVal();return t==="Tambah"?Math.abs(v):-Math.abs(v)}
 function tTipeVal(){return document.querySelector("#tTipe .on").dataset.v}
-function tNamaVal(){return $("tNama").value==="__baru"?$("tBaru").value.trim():$("tNama").value}
+function tNamaVal(){return !acc.partner?"Saya":$("tNama").value==="__baru"?$("tBaru").value.trim():$("tNama").value}
 function tAuto(){
   if(tTouched||!last)return;
   const pr=S.price||last.price,live=haveAll()&&S.price,tot=live?totalSol():last.sol;
@@ -546,7 +576,7 @@ function tAuto(){
   $("tHint").textContent=live?"Saldo dan harga diambil dari data live. Ubah kalau perlu.":"Data live belum masuk, memakai laporan terakhir.";
 }
 function tFillNames(){
-  if(!T)return;const cur=$("tNama").value,ns=trNames();
+  if(!T||!acc.partner)return;const cur=$("tNama").value,ns=trNames();
   $("tNama").innerHTML=ns.map(n=>`<option>${esc(n)}</option>`).join("")+'<option value="__baru">Partner baru...</option>';
   if(cur&&[...$("tNama").options].some(o=>o.value===cur))$("tNama").value=cur;
 }
@@ -565,7 +595,7 @@ async function tPost(body){
   const pin=$("tPin").value;if(!pin){tMsg("Isi PIN dulu");return null}
   if(tBusy)return null;tBusy=true;
   try{
-    const r=await fetch("/api/transaksi",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin,...body})});
+    const r=await fetch("/api/transaksi",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({pin,acc:acc.id,...body})});
     const j=await r.json().catch(()=>({error:"respons tidak terbaca"}));
     if(!r.ok){tMsg(j.error||"Gagal menyimpan");return null}
     try{if($("tMem").checked)localStorage.setItem("lh_pin",pin);else localStorage.removeItem("lh_pin")}catch(_){}
@@ -583,7 +613,7 @@ $("tSave").onclick=async()=>{
   const nama=tNamaVal(),tipe=tTipeVal(),usdv=tSigned();
   if(!nama){tMsg("Isi nama partner");return}
   if(!usdv){tMsg("Isi jumlah USD");return}
-  if(tipe!=="Tambah"&&$("tNama").value==="__baru"){tMsg("Partner baru hanya bisa setor");return}
+  if(acc.partner&&tipe!=="Tambah"&&$("tNama").value==="__baru"){tMsg("Partner baru hanya bisa setor");return}
   const row={d:$("tD").value,nama,tipe,usd:usdv,harga:+$("tP").value,saldo:+$("tS").value,catatan:$("tN").value};
   setBusy($("tSave"),true,"Menyimpan...");tMsg("Menghubungi server...",true,true);
   const j=await tPost(tEdit==null?{action:"add",row}:{action:"update",index:tEdit.i,old:tEdit.old,row});
@@ -674,14 +704,45 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetOpen)dismiss()});
     setTimeout(()=>{p.style.height="0";busy=false},350);pull=0});
 })();
 
+
+// ---------- AKUN (avatar) ----------
+function applyAcc(){
+  const b=$("avBtn");b.textContent=acc.av;b.style.background=acc.color;
+  $("hTitle").textContent=acc.name;$("hSub").textContent=acc.sub;document.title=acc.name;
+  $("secPartner").style.display=acc.partner?"":"none";
+  document.querySelector('#nav a[data-p="partner"]').style.display=acc.partner?"":"none";
+  $("tNamaBox").style.display=acc.partner?"":"none";
+  document.querySelector('#tTipe [data-v="Tarik semua"]').style.display=acc.partner?"":"none";
+  if(!acc.partner){document.querySelectorAll("#tTipe button").forEach(x=>x.classList.toggle("on",x.dataset.v==="Tambah"));$("tUsd").readOnly=false}
+}
+function openAv(){$("avMenu").innerHTML='<div class="hd">Akun</div>'+Object.values(ACCS).map(a=>`<div class="it" data-acc="${a.id}"><div class="c" style="background:${a.color}">${a.av}</div><div><b>${esc(a.name)}</b><small>${esc(a.id==="pasti"?"Dana partner":"Wallet pribadi")}</small></div>${a.id===acc.id?'<span class="ck">✓</span>':""}</div>`).join("");$("avMenu").classList.add("on");$("avScrim").classList.add("on")}
+function closeAv(){$("avMenu").classList.remove("on");$("avScrim").classList.remove("on")}
+$("avBtn").onclick=()=>$("avMenu").classList.contains("on")?closeAv():openAv();
+$("avScrim").onclick=closeAv;
+$("avMenu").onclick=e=>{const it=e.target.closest("[data-acc]");if(it)switchAcc(it.dataset.acc)};
+async function switchAcc(id){
+  closeAv();if(id===acc.id)return;
+  acc=ACCS[id];try{localStorage.setItem("lh_acc",id)}catch(_){}
+  WALLETS=acc.wallets;S.bal={};S.ws={};S.usdc={};S.dl={};S.life={};S.t.rpc=0;S.t.dl=0;
+  hist=[];T=null;rows=[];last=null;loaded=false;tried=false;tReset();tFillNames();
+  applyAcc();buzz();
+  if(!tabOk(parse()[0]))location.hash="#beranda";
+  route();
+  const d=await loadData();
+  if(d&&acc.id===id){hist=d.h;T=d.t;rebuild();loaded=true}
+  renderAll();
+  await Promise.all([getBal(),getDlmm()]);tried=true;renderAll();
+}
+
 // ---------- ROUTER ----------
 const TABS=["beranda","riwayat","partner","input"];
+const tabOk=p=>TABS.includes(p)&&(p!=="partner"||acc.partner);
 function parse(){const h=(location.hash||"#beranda").slice(1);const i=h.indexOf("-");return i<0?[h,""]:[h.slice(0,i),h.slice(i+1)]}
 function renderAll(){
-  $("bootld").style.display=(last&&(haveAll()||tried))?"none":"flex";
+  const emp=loaded&&!last;$("bootld").style.display=(last&&(haveAll()||tried))?"none":"flex";$("bootT").textContent=emp?"Belum ada riwayat. Pencatatan otomatis pertama akan membuatnya.":"Memuat data live...";
   renderTicker();
   if(!last)return;
-  let [pg,arg]=parse();if(!TABS.includes(pg))pg="beranda";
+  let [pg,arg]=parse();if(!tabOk(pg))pg="beranda";
   if(pg==="beranda"){renderBeranda();chart()}
   if(pg==="riwayat"){renderRiwayat();if(arg)openSheet(sheetRiwayat(arg),"riwayat");else if(sheetOpen)closeSheet()}
   if(pg==="partner"){renderPartner();if(arg)openSheet(sheetPartner(arg),"partner");else if(sheetOpen)closeSheet()}
@@ -690,11 +751,11 @@ function renderAll(){
 }
 let prevPg="";
 function route(){
-  let [pg,arg]=parse();if(!TABS.includes(pg)){pg="beranda";arg=""}
+  let [pg,arg]=parse();if(!tabOk(pg)){pg="beranda";arg=""}
   document.querySelectorAll(".page").forEach(x=>x.classList.remove("on"));
   $("p-"+pg).classList.add("on");
   document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.p===pg));
-  $("cnavT").textContent={beranda:"Pasti Cuan",riwayat:"Riwayat",partner:"Partner",input:"Input"}[pg];
+  $("cnavT").textContent={beranda:acc.name,riwayat:"Riwayat",partner:"Partner",input:"Input"}[pg];
   if(pg!==prevPg){scrollTo(0,0);prevPg=pg}
   renderAll();
 }
@@ -705,11 +766,13 @@ addEventListener("scroll",()=>{$("cnav").classList.toggle("on",scrollY>46)},{pas
 // ---------- start ----------
 async function loadData(){
   let h=null,t=null;
-  try{const r=await fetch("/api/data",{cache:"no-store"});if(r.ok){const j=await r.json();if(Array.isArray(j.history)&&j.transaksi&&j.transaksi.rows){h=j.history;t=j.transaksi}}}catch(_){}
-  if(!h){[h,t]=await Promise.all([fetch("data/history.json",{cache:"no-store"}).then(r=>r.json()).catch(()=>null),fetch("data/transaksi.json",{cache:"no-store"}).then(r=>r.json()).catch(()=>null)])}
-  return Array.isArray(h)&&t?{h,t}:null;
+  const aid=acc.id,dir=acc.dir;
+  try{const r=await fetch("/api/data?acc="+aid,{cache:"no-store"});if(r.ok){const j=await r.json();if(Array.isArray(j.history)&&j.transaksi&&j.transaksi.rows){h=j.history;t=j.transaksi}}}catch(_){}
+  if(!h){[h,t]=await Promise.all([fetch("data/"+dir+"history.json",{cache:"no-store"}).then(r=>r.json()).catch(()=>null),fetch("data/"+dir+"transaksi.json",{cache:"no-store"}).then(r=>r.json()).catch(()=>null)])}
+  return Array.isArray(h)&&t&&aid===acc.id?{h,t}:null;
 }
 async function boot(){
+  applyAcc();
   const d=await loadData();
   if(d){hist=d.h;T=d.t;rebuild();loaded=true}
   else{$("warn").style.display="block";$("warn").textContent="Data riwayat gagal dimuat. Buka lewat alamat website, bukan file lokal."}

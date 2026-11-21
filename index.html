@@ -69,7 +69,7 @@ h2{font-size:14px;color:var(--mut);font-weight:500;margin:26px 36px 7px;letter-s
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut)}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
 /* segmented */
-svg.ic{display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-right:4px;flex:none}
+svg.ic{display:inline-block;width:.88em;height:.88em;vertical-align:-.12em;margin:0 .06em;flex:none}
 .seg{display:flex;background:var(--card2);border-radius:9px;padding:2px;margin-bottom:12px;position:relative}
 .seg button{flex:1;background:transparent;border:0;color:#fff;border-radius:7px;padding:7px 2px;font-size:12px;font-weight:500;position:relative;z-index:1}
 .seg button.on{background:#636366;box-shadow:0 1px 3px rgba(0,0,0,.4)}
@@ -140,6 +140,7 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><defs><linearGradient id="sg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs></svg>
 
 <div id="app">
   <div class="tick"><div class="track" id="track"></div></div>
@@ -160,14 +161,14 @@ input,textarea{width:100%;background:var(--card2);border:0;color:var(--tx);borde
       <span class="chg" id="hChg">menunggu data</span>
     </div>
     <div class="grid">
-      <div class="c"><div class="l"><i data-ic="sol"></i>Harga SOL</div><div class="v num" id="gPrice">--</div><div class="s" id="gPriceS"></div></div>
+      <div class="c"><div class="l">Harga SOL</div><div class="v num" id="gPrice">--</div><div class="s" id="gPriceS"></div></div>
       <div class="c"><div class="l">PnL hari ini</div><div class="v num" id="gDay">--</div><div class="s" id="gDayS"></div></div>
       <div class="c"><div class="l">PnL total</div><div class="v num" id="gPnl">--</div><div class="s" id="gPnlS"></div></div>
       <div class="c"><div class="l">Posisi DLMM</div><div class="v num" id="gPos">--</div><div class="s">SOL + fee belum klaim</div></div>
     </div>
     <h2>Grafik</h2>
     <div class="grp"><div class="pad">
-      <div class="seg" id="seg"><button data-k="usd" class="on"><i data-ic="usdc"></i>USD</button><button data-k="pnlT">PnL $</button><button data-k="pnlS">PnL SOL</button><button data-k="sol"><i data-ic="sol"></i>SOL</button><button data-k="cmp">USD/SOL</button></div>
+      <div class="seg" id="seg"><button data-k="usd" class="on">USD</button><button data-k="pnlT">PnL $</button><button data-k="pnlS">PnL SOL</button><button data-k="sol">SOL</button><button data-k="cmp">USD/SOL</button></div>
       <div id="chart"></div>
     </div></div>
     <h2>Posisi aktif</h2>
@@ -723,12 +724,28 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetOpen)dismiss()});
 })();
 
 
-const IC_SOL='<svg class="ic" viewBox="0 0 24 24"><defs><linearGradient id="sg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path fill="url(#sg)" d="M6.6 3.5H21.5L17.9 7.5H3Z"/><path fill="url(#sg)" d="M3 9.5H17.9L21.5 13.5H6.6Z" transform="translate(0 0)"/><path fill="url(#sg)" d="M6.6 15.5H21.5L17.9 19.5H3Z"/></svg>';
+const IC_SOL='<svg class="ic" viewBox="0 0 24 24"><path fill="url(#sg)" d="M6.6 3.5H21.5L17.9 7.5H3Z"/><path fill="url(#sg)" d="M3 9.5H17.9L21.5 13.5H6.6Z" transform="translate(0 0)"/><path fill="url(#sg)" d="M6.6 15.5H21.5L17.9 19.5H3Z"/></svg>';
 const IC_USDC='<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#2775CA"/><path d="M8.2 5.6a7.2 7.2 0 0 0 0 12.8M15.8 5.6a7.2 7.2 0 0 1 0 12.8" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/><text x="12" y="16.3" text-anchor="middle" font-size="12" font-weight="700" font-family="Arial,sans-serif" fill="#fff">$</text></svg>';
 const AVS={
 pasti:`<svg viewBox="0 0 64 64"><defs><linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#64d2ff"/><stop offset="1" stop-color="#0a84ff"/></linearGradient><linearGradient id="gc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe566"/><stop offset="1" stop-color="#ffb800"/></linearGradient></defs><rect width="64" height="64" fill="url(#gp)"/><path d="M32 18V12" stroke="#1f9d55" stroke-width="2.4" stroke-linecap="round"/><path d="M32 13Q25 5 18 9Q23 17 32 13Z" fill="#30d158"/><path d="M32 13Q40 4 47 8Q42 17 32 13Z" fill="#5ee38a"/><circle cx="32" cy="38" r="20" fill="url(#gc)" stroke="#e59400" stroke-width="2.5"/><circle cx="32" cy="38" r="15" fill="none" stroke="#e59400" stroke-width="1.4" opacity=".35"/><path d="M19 30Q22 24 28 22" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".75"/><ellipse class="bl" cx="25.5" cy="37" rx="2.4" ry="3.2" fill="#3b2a00"/><ellipse class="bl" cx="38.5" cy="37" rx="2.4" ry="3.2" fill="#3b2a00"/><circle cx="26.3" cy="35.8" r=".9" fill="#fff"/><circle cx="39.3" cy="35.8" r=".9" fill="#fff"/><circle cx="21" cy="43" r="3.2" fill="#ff6b81" opacity=".55"/><circle cx="43" cy="43" r="3.2" fill="#ff6b81" opacity=".55"/><path d="M27.5 43Q32 49 36.5 43" stroke="#3b2a00" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>`,
 pribadi:`<svg viewBox="0 0 64 64"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7df0a0"/><stop offset="1" stop-color="#1fbf5b"/></linearGradient></defs><rect width="64" height="64" fill="url(#gg)"/><path d="M13 32L15 11L30 22Z" fill="#ffa940"/><path d="M51 32L49 11L34 22Z" fill="#ffa940"/><path d="M18.5 26L19 17L26 22Z" fill="#ff9db3"/><path d="M45.5 26L45 17L38 22Z" fill="#ff9db3"/><ellipse cx="32" cy="38" rx="21" ry="17" fill="#ffb55a"/><path d="M32 22V27M27 23.5L28 27.5M37 23.5L36 27.5" stroke="#e8851c" stroke-width="2" stroke-linecap="round"/><path d="M21 38Q24.5 33 28 38M36 38Q39.5 33 43 38" stroke="#4a2c00" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="18.5" cy="43" r="3.4" fill="#ff7b9c" opacity=".55"/><circle cx="45.5" cy="43" r="3.4" fill="#ff7b9c" opacity=".55"/><path d="M30 41.5H34L32 44Z" fill="#ff6b8a"/><path d="M32 44Q29.5 48 26.5 45M32 44Q34.5 48 37.5 45" stroke="#4a2c00" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M6 40L15 41M6 46L15 44M58 40L49 41M58 46L49 44" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/></svg>`};
-document.querySelectorAll("i[data-ic]").forEach(e=>{e.outerHTML=e.dataset.ic==="sol"?IC_SOL:IC_USDC});
+// ganti "$"/"USD" jadi logo USDC dan "SOL" jadi logo Solana di semua teks
+(function(){
+  const RE=/\$|\bSOL\b|\bUSD\b/g,SKIP=/^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION|TEXT|TSPAN|TITLE|svg)$/i;
+  const mk=h=>{const t=document.createElement("template");t.innerHTML=h;return t.content.firstChild};
+  let busy=false;
+  function run(root){
+    busy=true;
+    const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{RE.lastIndex=0;return !SKIP.test(n.parentNode.nodeName)&&!n.parentNode.closest("svg,textarea")&&RE.test(n.nodeValue)?1:2}}),L=[];
+    while(w.nextNode())L.push(w.currentNode);
+    L.forEach(n=>{const v=n.nodeValue,f=document.createDocumentFragment();let i=0,m;RE.lastIndex=0;
+      while((m=RE.exec(v))){if(m.index>i)f.appendChild(document.createTextNode(v.slice(i,m.index)));f.appendChild(mk(m[0]==="SOL"?IC_SOL:IC_USDC));i=m.index+m[0].length}
+      if(i<v.length)f.appendChild(document.createTextNode(v.slice(i)));n.parentNode.replaceChild(f,n)});
+    busy=false}
+  let q=0;const sched=()=>{if(busy||q)return;q=requestAnimationFrame(()=>{q=0;run(document.body)})};
+  new MutationObserver(sched).observe(document.body,{childList:true,subtree:true,characterData:true});
+  run(document.body);
+})();
 // ---------- AKUN (avatar) ----------
 function applyAcc(){
   const b=$("avBtn");b.innerHTML=AVS[acc.id];b.style.background=acc.color;

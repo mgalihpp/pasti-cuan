@@ -320,8 +320,8 @@ function vrows(){
   const today=wibToday();
   if(extra.find(x=>x.d===today))return rows;
   const base=rows.filter(r=>r.d<today),prev=base[base.length-1];if(!prev)return rows;
-  const sol=totalSol(),u=sol*S.price,pd=u-prev.usd-depFor(today);
-  return [...base,{d:today,sol,price:S.price,usd:u,pnlD:pd,pnlT:prev.pnlT+pd,dep:depFor(today),live:true,note:"Live: wallet "+fmt(walSol(),4)+" + posisi DLMM "+fmt(dlSol(),4)+" SOL"}];
+  const sol=totalSol(),u=sol*S.price,man=(rows.find(r=>r.d===today)||{}).dep||0,dep=depFor(today)||man,pd=u-prev.usd-dep;
+  return [...base,{d:today,sol,price:S.price,usd:u,pnlD:pd,pnlT:prev.pnlT+pd,dep,live:true,note:"Live: wallet "+fmt(walSol(),4)+" + posisi DLMM "+fmt(dlSol(),4)+" SOL"}];
 }
 function partnerCalc(){
   if(!T||!last)return null;
@@ -529,7 +529,7 @@ function buzz(){try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}
 
 
 // ---------- SETOR / TARIK (tersimpan ke GitHub lewat /api/transaksi) ----------
-let tEdit=null,tTouched=false,tBusy=false;
+let tEdit=null,tTouched=false,tBusy=false,tDTouched=false;
 function trNames(){return T?[...new Set(T.rows.map(r=>r.nama))]:[]}
 function tSigned(){const v=+$("tUsd").value||0,t=tTipeVal();return t==="Tambah"?Math.abs(v):-Math.abs(v)}
 function tTipeVal(){return document.querySelector("#tTipe .on").dataset.v}
@@ -551,7 +551,7 @@ function tFillNames(){
 function renderTrx(){
   if(!T)return;
   if(!$("tNama").options.length||trNames().length+1!==$("tNama").options.length)tFillNames();
-  if(!$("tD").value)$("tD").value=wibToday();
+  if(!tDTouched&&!tEdit)$("tD").value=wibToday();
   if(!$("tPin").value){try{$("tPin").value=localStorage.getItem("lh_pin")||"";if($("tPin").value)$("tMem").checked=true}catch(_){}}
   tAuto();
   if(!tBusy)$("tList").innerHTML=[...T.rows.map((r,i)=>({r,i}))].filter(x=>x.r.tipe!=="Awal").reverse().map(({r,i})=>`<div class="kv blk"><div style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--tx)">${tgl(r.d,{day:"numeric",month:"short"})} · ${esc(r.nama)}<span class="tag ${r.usd<0?"out":"in"}">${esc(r.tipe)}</span></span><b class="num ${r.usd<0?"dn":"up"}">${sgn(r.usd)}</b></div><div class="mut num" style="font-size:12px;margin-top:5px">harga $${fmt(r.harga)} · saldo ${fmt(r.saldo,4)} SOL</div><div style="display:flex;gap:16px;margin-top:8px"><a href="#" data-ed="${i}" style="color:var(--ac);font-size:14px">Ubah</a><a href="#" data-del="${i}" style="color:var(--dn);font-size:14px">Hapus</a></div></div>`).join("")||'<div class="kv"><span>Belum ada</span></div>';
@@ -570,10 +570,11 @@ async function tPost(body){
     T.rows=j.rows;buzz();return j;
   }catch(e){tMsg("Tidak bisa terhubung ke server");return null}finally{tBusy=false}
 }
-function tReset(){tEdit=null;tTouched=false;$("tSave").textContent="Simpan transaksi";$("tCancel").style.display="none";$("tUsd").value="";$("tN").value="";$("tBaru").value=""}
+function tReset(){tEdit=null;tTouched=false;tDTouched=false;$("tSave").textContent="Simpan transaksi";$("tCancel").style.display="none";$("tUsd").value="";$("tN").value="";$("tBaru").value=""}
 $("tNama").onchange=()=>{$("tBaru").style.display=$("tNama").value==="__baru"?"block":"none";tAuto()};
 $("tTipe").onclick=e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#tTipe button").forEach(x=>x.classList.toggle("on",x===b));$("tUsd").readOnly=b.dataset.v==="Tarik semua";tAuto()};
 $("tUsd").oninput=()=>{tTouched=false;tAuto()};$("tRef").onchange=()=>{tTouched=false;tAuto()};
+$("tD").oninput=()=>tDTouched=true;
 $("tP").oninput=()=>tTouched=true;$("tS").oninput=()=>tTouched=true;
 $("tCancel").onclick=()=>{tReset();tMsg("");renderTrx()};
 $("tSave").onclick=async()=>{

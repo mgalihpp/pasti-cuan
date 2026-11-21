@@ -269,7 +269,7 @@ const wibToday=()=>new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
 
 let extra=[];
 let hist=[],T=null,rows=[],last=null;
-const S={price:null,prev:null,bal:{},ws:{},usdc:{},dl:{},ok:{price:false,rpc:false,dl:false}};
+const S={price:null,prev:null,bal:{},ws:{},usdc:{},dl:{},ok:{price:false,rpc:false,dl:false},t:{price:0,rpc:0,dl:0}};
 let tried=false,loaded=false,ck="usd";
 
 function rebuild(){
@@ -287,7 +287,7 @@ async function getPrice(){
   const src=[async()=>(await jget("https://lite-api.jup.ag/price/v3?ids=So11111111111111111111111111111111111111112"))["So11111111111111111111111111111111111111112"].usdPrice,
    async()=>+(await jget("https://api.coinbase.com/v2/prices/SOL-USD/spot")).data.amount,
    async()=>(await jget("https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd")).solana.usd];
-  for(const s of src){try{const p=await s();if(p>0){if(S.price!=null)S.prev=S.price;S.price=p;S.ok.price=true;return}}catch(e){}}
+  for(const s of src){try{const p=await s();if(p>0){if(S.price!=null)S.prev=S.price;S.price=p;S.ok.price=true;S.t.price=Date.now();return}}catch(e){}}
   S.ok.price=false;
 }
 async function rpc(method,params){
@@ -306,8 +306,8 @@ async function getBal(){try{await Promise.all(WALLETS.map(async w=>{
   catch(_){for(const t of w.ws){try{const b=await rpc("getAccountInfo",[t,{encoding:"jsonParsed",commitment:"confirmed"}]);ws+=+(b.value.data.parsed.info.tokenAmount.uiAmount||0)}catch(_){}}
     try{const j=await jget("https://lite-api.jup.ag/ultra/v1/balances/"+w.a);us=+(j[USDC_MINT]?.uiAmount||0)}catch(_){}}
   S.bal[w.a]=r.value/1e9+ws;S.ws[w.a]=ws;S.usdc[w.a]=us;
- }));S.ok.rpc=true}catch(e){S.ok.rpc=false}}
-async function getDlmm(){try{await Promise.all(WALLETS.map(async w=>{const j=await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user="+w.a);const t=j.total||{};S.dl[w.a]={pos:+(t.balancesSol||0),fee:+(t.unclaimedFeesSol||0),pnl:+(t.pnlSol||0),n:j.totalPositions||0}}));S.ok.dl=true}catch(e){S.ok.dl=false}}
+ }));S.ok.rpc=true;S.t.rpc=Date.now()}catch(e){S.ok.rpc=false}}
+async function getDlmm(){try{await Promise.all(WALLETS.map(async w=>{const j=await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user="+w.a);const t=j.total||{};S.dl[w.a]={pos:+(t.balancesSol||0),fee:+(t.unclaimedFeesSol||0),pnl:+(t.pnlSol||0),n:j.totalPositions||0}}));S.ok.dl=true;S.t.dl=Date.now()}catch(e){S.ok.dl=false}}
 const walSol=()=>WALLETS.reduce((s,w)=>s+(S.bal[w.a]||0),0);
 const dlSol=()=>WALLETS.reduce((s,w)=>s+((S.dl[w.a]?.pos||0)+(S.dl[w.a]?.fee||0)),0);
 const usdcSol=()=>S.price?WALLETS.reduce((t,w)=>t+(S.usdc[w.a]||0),0)/S.price:0;
@@ -360,7 +360,9 @@ function renderBeranda(){
   const pc=partnerCalc();
   if(pc){const ak=pc.P.filter(x=>!x.keluar),tv=ak.reduce((s,x)=>s+x.nilaiUsd,0);
     $("bPartner").innerHTML=`<div><div class="a">${ak.length} partner aktif</div><div class="b">Lihat rincian per orang</div></div><div class="r" style="display:flex;align-items:center"><div class="num" style="font-size:16px;font-weight:500">${usd(tv)}</div><span class="chev">›</span></div>`}
-  $("upd").textContent=(S.ok.price||S.ok.rpc)?"live "+new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"offline";
+  const tOld=Math.min(S.t.price||0,S.t.rpc||0,S.t.dl||0),age=tOld?(Date.now()-tOld)/1000:Infinity;
+  $("upd").textContent=!tOld?"offline":age<75?"live "+new Date(tOld).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"data lama "+(age<3600?Math.round(age/60)+" mnt":"> 1 jam");
+  $("upd").style.color=!tOld||age>=75?"var(--warn)":"";
   const bad=!S.ok.price&&!S.ok.rpc&&!S.ok.dl;
   $("warn").style.display=bad&&tried?"block":"none";
   $("warn").textContent="Data live tidak bisa diambil di sini. Buka lewat Chrome atau Safari biasa (bukan pratinjau) lalu coba lagi.";
@@ -668,7 +670,7 @@ addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetOpen)dismiss()});
   addEventListener("touchmove",e=>{if(!on)return;const d=e.touches[0].clientY-y0;if(d<=0){return}if(scrollY>0){on=false;return}
     pull=Math.min(80,d*0.5);p.classList.add("pull");p.style.height=pull+"px";t.textContent=pull>=60?"Lepas untuk memperbarui":"Tarik untuk memperbarui"},{passive:true});
   addEventListener("touchend",async()=>{if(!on||pull<=0)return;on=false;p.classList.remove("pull");
-    if(pull>=60){busy=true;buzz();p.style.height="44px";t.innerHTML=SP+"Memperbarui...";await Promise.all([getPrice(),getBal(),getDlmm()]);tried=true;renderAll();t.textContent="Selesai"}
+    if(pull>=60){busy=true;buzz();p.style.height="44px";t.innerHTML=SP+"Memperbarui...";await Promise.all([getPrice(),getBal(),getDlmm(),refreshData()]);tried=true;renderAll();t.textContent="Selesai"}
     setTimeout(()=>{p.style.height="0";busy=false},350);pull=0});
 })();
 
@@ -701,16 +703,27 @@ $("seg").onclick=e=>{const b=e.target.closest("button");if(!b)return;ck=b.datase
 addEventListener("scroll",()=>{$("cnav").classList.toggle("on",scrollY>46)},{passive:true});
 
 // ---------- start ----------
+async function loadData(){
+  let h=null,t=null;
+  try{const r=await fetch("/api/data",{cache:"no-store"});if(r.ok){const j=await r.json();if(Array.isArray(j.history)&&j.transaksi&&j.transaksi.rows){h=j.history;t=j.transaksi}}}catch(_){}
+  if(!h){[h,t]=await Promise.all([fetch("data/history.json",{cache:"no-store"}).then(r=>r.json()).catch(()=>null),fetch("data/transaksi.json",{cache:"no-store"}).then(r=>r.json()).catch(()=>null)])}
+  return Array.isArray(h)&&t?{h,t}:null;
+}
 async function boot(){
-  const [h,t]=await Promise.all([fetch("data/history.json",{cache:"no-store"}).then(r=>r.json()).catch(()=>null),fetch("data/transaksi.json",{cache:"no-store"}).then(r=>r.json()).catch(()=>null)]);
-  if(Array.isArray(h)){hist=h;T=t;rebuild();loaded=true}
+  const d=await loadData();
+  if(d){hist=d.h;T=d.t;rebuild();loaded=true}
   else{$("warn").style.display="block";$("warn").textContent="Data riwayat gagal dimuat. Buka lewat alamat website, bukan file lokal."}
   route();
 }
+async function refreshData(){if(tBusy)return;const d=await loadData();if(d){hist=d.h;T=d.t;rebuild();renderAll()}}
 async function loopPrice(){await getPrice();tried=true;renderAll();setTimeout(loopPrice,15000)}
 async function loopBal(){await Promise.all([getBal(),getDlmm()]);renderAll();setTimeout(loopBal,20000)}
 boot().then(()=>{loopPrice();loopBal()});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){getPrice().then(renderAll);Promise.all([getBal(),getDlmm()]).then(renderAll)}});
+const refreshAll=()=>{getPrice().then(renderAll);Promise.all([getBal(),getDlmm()]).then(renderAll);refreshData()};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshAll()});
+addEventListener("pageshow",e=>{if(e.persisted)refreshAll()});
+addEventListener("online",refreshAll);
+setInterval(()=>{if(!document.hidden)refreshData()},300000);
 
 </script>
 </body>

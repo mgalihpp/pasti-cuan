@@ -256,7 +256,10 @@
         <div class="kv blk">
           <div style="display:flex;justify-content:space-between;gap:10px">
             <span style="color:var(--pc-text)">{tgl(x.r.d, { day: "numeric", month: "short" })} · {x.r.nama}<span class="tag {x.r.usd < 0 ? 'out' : 'in'}">{x.r.tipe}</span></span>
-            <b class="num {x.r.usd < 0 ? 'dn' : 'up'}">{sgn(x.r.usd)}</b>
+            <span style="display:flex;align-items:center">
+              <b class="num {x.r.usd < 0 ? 'dn' : 'up'}">{sgn(x.r.usd)}</b>
+              <span class="chev">›</span>
+            </span>
           </div>
           <div class="mut num" style="font-size:12px;margin-top:5px">harga {money(x.r.harga)} · saldo {fmt(x.r.saldo, 4)} SOL</div>
           <div style="display:flex;gap:16px;margin-top:8px">

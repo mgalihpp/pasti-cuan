@@ -1,0 +1,58 @@
+// Konstanta, format, dan rumus sistem unit partner (tanpa state; dipakai komponen dan tes node).
+
+export const WSOL = "So11111111111111111111111111111111111111112";
+export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+export const RPCS = ["/api/rpc", "https://solana-rpc.publicnode.com", "https://api.mainnet-beta.solana.com"];
+export const COLORS = ["#409CFF", "#30D158", "#FF9F0A", "#FF6482", "#64D2FF", "#BF5AF2"];
+
+export const ACCS = {
+  pasti: { id: "pasti", name: "Pasti Cuan", sub: "Dana partner, laporan harian DLMM", dir: "", partner: true, av: "P", color: "#409CFF", wallets: [
+    { n: "Wallet utama", a: "By6HpsukcTeVsV6FyBzhQJ2nzdHP46kXaSPtrCGUzoaR", ws: [] },
+    { n: "PDA HawkFi", a: "FRX2rMo5RaNGP5ykNxZAfyrPyyH2LEYTs9reG5u6fsqd", ws: ["jaCVEH66z7EkyQxvCYoPd2GX929rbSYmKmH9WXvYgiS"] },
+  ] },
+  pribadi: { id: "pribadi", name: "Pribadi", sub: "Wallet pribadi, DLMM Meteora", dir: "pribadi/", partner: false, av: "G", color: "#30D158", wallets: [
+    { n: "Wallet utama", a: "81gDB9FDGqLLiCVhNMXBAk9NotKNe2MRECSm8Ck7koGa", ws: [] },
+    { n: "PDA HawkFi", a: "8ZSH4SNS7CC7VZF1SE786XFTBvBDMvLbJnWUHc1UzXG6", ws: ["Gb6nLhdqzb1i4Pp1qayhfY3tQBg1aqkeDcQgeQgyWuUK"] },
+  ] },
+};
+
+export const fmt = (n, d = 2) => (n == null || isNaN(n) ? "--" : Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
+export const tgl = (d, o) => new Date(d + "T00:00:00").toLocaleDateString("id-ID", o || { day: "numeric", month: "short", year: "numeric" });
+export const slug = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, "");
+export const wibToday = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+export const cls = (n) => (n >= 0 ? "up" : "dn");
+
+// Tiruan rumus sheet Partner/Setoran (sistem unit).
+export function calcPartners(T, K3, price, upTo) {
+  const rows = T.rows.filter((r) => r.d <= upTo);
+  const sumAwalUsd = T.rows.filter((r) => r.tipe === "Awal").reduce((s, r) => s + r.usd, 0);
+  let sumI = 0;
+  const L = [];
+  for (const r of rows) {
+    let G, H, J;
+    if (r.tipe === "Awal") { G = (T.awal.sol * r.usd) / sumAwalUsd; H = 1; J = (T.awal.usd * r.usd) / sumAwalUsd; }
+    else { G = r.usd / r.harga; H = r.saldo / sumI; J = r.usd; }
+    const I = G / H;
+    sumI += I;
+    L.push({ ...r, sol: G, nav: H, unit: I, modalUsd: J });
+  }
+  const names = [...new Set(rows.map((r) => r.nama))];
+  const K4 = sumI, K5 = K4 ? K3 / K4 : 0, sumG = L.reduce((s, r) => s + r.sol, 0), C7 = K3 - sumG;
+  const cP = T.bagiHasilPartner, cM = 1 - cP;
+  const P = names.map((n) => {
+    const own = L.filter((r) => r.nama === n);
+    const J = own.reduce((s, r) => s + r.unit, 0), K = own.reduce((s, r) => s + r.sol, 0);
+    const keluar = own.some((r) => r.tipe === "Tarik semua");
+    const share = C7 >= 0 ? cP * (J * K5 - K) : J * K5 - K;
+    const E = keluar ? -K : share;
+    const F = keluar ? 0 : K + E;
+    const M = keluar ? K + share : 0;
+    const setor = own.reduce((s, r) => s + r.usd, 0);
+    const modal = own.reduce((s, r) => s + r.modalUsd, 0);
+    return { nama: n, unit: J, modalSol: K, keluar, pnlSol: E, nilaiSol: F, nilaiUsd: F * price, setorBersih: setor, pnlUsd: F * price - modal, sisaSol: M, tx: own };
+  });
+  const aktifUnit = K4 - P.filter((p) => p.keluar).reduce((s, p) => s + p.unit, 0);
+  P.forEach((p) => { p.porsiModal = p.keluar || !aktifUnit ? 0 : p.unit / aktifUnit; p.porsiLaba = C7 ? p.pnlSol / C7 : 0; });
+  const gal = (C7 >= 0 ? C7 * cM : 0) + P.reduce((s, p) => s + p.sisaSol, 0);
+  return { P, pengelola: { nama: T.pengelola, nilaiSol: gal, nilaiUsd: gal * price, pnlUsd: gal * price, porsiLaba: C7 ? gal / C7 : 0 }, nav: K5, unitTotal: K4, pnlSolTotal: C7, K3, price };
+}

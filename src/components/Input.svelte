@@ -1,0 +1,300 @@
+<script>
+  import { untrack } from "svelte";
+  import { st, acc, haveAll, totalSol, partnerCalc, money, usd, sgn, pinSaved, rememberPin, forgetPin, riwayatPost, transaksiPost } from "../lib/store.svelte.js";
+  import { fmt, tgl, wibToday } from "../lib/logic.js";
+  import { SPIN } from "../lib/icons.js";
+  import { buzz } from "../lib/ui.js";
+
+  let seg = $state("trx");
+
+  // ----- Setor / tarik -----
+  let tNama = $state("");
+  let tBaru = $state("");
+  let tTipe = $state("Tambah");
+  let tUsd = $state(null);
+  let tD = $state(wibToday());
+  let tP = $state(null);
+  let tS = $state(null);
+  let tRef = $state(true);
+  let tN = $state("");
+  let tPin = $state("");
+  let tMem = $state(false);
+  let uRO = $state(false);
+  let tEdit = $state(null);
+  let tTouched = $state(false);
+  let tDTouched = $state(false);
+  let tSaving = $state(false);
+  let tMsg = $state({ text: "", kind: "" });
+
+  const names = $derived(st.T ? [...new Set(st.T.rows.map((r) => r.nama))] : []);
+  const partner = $derived(acc().partner);
+  const tList = $derived(st.T ? st.T.rows.map((r, i) => ({ r, i })).filter((x) => x.r.tipe !== "Awal").reverse() : []);
+
+  const tNamaVal = () => (!acc().partner ? "Saya" : tNama === "__baru" ? tBaru.trim() : tNama);
+  const tSigned = () => { const v = Number(tUsd) || 0; return tTipe === "Tambah" ? Math.abs(v) : -Math.abs(v); };
+
+  // Saldo dan harga otomatis dari data live (kecuali sudah diubah pengguna).
+  function tAuto() {
+    if (tTouched || !st.last) return;
+    const pr = st.S.price || st.last.price, live = haveAll() && st.S.price, tot = live ? totalSol() : st.last.sol;
+    if (tTipe === "Tarik semua") {
+      const pc = partnerCalc(), p = pc && pc.P.find((x) => x.nama === tNamaVal());
+      tUsd = p && !p.keluar ? Number(p.nilaiUsd.toFixed(2)) : null;
+    }
+    const sg = tSigned();
+    tP = Number(Number(pr).toFixed(4));
+    tS = Number((tot - (tRef ? sg / pr : 0)).toFixed(6));
+  }
+
+  // Ikuti harga/saldo live dan pilihan nama (tanpa menimpa isian yang sudah diubah).
+  $effect(() => {
+    void st.T; void st.last; void st.S.price; void totalSol(); void haveAll(); void tTipe; void tNama; void tRef;
+    untrack(() => {
+      if (!tDTouched && !tEdit) tD = wibToday();
+      tAuto();
+    });
+  });
+
+  // Nama partner default: partner pertama.
+  $effect(() => {
+    if (!st.T || !partner) return;
+    if (tNama !== "__baru" && !names.includes(tNama)) tNama = names[0] ?? "__baru";
+  });
+
+  // Ganti akun: kosongkan form dan isi PIN dari perangkat.
+  $effect(() => {
+    void st.accId;
+    untrack(() => {
+      tReset();
+      tTipe = "Tambah"; uRO = false; tNama = "";
+      const pin = pinSaved();
+      tPin = pin; tMem = !!pin;
+    });
+  });
+
+  // Isi dari Riwayat ("Koreksi"): pindah ke segmen Koreksi lalu isi field.
+  $effect(() => {
+    const p = st.prefill;
+    if (!p) return;
+    untrack(() => {
+      iD = p.d; iS = p.sol; iP = p.price; iDep = p.dep || null; iN = p.note;
+      seg = "kor";
+      st.prefill = null;
+    });
+  });
+
+  function tReset() {
+    tEdit = null; tTouched = false; tDTouched = false;
+    tUsd = null; tN = ""; tBaru = "";
+  }
+
+  function setTipe(v) {
+    tTipe = v;
+    uRO = v === "Tarik semua";
+    tAuto();
+  }
+
+  function onNamaChange() { tAuto(); }
+  function onUsdInput() { tTouched = false; tAuto(); }
+  function onRefChange() { tTouched = false; tAuto(); }
+
+  async function save() {
+    const nama = tNamaVal(), usdv = tSigned();
+    if (!nama) { tMsg = { text: "Isi nama partner", kind: "err" }; return; }
+    if (!usdv) { tMsg = { text: "Isi jumlah USD", kind: "err" }; return; }
+    if (acc().partner && tTipe !== "Tambah" && tNama === "__baru") { tMsg = { text: "Partner baru hanya bisa setor", kind: "err" }; return; }
+    const pin = tPin;
+    if (!pin) { tMsg = { text: "Isi PIN dulu", kind: "err" }; return; }
+    const row = { d: tD, nama, tipe: tTipe, usd: usdv, harga: Number(tP), saldo: Number(tS), catatan: tN };
+    const body = tEdit == null ? { action: "add", row } : { action: "update", index: tEdit.i, old: tEdit.old, row };
+    tSaving = true; tMsg = { text: "Menghubungi server...", kind: "load" };
+    const j = await transaksiPost(pin, body);
+    tSaving = false;
+    if (!j.ok) { if (j.error) tMsg = { text: j.error, kind: "err" }; return; }
+    if (tMem) rememberPin(pin); else forgetPin();
+    buzz();
+    tMsg = { text: "Tersimpan. Situs memperbarui data dalam sekitar 30 detik.", kind: "ok" };
+    tReset();
+  }
+
+  async function removeTx(i, r) {
+    if (!confirm(`Hapus ${r.nama} ${r.tipe} ${usd(r.usd)} (${r.d})?`)) return;
+    const pin = tPin;
+    if (!pin) { tMsg = { text: "Isi PIN dulu", kind: "err" }; return; }
+    tMsg = { text: "Menghubungi server...", kind: "load" };
+    const j = await transaksiPost(pin, { action: "delete", index: i, old: r });
+    if (j.ok) { if (tMem) rememberPin(pin); buzz(); tMsg = { text: "Terhapus.", kind: "ok" }; }
+    else if (j.error) tMsg = { text: j.error, kind: "err" };
+  }
+
+  function editTx(i, r) {
+    tEdit = { i, old: r }; tTouched = true;
+    tNama = r.nama; tBaru = "";
+    tTipe = r.tipe; uRO = false;
+    tUsd = Math.abs(r.usd); tD = r.d; tP = r.harga; tS = r.saldo; tN = r.catatan || "";
+    tMsg = { text: "Mengubah transaksi " + r.d, kind: "load" };
+    scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // ----- Koreksi harian -----
+  let iD = $state(wibToday());
+  let iS = $state(null);
+  let iP = $state(null);
+  let iDep = $state(null);
+  let iN = $state("");
+  let iPin = $state("");
+  let iMsgS = $state({ text: "", kind: "" });
+  let iBusy = $state(false);
+  let copyLabel = $state("Salin baris untuk Google Sheet");
+
+  const hasRow = $derived(st.hist.some((x) => x.d === iD));
+
+  function fillLive() {
+    if (st.S.price) iP = Number(st.S.price.toFixed(4));
+    if (haveAll()) iS = Number(totalSol().toFixed(6));
+  }
+
+  async function saveKor(action) {
+    const pin = iPin || tPin || pinSaved();
+    if (!pin) { iMsgS = { text: "Isi PIN dulu", kind: "err" }; return; }
+    iBusy = true; iMsgS = { text: "Menghubungi server...", kind: "load" };
+    const payload = action === "delete"
+      ? { action: "delete", d: iD }
+      : { action: "upsert", d: iD, sol: Number(iS), price: Number(iP), dep: Number(iDep) || 0, note: iN };
+    const j = await riwayatPost(pin, payload);
+    iBusy = false;
+    if (!j.ok) { iMsgS = { text: j.error, kind: "err" }; return; }
+    rememberPin(pin); buzz();
+    iMsgS = action === "delete"
+      ? { text: "Laporan terhapus.", kind: "ok" }
+      : { text: "Tersimpan. Situs memperbarui data dalam sekitar 30 detik.", kind: "ok" };
+  }
+
+  function saveKorClick() {
+    const sol = Number(iS), pr = Number(iP);
+    if (!iD || !sol || !pr) { iMsgS = { text: "Isi tanggal, saldo, dan harga", kind: "err" }; return; }
+    saveKor("upsert");
+  }
+  function delKor() {
+    if (!iD || !confirm("Hapus laporan " + iD + "?")) return;
+    saveKor("delete");
+  }
+
+  async function copyRow() {
+    const sol = Number(iS), pr = Number(iP);
+    if (!iD || !sol || !pr) return;
+    const t = [iD, sol, pr, "", "", "", "", iN].join("\t");
+    try { await navigator.clipboard.writeText(t); copyLabel = "Tersalin"; }
+    catch (_) { copyLabel = "Gagal menyalin"; }
+    setTimeout(() => (copyLabel = "Salin baris untuk Google Sheet"), 1500);
+  }
+</script>
+
+<div class="lt"><div><h1>Input</h1></div></div>
+<div style="margin:12px 16px 0">
+  <div class="seg">
+    <button type="button" class:on={seg === "trx"} onclick={() => (seg = "trx")}>Setor / Tarik</button>
+    <button type="button" class:on={seg === "kor"} onclick={() => (seg = "kor")}>Koreksi harian</button>
+  </div>
+</div>
+
+{#if seg === "trx"}
+  <div>
+    <div class="grp pad">
+      {#if partner}
+        <label style="margin-top:0" for="tNama">Partner</label>
+        <select id="tNama" bind:value={tNama} onchange={onNamaChange}>
+          {#each names as n}<option value={n}>{n}</option>{/each}
+          <option value="__baru">Partner baru...</option>
+        </select>
+        {#if tNama === "__baru"}
+          <input placeholder="Nama partner baru" bind:value={tBaru} style="margin-top:8px" />
+        {/if}
+      {/if}
+
+      <p class="flabel">Jenis</p>
+      <div class="seg" style="margin-bottom:0">
+        <button type="button" class:on={tTipe === "Tambah"} onclick={() => setTipe("Tambah")}>Setor</button>
+        <button type="button" class:on={tTipe === "Tarik"} onclick={() => setTipe("Tarik")}>Tarik</button>
+        {#if partner}<button type="button" class:on={tTipe === "Tarik semua"} onclick={() => setTipe("Tarik semua")}>Tarik semua</button>{/if}
+      </div>
+
+      <label for="tUsd">Jumlah (USD)</label>
+      <input id="tUsd" type="number" inputmode="decimal" step="any" placeholder="0" bind:value={tUsd} readonly={uRO} oninput={onUsdInput} />
+
+      <label for="tD">Tanggal</label>
+      <input id="tD" type="date" bind:value={tD} oninput={() => (tDTouched = true)} />
+
+      <div style="display:flex;gap:10px">
+        <div style="flex:1"><label for="tP">Harga SOL</label><input id="tP" type="number" inputmode="decimal" step="any" bind:value={tP} oninput={() => (tTouched = true)} /></div>
+        <div style="flex:1"><label for="tS">Saldo sebelum (SOL)</label><input id="tS" type="number" inputmode="decimal" step="any" bind:value={tS} oninput={() => (tTouched = true)} /></div>
+      </div>
+
+      <label style="display:flex;gap:8px;align-items:center;margin:12px 0 0;color:var(--pc-text)"><input type="checkbox" bind:checked={tRef} onchange={onRefChange} /> Dana sudah masuk/keluar di wallet</label>
+
+      <label for="tN">Catatan (opsional)</label>
+      <input id="tN" bind:value={tN} />
+
+      <label for="tPin">PIN</label>
+      <input id="tPin" type="password" inputmode="numeric" autocomplete="off" bind:value={tPin} />
+      <label style="display:flex;gap:8px;align-items:center;margin:10px 0 0"><input type="checkbox" bind:checked={tMem} /> Ingat PIN di perangkat ini</label>
+
+      <button class="btn" type="button" class:loading={tSaving} onclick={save} disabled={tSaving}>
+        {#if tSaving}{@html SPIN}Menyimpan...{:else}{tEdit ? "Simpan perubahan" : "Simpan transaksi"}{/if}
+      </button>
+      {#if tEdit}
+        <button class="btn g" type="button" onclick={() => { tReset(); tMsg = { text: "", kind: "" }; }}>Batal ubah</button>
+      {/if}
+      <div class="msg" class:up={tMsg.kind === "ok"} class:dn={tMsg.kind === "err"} class:mut={tMsg.kind === "load"}>
+        {#if tMsg.kind === "load"}{@html SPIN}{/if}{tMsg.text}
+      </div>
+    </div>
+
+    <h2>Transaksi tercatat</h2>
+    <div class="grp">
+      {#each tList as x (x.i)}
+        <div class="kv blk">
+          <div style="display:flex;justify-content:space-between;gap:10px">
+            <span style="color:var(--pc-text)">{tgl(x.r.d, { day: "numeric", month: "short" })} · {x.r.nama}<span class="tag {x.r.usd < 0 ? 'out' : 'in'}">{x.r.tipe}</span></span>
+            <b class="num {x.r.usd < 0 ? 'dn' : 'up'}">{sgn(x.r.usd)}</b>
+          </div>
+          <div class="mut num" style="font-size:12px;margin-top:5px">harga {money(x.r.harga)} · saldo {fmt(x.r.saldo, 4)} SOL</div>
+          <div style="display:flex;gap:16px;margin-top:8px">
+            <button type="button" class="lk" style="background:none;border:0;padding:0" onclick={() => editTx(x.i, x.r)}>Ubah</button>
+            <button type="button" class="dn" style="background:none;border:0;padding:0;font-size:15px" onclick={() => removeTx(x.i, x.r)}>Hapus</button>
+          </div>
+        </div>
+      {:else}
+        <div class="kv"><span>Belum ada</span></div>
+      {/each}
+    </div>
+  </div>
+{:else}
+  <div>
+    <div class="grp pad" style="margin-top:12px">
+      <label style="margin-top:0" for="iD">Tanggal</label>
+      <input id="iD" type="date" bind:value={iD} />
+      <label for="iS">Saldo / net worth (SOL)</label>
+      <input id="iS" type="number" inputmode="decimal" step="any" bind:value={iS} />
+      <label for="iP">Harga SOL (USD)</label>
+      <input id="iP" type="number" inputmode="decimal" step="any" bind:value={iP} />
+      <label for="iDep">Setoran (+) / penarikan (-) hari ini, USD</label>
+      <input id="iDep" type="number" inputmode="decimal" step="any" placeholder="0" bind:value={iDep} />
+      <label for="iN">Catatan</label>
+      <textarea id="iN" rows="2" bind:value={iN}></textarea>
+      <button class="btn g" type="button" onclick={fillLive}>Isi dari data live</button>
+      <label for="iPin">PIN</label>
+      <input id="iPin" type="password" inputmode="numeric" autocomplete="off" bind:value={iPin} />
+      <button class="btn" type="button" class:loading={iBusy} disabled={iBusy} onclick={saveKorClick}>
+        {#if iBusy}{@html SPIN}Menyimpan...{:else}Simpan koreksi{/if}
+      </button>
+      <div class="msg" class:up={iMsgS.kind === "ok"} class:dn={iMsgS.kind === "err"} class:mut={iMsgS.kind === "load"}>
+        {#if iMsgS.kind === "load"}{@html SPIN}{/if}{iMsgS.text}
+      </div>
+      {#if hasRow}
+        <button class="btn g" style="color:var(--pc-destructive)" type="button" disabled={iBusy} onclick={delKor}>Hapus laporan tanggal ini</button>
+      {/if}
+      <button class="btn g" type="button" onclick={copyRow}>{copyLabel}</button>
+    </div>
+  </div>
+{/if}

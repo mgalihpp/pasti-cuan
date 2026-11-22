@@ -11,6 +11,12 @@ export const AVS = {
   pribadi: '<svg viewBox="0 0 64 64"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7df0a0"/><stop offset="1" stop-color="#1fbf5b"/></linearGradient></defs><rect width="64" height="64" fill="url(#gg)"/><path d="M13 32L15 11L30 22Z" fill="#ffa940"/><path d="M51 32L49 11L34 22Z" fill="#ffa940"/><path d="M18.5 26L19 17L26 22Z" fill="#ff9db3"/><path d="M45.5 26L45 17L38 22Z" fill="#ff9db3"/><ellipse cx="32" cy="38" rx="21" ry="17" fill="#ffb55a"/><path d="M32 22V27M27 23.5L28 27.5M37 23.5L36 27.5" stroke="#e8851c" stroke-width="2" stroke-linecap="round"/><path d="M21 38Q24.5 33 28 38M36 38Q39.5 33 43 38" stroke="#4a2c00" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="18.5" cy="43" r="3.4" fill="#ff7b9c" opacity=".55"/><circle cx="45.5" cy="43" r="3.4" fill="#ff7b9c" opacity=".55"/><path d="M30 41.5H34L32 44Z" fill="#ff6b8a"/><path d="M32 44Q29.5 48 26.5 45M32 44Q34.5 48 37.5 45" stroke="#4a2c00" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M6 40L15 41M6 46L15 44M58 40L49 41M58 46L49 44" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/></svg>',
 };
 
+// Avatar mata uang (64x64, penuh seperti AVS).
+export const AVC = {
+  USD: '<svg viewBox="0 0 64 64"><defs><linearGradient id="gu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7df0a0"/><stop offset="1" stop-color="#1fbf5b"/></linearGradient></defs><rect width="64" height="64" fill="url(#gu)"/><circle cx="32" cy="32" r="20" fill="#e9fbef" stroke="#18a04c" stroke-width="2.5"/><text x="32" y="41" text-anchor="middle" font-size="28" font-weight="700" font-family="Arial,sans-serif" fill="#136b33">$</text></svg>',
+  IDR: '<svg viewBox="0 0 64 64"><defs><linearGradient id="gi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a80"/><stop offset="1" stop-color="#e0283a"/></linearGradient></defs><rect width="64" height="64" fill="url(#gi)"/><rect x="0" y="0" width="64" height="32" fill="#e0283a"/><rect x="0" y="32" width="64" height="32" fill="#f5f5f5"/><text x="32" y="40" text-anchor="middle" font-size="22" font-weight="700" font-family="Arial,sans-serif" fill="#fff">Rp</text></svg>',
+};
+
 // Ikon tab bar (garis, 24x24).
 export const NAV_ICON = {
   beranda: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.2 12 4l8.5 7.2V19a1.5 1.5 0 0 1-1.5 1.5h-4v-5.5h-6v5.5H5A1.5 1.5 0 0 1 3.5 19z"/></svg>',

@@ -9,5 +9,16 @@
   "dep": 0,
   "auto": true,
   "note": "Awal pencatatan: wallet 0.0137 + wSOL HawkFi 0.1374 + USDC 0.00 + posisi DLMM 11.3121 + fee 0.0002 SOL"
+ },
+ {
+  "d": "2026-11-22",
+  "sol": 11.64029955029701,
+  "price": 69.09420592984571,
+  "usd": 804.2772542133121,
+  "pnlD": 16.909492083998543,
+  "pnlT": 16.909492083998543,
+  "dep": 0,
+  "auto": true,
+  "note": "Otomatis: wallet 0.0137 + wSOL HawkFi 0.0908 + USDC 0.00 + posisi DLMM 11.5332 + fee 0.0026 SOL"
  }
 ]

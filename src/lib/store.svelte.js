@@ -20,6 +20,7 @@ export const st = $state({
   S: { price: null, prev: null, bal: {}, ws: {}, usdc: {}, dl: {}, life: {}, ok: { price: false, rpc: false, dl: false }, t: { price: 0, rpc: 0, dl: 0 } },
   FX: { idr: null, src: "", at: 0 },
   prefill: null, // data koreksi dari Riwayat, dibaca form Input
+  txAct: null, // aksi ubah/hapus transaksi dari drawer, dibaca form Input: { type, i }
 });
 
 export const acc = () => ACCS[st.accId];

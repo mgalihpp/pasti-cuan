@@ -1,10 +1,10 @@
 <script>
   import { onMount } from "svelte";
-  import { vrows, partnerCalc, money, usd, sgn, sSgn, profSol } from "../lib/store.svelte.js";
+  import { st, vrows, partnerCalc, money, usd, sgn, sSgn, profSol } from "../lib/store.svelte.js";
   import { fmt, cls, slug, tgl } from "../lib/logic.js";
   import { buzz, editInInput } from "../lib/ui.js";
 
-  // Dipakai App: kind = "riwayat" | "partner" | null; arg = tanggal atau slug partner; base = tab asal.
+  // Dipakai App: kind = "riwayat" | "partner" | "tx" | null; arg = tanggal, slug partner, atau indeks transaksi; base = tab asal.
   let { kind, arg, base } = $props();
 
   const open = $derived(!!kind);
@@ -15,12 +15,14 @@
   const idxR = $derived(shown.kind === "riwayat" ? vrows().findIndex((r) => r.d === shown.arg) : -1);
   const rs = $derived(shown.kind === "riwayat" ? vrows() : []);
   const r = $derived(idxR >= 0 ? rs[idxR] : null);
+  const tx = $derived(shown.kind === "tx" && st.T ? st.T.rows[Number(shown.arg)] ?? null : null);
   const pc = $derived(shown.kind === "partner" ? partnerCalc() : null);
   const pg = $derived(pc && shown.arg === "pengelola" ? null : pc ? pc.P.find((x) => slug(x.nama) === shown.arg) : null);
   const g = $derived(pc && shown.arg === "pengelola" ? pc.pengelola : null);
 
   const title = $derived.by(() => {
     if (shown.kind === "riwayat" && r) return tgl(r.d, { day: "numeric", month: "long", year: "numeric" });
+    if (shown.kind === "tx" && tx) return tgl(tx.d, { day: "numeric", month: "long", year: "numeric" });
     if (shown.kind === "partner" && g) return g.nama;
     if (shown.kind === "partner" && pg) return pg.nama;
     return "";
@@ -33,6 +35,12 @@
   function close() {
     if (!kind) return;
     location.hash = "#" + base;
+  }
+
+  // Ubah atau hapus transaksi: form Input yang mengerjakannya (butuh PIN di sana).
+  function txAction(type) {
+    st.txAct = { type, i: Number(shown.arg) };
+    location.hash = "#input";
   }
 
   onMount(() => {
@@ -113,6 +121,21 @@
         {#if rs[idxR + 1]}<a href="#riwayat-{rs[idxR + 1].d}">{tgl(rs[idxR + 1].d, { day: "numeric", month: "short" })} ›</a>{:else}<span style="flex:1"></span>{/if}
       </div>
       <div style="margin:14px 16px 0"><button class="btn g" type="button" onclick={() => editInInput(r)}>Koreksi di Input</button></div>
+    {:else if shown.kind === "tx" && tx}
+      <div class="hero">
+        <div class="lbl">{tx.nama} · {tx.tipe}</div>
+        <div class="big num">{sgn(tx.usd)}</div>
+        <div class="sub num">harga {money(tx.harga)} · saldo {fmt(tx.saldo, 4)} SOL</div>
+      </div>
+      {#if tx.catatan}
+        <div class="grp">
+          <div class="kv blk"><span style="color:var(--pc-text-2)">Catatan</span><div style="margin-top:6px;line-height:1.5;font-size:14px;word-break:break-word">{tx.catatan}</div></div>
+        </div>
+      {/if}
+      <div style="margin:14px 16px 0;display:grid;gap:10px">
+        <button class="btn" type="button" onclick={() => txAction("edit")}>Ubah transaksi</button>
+        <button class="btn g" style="color:var(--pc-destructive)" type="button" onclick={() => txAction("delete")}>Hapus transaksi</button>
+      </div>
     {:else if shown.kind === "partner" && g}
       <div class="hero">
         <div class="lbl">Nilai sekarang</div>

@@ -294,8 +294,15 @@ const RPCS=["/api/rpc","https://solana-rpc.publicnode.com","https://api.mainnet-
 const COLORS=["#0a84ff","#30d158","#ff9f0a","#ff6482","#64d2ff","#bf5af2"];
 const $=id=>document.getElementById(id);
 const fmt=(n,d=2)=>n==null||isNaN(n)?"--":Number(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
-const usd=n=>(n<0?"-$":"$")+fmt(Math.abs(n));
-const sgn=n=>(n>=0?"+":"-")+"$"+fmt(Math.abs(n));
+let cur="USD";try{cur=localStorage.getItem("lh_cur")==="IDR"?"IDR":"USD"}catch(_){}
+const FX={idr:null,src:"",at:0};
+const curOk=()=>cur==="IDR"&&FX.idr>0;
+const curName=()=>curOk()?"IDR":"USD";
+const money=(n,d=2)=>curOk()?(n<0?"-Rp ":"Rp ")+(Math.abs(n)*FX.idr).toLocaleString("id-ID",{maximumFractionDigits:0}):(n<0?"-$":"$")+fmt(Math.abs(n),d);
+const compact=(n,d=2)=>curOk()?(n<0?"-Rp ":"Rp ")+new Intl.NumberFormat("id-ID",{notation:"compact",maximumFractionDigits:d}).format(Math.abs(n)*FX.idr):money(n,d);
+const csgn=n=>(n>=0?"+":"-")+compact(Math.abs(n));
+const usd=n=>money(n);
+const sgn=n=>(n>=0?"+":"-")+money(Math.abs(n));
 const cls=n=>n>=0?"up":"dn";
 const tgl=(d,o)=>new Date(d+"T00:00:00").toLocaleDateString("id-ID",o||{day:"numeric",month:"short",year:"numeric"});
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -375,7 +382,7 @@ function renderTicker(){
   const dir=S.prev==null?"":(p>S.prev?"flash-up":p<S.prev?"flash-dn":"");
   const ok=S.ok.price&&S.ok.rpc&&S.ok.dl;
   const it=(l,v,c="")=>`<div class="ti ${ok?"live":"err"}"><span class="dot"></span>${l} <b class="num ${c}">${v}</b></div>`;
-  const one=it("SOL/USD",p?"$"+fmt(p):"--",dir)+it("Total saldo",have?fmt(tot,4)+" SOL":"--")+it("Nilai",have&&p?"$"+fmt(tot*p):"--")+(last?it("Laporan "+last.d.slice(5),fmt(last.sol,3)+" SOL"):"");
+  const one=it("SOL/"+curName(),p?money(p):"--",dir)+it("Total saldo",have?fmt(tot,4)+" SOL":"--")+it("Nilai",have&&p?money(tot*p):"--")+(last?it("Laporan "+last.d.slice(5),fmt(last.sol,3)+" SOL"):"");
   $("track").innerHTML=one+one;
 }
 
@@ -385,15 +392,15 @@ function renderBeranda(){
   if(!last)return;
   const p=S.price,have=haveAll(),tot=totalSol();
   $("hSol").textContent=have?fmt(tot,4)+" SOL":"-- SOL";
-  $("hUsd").textContent=have&&p?"≈ $"+fmt(tot*p):"≈ $--";
+  $("hUsd").textContent=have&&p?"≈ "+money(tot*p):"≈ "+(curOk()?"Rp --":"$--");
   const V=vrows(),L=V[V.length-1],base=L.usd-L.pnlT,pct=base?L.pnlT/base*100:0;
   $("hChg").className="chg "+cls(L.pnlT);
   $("hChg").textContent=`PnL total ${sgn(L.pnlT)} (${pct>=0?"+":""}${fmt(pct,1)}%)`;
-  $("gPrice").textContent=p?"$"+fmt(p):"--";
+  $("gPrice").textContent=p?compact(p):"--";
   $("gPriceS").textContent="";
-  $("gDay").className="v num "+cls(L.pnlD||0);$("gDay").textContent=L.pnlD==null?"--":sgn(L.pnlD);
+  $("gDay").className="v num "+cls(L.pnlD||0);$("gDay").textContent=L.pnlD==null?"--":csgn(L.pnlD);
   $("gDayS").textContent=L.dep?"termasuk "+(L.dep<0?"tarik ":"setor ")+usd(Math.abs(L.dep)):(L.live?"":"laporan "+L.d.slice(5));
-  $("gPnl").className="v num "+cls(L.pnlT);$("gPnl").textContent=sgn(L.pnlT);$("gPnlS").textContent="sejak "+tgl(rows[0].d,{day:"numeric",month:"short"});
+  $("gPnl").className="v num "+cls(L.pnlT);$("gPnl").textContent=csgn(L.pnlT);$("gPnlS").textContent="sejak "+tgl(rows[0].d,{day:"numeric",month:"short"});
   $("gPos").textContent=have?fmt(dlSol(),3):"--";
   $("wallets").innerHTML=WALLETS.map(w=>{const d=S.dl[w.a];return `<div class="kv blk"><div style="display:flex;justify-content:space-between"><span style="color:var(--tx)">${w.n}</span><span class="num">${S.bal[w.a]!=null?fmt(S.bal[w.a],4)+" SOL":"--"}</span></div><div class="mut num" style="font-size:12px;margin-top:4px">${w.a.slice(0,6)}…${w.a.slice(-6)} · ${d?"posisi "+fmt(d.pos,4)+" + fee "+fmt(d.fee,4):"posisi --"}${S.ws[w.a]?" · wSOL HawkFi "+fmt(S.ws[w.a],4):""}${S.usdc[w.a]?" · USDC "+fmt(S.usdc[w.a],2):""}</div></div>`}).join("")+`<div class="kv"><span>Total</span><b class="num">${have?fmt(tot,4)+" SOL":"--"}</b></div>`;
   const pls=WALLETS.flatMap(w=>((S.dl[w.a]||{}).pools||[]));
@@ -419,7 +426,7 @@ function chartCmp(){
   const path=a=>a.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" ");
   const cu="#0a84ff",cs="#bf5af2";
   $("chart").style.position="relative";
-  $("chart").innerHTML=`<div style="display:flex;gap:14px;font-size:11.5px;color:var(--mut);margin:2px 2px 6px"><span><i style="display:inline-block;width:10px;height:3px;background:${cu};border-radius:2px;margin-right:5px;vertical-align:middle"></i>Total USD</span><span><i style="display:inline-block;width:10px;height:3px;background:${cs};border-radius:2px;margin-right:5px;vertical-align:middle"></i>Total SOL</span><span style="margin-left:auto">perubahan sejak ${rows[0].d.slice(5)}</span></div>
+  $("chart").innerHTML=`<div style="display:flex;gap:14px;font-size:11.5px;color:var(--mut);margin:2px 2px 6px"><span><i style="display:inline-block;width:10px;height:3px;background:${cu};border-radius:2px;margin-right:5px;vertical-align:middle"></i>Total ${curName()}</span><span><i style="display:inline-block;width:10px;height:3px;background:${cs};border-radius:2px;margin-right:5px;vertical-align:middle"></i>Total SOL</span><span style="margin-left:auto">perubahan sejak ${rows[0].d.slice(5)}</span></div>
   <svg viewBox="0 0 ${W} ${H}" style="touch-action:pan-y">
   <line x1="${pad}" x2="${W-pad}" y1="${y(0)}" y2="${y(0)}" stroke="#2a3446" stroke-dasharray="4 4"/>
   <path d="${path(A)}" fill="none" stroke="${cu}" stroke-width="2.2" stroke-linejoin="round"/>
@@ -431,7 +438,7 @@ function chartCmp(){
   <text x="${W-pad}" y="${H-3}" fill="#8493a8" font-size="10" text-anchor="end">${rows[n-1].d.slice(5)}</text>
   <text x="${pad}" y="${y(0)-4}" fill="#8493a8" font-size="9.5">0%</text></svg>
   <div id="tt" style="position:absolute;top:34px;left:0;display:none;pointer-events:none;background:#0d121bf2;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:12px;min-width:150px;box-shadow:0 6px 20px #0008"></div>
-  <div class="num" style="font-size:12px;margin-top:8px;color:var(--mut)">Sekarang: USD <b class="${A[n-1]>=0?"up":"dn"}">${A[n-1]>=0?"+":""}${fmt(A[n-1],1)}%</b> &nbsp; SOL <b class="${B[n-1]>=0?"up":"dn"}">${B[n-1]>=0?"+":""}${fmt(B[n-1],1)}%</b></div>`;
+  <div class="num" style="font-size:12px;margin-top:8px;color:var(--mut)">Sekarang: ${curName()} <b class="${A[n-1]>=0?"up":"dn"}">${A[n-1]>=0?"+":""}${fmt(A[n-1],1)}%</b> &nbsp; SOL <b class="${B[n-1]>=0?"up":"dn"}">${B[n-1]>=0?"+":""}${fmt(B[n-1],1)}%</b></div>`;
   const svg=$("chart").querySelector("svg"),tt=$("tt");
   const pc=v=>(v>=0?"+":"")+fmt(v,1)+"%";
   function show(ev){const rc=svg.getBoundingClientRect(),px=(ev.clientX-rc.left)/rc.width*W;
@@ -439,9 +446,9 @@ function chartCmp(){
     $("cl").setAttribute("x1",x(i));$("cl").setAttribute("x2",x(i));$("cl").setAttribute("opacity","1");
     $("cd1").setAttribute("cx",x(i));$("cd1").setAttribute("cy",y(A[i]));$("cd2").setAttribute("cx",x(i));$("cd2").setAttribute("cy",y(B[i]));
     tt.innerHTML=`<div style="color:var(--mut)">${new Date(r.d).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}${r.auto?" ⚡":""}</div>
-      <div class="num" style="margin-top:4px"><span style="color:${cu}">●</span> USD <b>${usd(r.usd)}</b> <span class="${A[i]>=0?"up":"dn"}">${pc(A[i])}</span></div>
+      <div class="num" style="margin-top:4px"><span style="color:${cu}">●</span> ${curName()} <b>${usd(r.usd)}</b> <span class="${A[i]>=0?"up":"dn"}">${pc(A[i])}</span></div>
       <div class="num" style="margin-top:2px"><span style="color:${cs}">●</span> SOL <b>${fmt(r.sol,3)}</b> <span class="${B[i]>=0?"up":"dn"}">${pc(B[i])}</span></div>
-      <div class="num" style="color:var(--mut);margin-top:4px">Harga SOL $${fmt(r.price)}<br>Selisih USD vs SOL ${fmt(A[i]-B[i],1)} poin</div>`;
+      <div class="num" style="color:var(--mut);margin-top:4px">Harga SOL ${money(r.price)}<br>Selisih USD vs SOL ${fmt(A[i]-B[i],1)} poin</div>`;
     tt.style.display="block";const w=tt.offsetWidth;let l=x(i)/W*rc.width+10;if(l+w>rc.width)l=x(i)/W*rc.width-w-10;tt.style.left=Math.max(0,l)+"px"}
   function hide(){$("cl").setAttribute("opacity","0");tt.style.display="none";$("cd1").setAttribute("cx",x(n-1));$("cd1").setAttribute("cy",y(A[n-1]));$("cd2").setAttribute("cx",x(n-1));$("cd2").setAttribute("cy",y(B[n-1]))}
   svg.addEventListener("pointerdown",show);svg.addEventListener("pointermove",ev=>{if(ev.pointerType!=="mouse"||ev.buttons===0)show(ev)});
@@ -464,7 +471,7 @@ function chart(){
   const d=pts.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" ");
   const area=d+` L${x(pts.length-1)} ${base} L${x(0)} ${base} Z`;
   const col=ck==="sol"?"#bf5af2":(pts[pts.length-1]>=pts[0]?"#30d158":"#ff453a");
-  const lbl=v=>ck==="sol"?fmt(v,2):ck==="pnlS"?(v>=0?"+":"-")+fmt(Math.abs(v),2):"$"+fmt(v,0);
+  const lbl=v=>ck==="sol"?fmt(v,2):ck==="pnlS"?(v>=0?"+":"-")+fmt(Math.abs(v),2):compact(v,0);
   $("chart").style.position="relative";
   $("chart").innerHTML=`<svg id="csv" viewBox="0 0 ${W} ${H}" style="touch-action:pan-y"><defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
   <path d="${area}" fill="url(#g)"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>
@@ -482,7 +489,7 @@ function chart(){
     $("cd").setAttribute("cx",x(i));$("cd").setAttribute("cy",y(pts[i]));
     tt.innerHTML=`<div style="color:var(--mut)">${new Date(r.d).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}${r.auto?" ⚡":""}</div>
       <div class="num" style="font-weight:700;margin:3px 0">${ck==="sol"?fmt(r.sol,4)+" SOL":ck==="pnlS"?sSgn(pnlSol(r)):usd(r[ck])}</div>
-      <div class="num" style="color:var(--mut)">Saldo ${fmt(r.sol,3)} SOL<br>Harga $${fmt(r.price)}<br>Nilai ${usd(r.usd)}</div>
+      <div class="num" style="color:var(--mut)">Saldo ${fmt(r.sol,3)} SOL<br>Harga ${money(r.price)}<br>Nilai ${usd(r.usd)}</div>
       <div class="num ${r.pnlD>=0?"up":"dn"}" style="margin-top:3px">Harian ${r.pnlD==null?"--":sgn(r.pnlD)}<br>Total ${sgn(r.pnlT)}<br>PnL SOL ${sSgn(pnlSol(r))}</div>`;
     tt.style.display="block";const w=tt.offsetWidth;let l=x(i)/W*rc.width+10;if(l+w>rc.width)l=x(i)/W*rc.width-w-10;tt.style.left=Math.max(0,l)+"px";
   }
@@ -504,7 +511,7 @@ function sheetRiwayat(d){
   const kv=(a,b)=>`<div class="kv"><span>${a}</span><span class="num">${b}</span></div>`;
   const pv=rs[i-1],nx=rs[i+1];
   return {title:tgl(d,{day:"numeric",month:"long",year:"numeric"}),html:
-   `<div class="hero"><div class="lbl">${r.live?"Live, belum final":r.auto?"Dicatat otomatis":"Laporan harian"}</div><div class="big num">${usd(r.usd)}</div><div class="sub num">${fmt(r.sol,4)} SOL @ $${fmt(r.price)}</div><span class="chg ${cls(r.pnlD||0)}">Hari ini ${r.pnlD==null?"--":sgn(r.pnlD)}</span></div>
+   `<div class="hero"><div class="lbl">${r.live?"Live, belum final":r.auto?"Dicatat otomatis":"Laporan harian"}</div><div class="big num">${usd(r.usd)}</div><div class="sub num">${fmt(r.sol,4)} SOL @ ${money(r.price)}</div><span class="chg ${cls(r.pnlD||0)}">Hari ini ${r.pnlD==null?"--":sgn(r.pnlD)}</span></div>
     <div class="grp">${kv("PnL total",`<b class="${cls(r.pnlT)}">${sgn(r.pnlT)}</b>`)}${r.dep?kv("Setor / tarik",sgn(r.dep)):""}${r.note?`<div class="kv blk"><span style="color:var(--mut)">Catatan</span><div style="margin-top:6px;line-height:1.5;font-size:14px;word-break:break-word">${esc(r.note)}</div></div>`:""}</div>
     <div class="pn">${pv?`<a href="#riwayat-${pv.d}">‹ ${tgl(pv.d,{day:"numeric",month:"short"})}</a>`:"<span style='flex:1'></span>"}${nx?`<a href="#riwayat-${nx.d}">${tgl(nx.d,{day:"numeric",month:"short"})} ›</a>`:"<span style='flex:1'></span>"}</div>
     <div style="margin:14px 16px 0"><button class="btn g" id="shEdit" type="button">Koreksi di Input</button></div>`};
@@ -600,7 +607,7 @@ function renderTrx(){
   if(!tDTouched&&!tEdit)$("tD").value=wibToday();
   if(!$("tPin").value){try{$("tPin").value=localStorage.getItem("lh_pin")||"";if($("tPin").value)$("tMem").checked=true}catch(_){}}
   tAuto();
-  if(!tBusy)$("tList").innerHTML=[...T.rows.map((r,i)=>({r,i}))].filter(x=>x.r.tipe!=="Awal").reverse().map(({r,i})=>`<div class="kv blk"><div style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--tx)">${tgl(r.d,{day:"numeric",month:"short"})} · ${esc(r.nama)}<span class="tag ${r.usd<0?"out":"in"}">${esc(r.tipe)}</span></span><b class="num ${r.usd<0?"dn":"up"}">${sgn(r.usd)}</b></div><div class="mut num" style="font-size:12px;margin-top:5px">harga $${fmt(r.harga)} · saldo ${fmt(r.saldo,4)} SOL</div><div style="display:flex;gap:16px;margin-top:8px"><a href="#" data-ed="${i}" style="color:var(--ac);font-size:14px">Ubah</a><a href="#" data-del="${i}" style="color:var(--dn);font-size:14px">Hapus</a></div></div>`).join("")||'<div class="kv"><span>Belum ada</span></div>';
+  if(!tBusy)$("tList").innerHTML=[...T.rows.map((r,i)=>({r,i}))].filter(x=>x.r.tipe!=="Awal").reverse().map(({r,i})=>`<div class="kv blk"><div style="display:flex;justify-content:space-between;gap:10px"><span style="color:var(--tx)">${tgl(r.d,{day:"numeric",month:"short"})} · ${esc(r.nama)}<span class="tag ${r.usd<0?"out":"in"}">${esc(r.tipe)}</span></span><b class="num ${r.usd<0?"dn":"up"}">${sgn(r.usd)}</b></div><div class="mut num" style="font-size:12px;margin-top:5px">harga ${money(r.harga)} · saldo ${fmt(r.saldo,4)} SOL</div><div style="display:flex;gap:16px;margin-top:8px"><a href="#" data-ed="${i}" style="color:var(--ac);font-size:14px">Ubah</a><a href="#" data-del="${i}" style="color:var(--dn);font-size:14px">Hapus</a></div></div>`).join("")||'<div class="kv"><span>Belum ada</span></div>';
 }
 const SP='<svg class="sp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
 function setBusy(b,on,txt){if(on){b._h=b.innerHTML;b.innerHTML=SP+txt;b.disabled=true;b.classList.add("loading")}else{if(b._h!=null)b.innerHTML=b._h;b.disabled=false;b.classList.remove("loading")}}
@@ -739,11 +746,13 @@ function applyAcc(){
   document.querySelector('#tTipe [data-v="Tarik semua"]').style.display=acc.partner?"":"none";
   if(!acc.partner){document.querySelectorAll("#tTipe button").forEach(x=>x.classList.toggle("on",x.dataset.v==="Tambah"));$("tUsd").readOnly=false}
 }
-function openAv(){$("avMenu").innerHTML='<div class="hd">Akun <span style="float:right;text-transform:none">'+esc(updTxt)+'</span></div>'+Object.values(ACCS).map(a=>`<div class="it" data-acc="${a.id}"><div class="c" style="background:${a.color}">${AVS[a.id]}</div><div><b>${esc(a.name)}</b><small>${esc(a.id==="pasti"?"Dana partner":"Wallet pribadi")}</small></div>${a.id===acc.id?'<span class="ck">✓</span>':""}</div>`).join("");$("avMenu").classList.add("on");$("avScrim").classList.add("on")}
+function openAv(){$("avMenu").innerHTML='<div class="hd">Akun <span style="float:right;text-transform:none">'+esc(updTxt)+'</span></div>'+Object.values(ACCS).map(a=>`<div class="it" data-acc="${a.id}"><div class="c" style="background:${a.color}">${AVS[a.id]}</div><div><b>${esc(a.name)}</b><small>${esc(a.id==="pasti"?"Dana partner":"Wallet pribadi")}</small></div>${a.id===acc.id?'<span class="ck">✓</span>':""}</div>`).join("")+'<div class="hd">Mata uang</div>'+[["USD","Dolar AS","$"],["IDR",FX.idr?"Rupiah · 1 USD = Rp "+FX.idr.toLocaleString("id-ID",{maximumFractionDigits:0}):"Rupiah · memuat kurs","Rp"]].map(([k,n,ic])=>`<div class="it" data-cur="${k}"><div class="c" style="background:#2c2c2e;font-size:12px">${ic}</div><div><b>${k}</b><small>${esc(n)}</small></div>${cur===k?'<span class="ck">✓</span>':""}</div>`).join("");$("avMenu").classList.add("on");$("avScrim").classList.add("on")}
 function closeAv(){$("avMenu").classList.remove("on");$("avScrim").classList.remove("on")}
 $("avBtn").onclick=()=>$("avMenu").classList.contains("on")?closeAv():openAv();
 $("avScrim").onclick=closeAv;
-$("avMenu").onclick=e=>{const it=e.target.closest("[data-acc]");if(it)switchAcc(it.dataset.acc)};
+$("avMenu").onclick=e=>{const it=e.target.closest("[data-acc]");if(it)return switchAcc(it.dataset.acc);const c=e.target.closest("[data-cur]");if(c){closeAv();setCur(c.dataset.cur)}};
+function setCur(c){cur=c;try{localStorage.setItem("lh_cur",c)}catch(_){}renderAll()}
+function syncCur(){const u=document.querySelector('#seg button[data-k="usd"]'),p=document.querySelector('#seg button[data-k="pnlT"]');if(u){u.lastChild.textContent=curName();const ic=u.querySelector("svg");if(ic)ic.style.display=curOk()?"none":""}if(p)p.textContent="PnL "+(curOk()?"Rp":"$")}
 async function switchAcc(id){
   closeAv();if(id===acc.id)return;
   acc=ACCS[id];try{localStorage.setItem("lh_acc",id)}catch(_){}
@@ -763,6 +772,7 @@ const TABS=["beranda","riwayat","partner","input"];
 const tabOk=p=>TABS.includes(p)&&(p!=="partner"||acc.partner);
 function parse(){const h=(location.hash||"#beranda").slice(1);const i=h.indexOf("-");return i<0?[h,""]:[h.slice(0,i),h.slice(i+1)]}
 function renderAll(){
+  syncCur();
   const emp=loaded&&!last;$("bootld").style.display=(last&&(haveAll()||tried))?"none":"flex";$("bootT").textContent=emp?"Belum ada riwayat. Pencatatan otomatis pertama akan membuatnya.":"Memuat data live...";
   renderTicker();
   if(!last)return;
@@ -803,7 +813,13 @@ async function boot(){
   route();
 }
 async function refreshData(){if(tBusy)return;const d=await loadData();if(d){hist=d.h;T=d.t;rebuild();renderAll()}}
-async function loopPrice(){await getPrice();tried=true;renderAll();setTimeout(loopPrice,15000)}
+async function getKurs(){
+  if(FX.idr&&Date.now()-FX.at<60e3)return;
+  try{const j=await jget("/api/kurs");if(j.idr>0){FX.idr=j.idr;FX.src=j.src;FX.at=Date.now();return}}catch(_){}
+  try{const j=await jget("https://api.coinbase.com/v2/exchange-rates?currency=USD");const v=+j.data.rates.IDR;if(v>0){FX.idr=v;FX.src="Coinbase";FX.at=Date.now();return}}catch(_){}
+  try{const j=await jget("https://open.er-api.com/v6/latest/USD");const v=+j.rates.IDR;if(v>0){FX.idr=v;FX.src="open.er-api.com (harian)";FX.at=Date.now()}}catch(_){}
+}
+async function loopPrice(){await Promise.all([getPrice(),getKurs()]);tried=true;renderAll();setTimeout(loopPrice,15000)}
 async function loopBal(){await Promise.all([getBal(),getDlmm()]);renderAll();setTimeout(loopBal,20000)}
 boot().then(()=>{loopPrice();loopBal()});
 const refreshAll=()=>{getPrice().then(renderAll);Promise.all([getBal(),getDlmm()]).then(renderAll);refreshData()};

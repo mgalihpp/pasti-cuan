@@ -72,6 +72,19 @@
     });
   });
 
+  // Aksi ubah/hapus dari drawer Transaksi (lihat Sheet.svelte).
+  $effect(() => {
+    const a = st.txAct;
+    if (!a) return;
+    untrack(() => {
+      const r = st.T?.rows[a.i];
+      st.txAct = null;
+      if (!r) return;
+      if (a.type === "edit") editTx(a.i, r);
+      else removeTx(a.i, r);
+    });
+  });
+
   // Isi dari Riwayat ("Koreksi"): pindah ke segmen Koreksi lalu isi field.
   $effect(() => {
     const p = st.prefill;
@@ -132,7 +145,7 @@
     tNama = r.nama; tBaru = "";
     tTipe = r.tipe; uRO = false;
     tUsd = Math.abs(r.usd); tD = r.d; tP = r.harga; tS = r.saldo; tN = r.catatan || "";
-    tMsg = { text: "Mengubah transaksi " + r.d, kind: "load" };
+    tMsg = { text: "Mengubah transaksi " + r.d, kind: "info" };
     scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -245,7 +258,7 @@
       {#if tEdit}
         <button class="btn g" type="button" onclick={() => { tReset(); tMsg = { text: "", kind: "" }; }}>Batal ubah</button>
       {/if}
-      <div class="msg" class:up={tMsg.kind === "ok"} class:dn={tMsg.kind === "err"} class:mut={tMsg.kind === "load"}>
+      <div class="msg" class:up={tMsg.kind === "ok"} class:dn={tMsg.kind === "err"} class:mut={tMsg.kind === "load" || tMsg.kind === "info"}>
         {#if tMsg.kind === "load"}{@html SPIN}{/if}{tMsg.text}
       </div>
     </div>
@@ -253,7 +266,7 @@
     <h2>Transaksi tercatat</h2>
     <div class="grp">
       {#each tList as x (x.i)}
-        <div class="kv blk">
+        <div class="kv blk" role="button" tabindex="0" style="cursor:pointer" onclick={() => (location.hash = "#input-" + x.i)} onkeydown={(e) => { if (e.key === "Enter") location.hash = "#input-" + x.i; }}>
           <div style="display:flex;justify-content:space-between;gap:10px">
             <span style="color:var(--pc-text)">{tgl(x.r.d, { day: "numeric", month: "short" })} · {x.r.nama}<span class="tag {x.r.usd < 0 ? 'out' : 'in'}">{x.r.tipe}</span></span>
             <span style="display:flex;align-items:center">
@@ -262,10 +275,6 @@
             </span>
           </div>
           <div class="mut num" style="font-size:12px;margin-top:5px">harga {money(x.r.harga)} · saldo {fmt(x.r.saldo, 4)} SOL</div>
-          <div style="display:flex;gap:16px;margin-top:8px">
-            <button type="button" class="lk" style="background:none;border:0;padding:0" onclick={() => editTx(x.i, x.r)}>Ubah</button>
-            <button type="button" class="dn" style="background:none;border:0;padding:0;font-size:15px" onclick={() => removeTx(x.i, x.r)}>Hapus</button>
-          </div>
         </div>
       {:else}
         <div class="kv"><span>Belum ada</span></div>

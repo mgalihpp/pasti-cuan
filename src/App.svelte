@@ -28,9 +28,10 @@
   const pg = $derived(route[0]);
   const arg = $derived(route[1]);
 
-  // Sheet: detail riwayat atau partner, hanya saat tab asalnya aktif dan datanya ada.
+  // Sheet: detail riwayat, transaksi, atau partner, hanya saat tab asalnya aktif dan datanya ada.
   const sheetKind = $derived.by(() => {
     if (pg === "riwayat" && arg && vrows().some((r) => r.d === arg)) return "riwayat";
+    if (pg === "input" && /^\d+$/.test(arg) && st.T?.rows[Number(arg)]?.tipe !== undefined && st.T.rows[Number(arg)].tipe !== "Awal") return "tx";
     if (pg === "partner" && arg) {
       if (arg === "pengelola") return partnerCalc() ? "partner" : null;
       const pc = partnerCalc();

@@ -1,7 +1,7 @@
 <script>
   import { st, acc, updText, setCurrency } from "../lib/store.svelte.js";
   import { ACCS } from "../lib/logic.js";
-  import { AVS } from "../lib/icons.js";
+  import { AVS, AVC } from "../lib/icons.js";
   import { buzz } from "../lib/ui.js";
 
   let { onSwitch } = $props();
@@ -31,7 +31,7 @@
   <div class="hd">Mata uang</div>
   {#each [["USD", "Dolar AS", "$"], ["IDR", idrHint, "Rp"]] as [k, n, ic]}
     <div class="it" role="button" tabindex="0" onclick={() => pickCur(k)} onkeydown={(e) => e.key === "Enter" && pickCur(k)}>
-      <div class="c" style="background:#2c2c2e;font-size:12px">{ic}</div>
+      <div class="c">{@html AVC[k]}</div>
       <div><b>{k}</b><small>{n}</small></div>
       {#if st.cur === k}<span class="ck">✓</span>{/if}
     </div>

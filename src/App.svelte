@@ -1,0 +1,191 @@
+<script>
+  import { onMount, untrack } from "svelte";
+  import Ticker from "./components/Ticker.svelte";
+  import Avatar from "./components/Avatar.svelte";
+  import Beranda from "./components/Beranda.svelte";
+  import Riwayat from "./components/Riwayat.svelte";
+  import Partner from "./components/Partner.svelte";
+  import Input from "./components/Input.svelte";
+  import Sheet from "./components/Sheet.svelte";
+  import { st, acc, haveAll, vrows, partnerCalc, loadData, rebuild, getBal, getDlmm, getPrice, getKurs, refreshData } from "./lib/store.svelte.js";
+  import { slug } from "./lib/logic.js";
+  import { SPIN, NAV_ICON } from "./lib/icons.js";
+  import { buzz } from "./lib/ui.js";
+
+  const TABS = ["beranda", "riwayat", "partner", "input"];
+  const tabOk = (p) => TABS.includes(p) && (p !== "partner" || acc().partner);
+  const parseHash = (h) => {
+    const s = (h || "#beranda").slice(1);
+    const i = s.indexOf("-");
+    return i < 0 ? [s, ""] : [s.slice(0, i), s.slice(i + 1)];
+  };
+
+  let hash = $state(location.hash);
+  const route = $derived.by(() => {
+    const [p, a] = parseHash(hash);
+    return tabOk(p) ? [p, a] : ["beranda", ""];
+  });
+  const pg = $derived(route[0]);
+  const arg = $derived(route[1]);
+
+  // Sheet: detail riwayat atau partner, hanya saat tab asalnya aktif dan datanya ada.
+  const sheetKind = $derived.by(() => {
+    if (pg === "riwayat" && arg && vrows().some((r) => r.d === arg)) return "riwayat";
+    if (pg === "partner" && arg) {
+      if (arg === "pengelola") return partnerCalc() ? "partner" : null;
+      const pc = partnerCalc();
+      return pc && pc.P.some((x) => slug(x.nama) === arg) ? "partner" : null;
+    }
+    return null;
+  });
+
+  const cnavTitle = $derived({ beranda: acc().name, riwayat: "Riwayat", partner: "Partner", input: "Input" }[pg]);
+  const have = $derived(haveAll());
+  const bad = $derived(!st.S.ok.price && !st.S.ok.rpc && !st.S.ok.dl);
+  const warnOn = $derived(st.bootErr || (st.last && bad && st.tried));
+  const warnText = $derived(st.bootErr
+    ? "Data riwayat gagal dimuat. Buka lewat alamat website, bukan file lokal."
+    : "Data live tidak bisa diambil di sini. Buka lewat Chrome atau Safari biasa (bukan pratinjau) lalu coba lagi.");
+  const bootShow = $derived(!(st.last && (have || st.tried)));
+  const bootText = $derived(st.loaded && !st.last ? "Belum ada riwayat. Pencatatan otomatis pertama akan membuatnya." : "Memuat data live...");
+
+  let scrolled = $state(false);
+  let ptrEl = $state(null);
+  let ptrTxt = $state("Tarik untuk memperbarui");
+  let ptrTxtHtml = $state(null);
+
+  // Ganti halaman: gulung ke atas dan judul tab.
+  $effect(() => {
+    void pg;
+    untrack(() => scrollTo(0, 0));
+  });
+  $effect(() => { document.title = acc().name; });
+
+  // Tab bar: sembunyikan Partner untuk akun pribadi.
+  function sheetOpen() { return !!document.getElementById("sheet")?.classList.contains("on"); }
+
+  async function switchAcc(id) {
+    if (id === st.accId) return;
+    st.accId = id;
+    try { localStorage.setItem("lh_acc", id); } catch (_) {}
+    st.S.bal = {}; st.S.ws = {}; st.S.usdc = {}; st.S.dl = {}; st.S.life = {};
+    st.S.t.rpc = 0; st.S.t.dl = 0;
+    st.hist = []; st.T = null; rebuild();
+    st.loaded = false; st.tried = false; st.bootErr = false;
+    if (!tabOk(parseHash(location.hash)[0])) location.hash = "#beranda";
+    const d = await loadData();
+    if (d && acc().id === id) { st.hist = d.h; st.T = d.t; rebuild(); st.loaded = true; }
+    await Promise.all([getBal(), getDlmm()]);
+    st.tried = true;
+  }
+
+  async function boot() {
+    const d = await loadData();
+    if (d) { st.hist = d.h; st.T = d.t; rebuild(); st.loaded = true; }
+    else st.bootErr = true;
+  }
+  async function loopPrice() { await Promise.all([getPrice(), getKurs()]); st.tried = true; setTimeout(loopPrice, 15000); }
+  async function loopBal() { await Promise.all([getBal(), getDlmm()]); setTimeout(loopBal, 20000); }
+  const refreshAll = () => { getPrice(); Promise.all([getBal(), getDlmm()]); refreshData(); };
+
+  onMount(() => {
+    const onHash = () => { hash = location.hash; };
+    const onScroll = () => { scrolled = scrollY > 46; };
+    addEventListener("hashchange", onHash);
+    addEventListener("scroll", onScroll, { passive: true });
+    const onVis = () => { if (!document.hidden) refreshAll(); };
+    const onPageShow = (e) => { if (e.persisted) refreshAll(); };
+    document.addEventListener("visibilitychange", onVis);
+    addEventListener("pageshow", onPageShow);
+    addEventListener("online", refreshAll);
+    const iv = setInterval(() => { if (!document.hidden) refreshData(); }, 300000);
+
+    // Tarik ke bawah di Beranda untuk memperbarui data.
+    let y0 = 0, pull = 0, on = false, busy = false;
+    const p = ptrEl;
+    const reset = () => { on = false; pull = 0; p.classList.remove("pull"); if (!busy) p.style.height = "0"; };
+    const onTs = (e) => { on = !busy && !sheetOpen() && scrollY <= 0 && parseHash(location.hash)[0] === "beranda" && !e.target.closest("svg,input,textarea,select"); y0 = e.touches[0].clientY; pull = 0; };
+    const onTm = (e) => {
+      if (!on) return;
+      const d = e.touches[0].clientY - y0;
+      if (d <= 0 || scrollY > 0) { reset(); return; }
+      pull = Math.min(80, d * 0.5);
+      p.classList.add("pull"); p.style.height = pull + "px";
+      ptrTxt = pull >= 60 ? "Lepas untuk memperbarui" : "Tarik untuk memperbarui";
+      ptrTxtHtml = null;
+    };
+    const onTe = async () => {
+      if (!on || pull < 60) { reset(); return; }
+      on = false; p.classList.remove("pull");
+      busy = true; buzz(); p.style.height = "44px";
+      ptrTxtHtml = SPIN; ptrTxt = "Memperbarui...";
+      try {
+        await Promise.all([getPrice(), getBal(), getDlmm(), refreshData()]);
+        st.tried = true;
+        ptrTxtHtml = null; ptrTxt = "Selesai";
+      } catch (_) { ptrTxtHtml = null; ptrTxt = "Gagal"; }
+      setTimeout(() => { p.style.height = "0"; busy = false; pull = 0; }, 350);
+    };
+    addEventListener("touchstart", onTs, { passive: true });
+    addEventListener("touchmove", onTm, { passive: true });
+    addEventListener("touchcancel", reset, { passive: true });
+    addEventListener("touchend", onTe);
+
+    boot().then(() => { loopPrice(); loopBal(); });
+
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+    }
+    return () => {
+      removeEventListener("hashchange", onHash);
+      removeEventListener("scroll", onScroll);
+      document.removeEventListener("visibilitychange", onVis);
+      removeEventListener("pageshow", onPageShow);
+      removeEventListener("online", refreshAll);
+      removeEventListener("touchstart", onTs);
+      removeEventListener("touchmove", onTm);
+      removeEventListener("touchcancel", reset);
+      removeEventListener("touchend", onTe);
+      clearInterval(iv);
+    };
+  });
+</script>
+
+<div id="app">
+  <Ticker />
+  <div class="cnav" class:on={scrolled}><div>{cnavTitle}</div></div>
+  <Avatar onSwitch={switchAcc} />
+
+  {#if bootShow}
+    <div class="bootld">{@html SPIN}<span>{bootText}</span></div>
+  {/if}
+  <div class="warnb" class:on={warnOn}>{warnText}</div>
+  <div id="ptr" bind:this={ptrEl}><span>{#if ptrTxtHtml}{@html ptrTxtHtml}{/if}{ptrTxt}</span></div>
+
+  <section class="page" class:on={pg === "beranda"} id="p-beranda">
+    <div class="lt"><div><h1>{acc().name}</h1></div></div>
+    <Beranda />
+  </section>
+
+  <section class="page" class:on={pg === "riwayat"} id="p-riwayat">
+    <Riwayat />
+  </section>
+
+  <section class="page" class:on={pg === "partner"} id="p-partner">
+    <div class="lt"><div><h1>Partner</h1></div></div>
+    <Partner />
+  </section>
+
+  <section class="page" class:on={pg === "input"} id="p-input">
+    <Input />
+  </section>
+
+  <nav id="nav">
+    <a href="#beranda" class:on={pg === "beranda"}>{@html NAV_ICON.beranda}Beranda</a>
+    <a href="#riwayat" class:on={pg === "riwayat"}>{@html NAV_ICON.riwayat}Riwayat</a>
+    <a href="#partner" class:on={pg === "partner"} class:tg-hid={!acc().partner}>{@html NAV_ICON.partner}Partner</a>
+    <a href="#input" class:on={pg === "input"}>{@html NAV_ICON.input}Input</a>
+  </nav>
+</div>
+
+<Sheet kind={sheetKind} arg={arg} base={pg} />

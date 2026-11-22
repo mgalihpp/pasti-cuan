@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pasti Cuan — Galeri layar</title>
+<style>
+  body{margin:0;background:#0b0b0c;color:#f2f2f7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  header{padding:20px 24px 8px}
+  h1{font-size:22px;margin:0}
+  p.note{color:#a1a1a6;font-size:13px;margin:6px 0 0;max-width:720px;line-height:1.5}
+  .grid{display:flex;flex-wrap:wrap;gap:24px;padding:16px 24px 40px}
+  figure{margin:0;width:390px}
+  figcaption{font-size:13px;color:#a1a1a6;margin-bottom:8px}
+  figcaption b{color:#f2f2f7;font-weight:600}
+  iframe{width:390px;height:780px;border:1px solid #2c2c2e;border-radius:28px;background:#000;display:block}
+  .light iframe{border-color:#c6c6c8}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pasti Cuan — galeri layar (mode gelap, plus satu perbandingan mode terang)</h1>
+  <p class="note">Setiap bingkai memuat <code>prototype.html</code> dalam mode statis (<code>static=1</code>): tanpa tab bar, tanpa kartu petunjuk. Buka <code>prototype.html</code> untuk menguji gestur secara interaktif. Layar terang hanya untuk Beranda, sesuai brief.</p>
+</header>
+<div class="grid">
+  <figure><figcaption><b>1. Onboarding</b> · halaman 1 dari 3</figcaption><iframe src="prototype.html?screen=onboarding&static=1" title="Onboarding"></iframe></figure>
+  <figure><figcaption><b>2. Beranda</b> · dark, USD</figcaption><iframe src="prototype.html?screen=beranda&static=1" title="Beranda dark"></iframe></figure>
+  <figure class="light"><figcaption><b>3. Beranda</b> · light, Rupiah (perbandingan saja)</figcaption><iframe src="prototype.html?screen=beranda&theme=light&cur=IDR&static=1" title="Beranda light"></iframe></figure>
+  <figure><figcaption><b>4. Riwayat</b> · daftar utama</figcaption><iframe src="prototype.html?screen=riwayat&static=1" title="Riwayat"></iframe></figure>
+  <figure><figcaption><b>5. Detail</b> · lembar bawah, hari dipilih</figcaption><iframe src="prototype.html?screen=riwayat&sheet=day&static=1" title="Detail"></iframe></figure>
+  <figure><figcaption><b>6. Cari</b> · status kosong (tanpa hasil)</figcaption><iframe src="prototype.html?screen=cari&q=zzz&static=1" title="Cari kosong"></iframe></figure>
+  <figure><figcaption><b>7. Pengaturan</b></figcaption><iframe src="prototype.html?screen=pengaturan&static=1" title="Pengaturan"></iframe></figure>
+  <figure><figcaption><b>8. Input</b> · setor / tarik</figcaption><iframe src="prototype.html?screen=input&static=1" title="Input"></iframe></figure>
+  <figure><figcaption><b>9. Partner</b></figcaption><iframe src="prototype.html?screen=partner&static=1" title="Partner"></iframe></figure>
+  <figure><figcaption><b>10. Partner</b> · status kosong</figcaption><iframe src="prototype.html?screen=partner&empty=1&static=1" title="Partner kosong"></iframe></figure>
+  <figure><figcaption><b>11. Menu konteks</b> · tahan lama posisi (pratinjau)</figcaption><iframe src="prototype.html?screen=beranda&ctx=1&static=1" title="Menu konteks"></iframe></figure>
+</div>
+</body>
+</html>

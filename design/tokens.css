@@ -1,0 +1,104 @@
+/* Pasti Cuan design tokens. Source of truth for DESIGN.md sections 1, 2, 3, 5. */
+
+:root {
+  /* Color: dark (default) */
+  --pc-bg: #000000;
+  --pc-surface-1: #1C1C1E;
+  --pc-surface-2: #2C2C2E;
+  --pc-surface-3: #3A3A3C;
+  --pc-separator: #38383A;
+  --pc-text: #FFFFFF;
+  --pc-text-2: #A1A1A6;
+  --pc-text-3: #636366;          /* disabled and decorative only */
+  --pc-chevron: #48484A;         /* decorative, aria-hidden */
+  --pc-primary: #409CFF;
+  --pc-primary-fill: #0A6CDB;
+  --pc-success: #30D158;
+  --pc-warning: #FF9F0A;
+  --pc-destructive: #FF6961;
+  --pc-destructive-fill: #D70015;
+  --pc-material: rgba(28, 28, 30, 0.72);
+  --pc-scrim: rgba(0, 0, 0, 0.5);
+  --pc-focus: #409CFF;
+
+  /* Type (rem, root 17px so Dynamic Type scales) */
+  --pc-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  --pc-t-large-title: 700 2.125rem/2.4rem var(--pc-font);   /* 34/41 */
+  --pc-t-title: 700 1.75rem/2.125rem var(--pc-font);        /* 28/34 */
+  --pc-t-metric: 700 2.5rem/2.875rem var(--pc-font);        /* 40/46 */
+  --pc-t-title3: 600 1.25rem/1.5625rem var(--pc-font);      /* 20/25 */
+  --pc-t-headline: 600 1.0625rem/1.375rem var(--pc-font);   /* 17/22 */
+  --pc-t-body: 400 1.0625rem/1.375rem var(--pc-font);       /* 17/22 */
+  --pc-t-callout: 400 1rem/1.3125rem var(--pc-font);        /* 16/21 */
+  --pc-t-subhead: 400 0.9375rem/1.25rem var(--pc-font);     /* 15/20 */
+  --pc-t-footnote: 400 0.8125rem/1.125rem var(--pc-font);   /* 13/18 */
+  --pc-t-caption: 400 0.75rem/1rem var(--pc-font);          /* 12/16 */
+
+  /* Spacing (8pt grid) */
+  --pc-s-1: 4px;
+  --pc-s-2: 8px;
+  --pc-s-3: 12px;
+  --pc-s-4: 16px;
+  --pc-s-5: 24px;
+  --pc-s-6: 32px;
+  --pc-s-7: 40px;
+  --pc-margin: 16px;
+  --pc-margin-title: 20px;
+  --pc-hit: 44px;
+
+  /* Radii */
+  --pc-r-sm: 10px;
+  --pc-r-md: 14px;
+  --pc-r-lg: 16px;
+  --pc-r-xl: 20px;
+  --pc-r-pill: 999px;
+
+  /* Elevation */
+  --pc-shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --pc-shadow-sheet: 0 -8px 32px rgba(0, 0, 0, 0.45);
+
+  /* Motion */
+  --pc-dur-fast: 150ms;
+  --pc-dur-base: 250ms;
+  --pc-dur-slow: 400ms;
+  --pc-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --pc-spring-stiffness: 300;
+  --pc-spring-damping: 30;
+  --pc-spring-soft-stiffness: 180;
+  --pc-spring-soft-damping: 24;
+}
+
+[data-theme="light"] {
+  --pc-bg: #F2F2F7;
+  --pc-surface-1: #FFFFFF;
+  --pc-surface-2: #E5E5EA;
+  --pc-surface-3: #D1D1D6;
+  --pc-separator: #C6C6C8;
+  --pc-text: #000000;
+  --pc-text-2: #6E6E73;
+  --pc-text-3: #AEAEB2;
+  --pc-chevron: #C7C7CC;
+  --pc-primary: #0A6CDB;
+  --pc-primary-fill: #0A6CDB;
+  --pc-success: #1E7A34;
+  --pc-warning: #B25000;
+  --pc-destructive: #D70015;
+  --pc-material: rgba(249, 249, 249, 0.8);
+  --pc-scrim: rgba(0, 0, 0, 0.3);
+  --pc-focus: #0A6CDB;
+  --pc-shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.18);
+  --pc-shadow-sheet: 0 -8px 32px rgba(0, 0, 0, 0.12);
+}
+
+/* Reduced transparency: in-app toggle (html.rt) or system setting */
+html.rt .pc-material,
+html.rt .pc-material * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html.rt .pc-material { background: var(--pc-surface-1) !important; }
+@media (prefers-reduced-transparency: reduce) {
+  .pc-material { background: var(--pc-surface-1); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+/* Continuous corners where supported */
+@supports (corner-shape: squircle) {
+  .pc-squircle { corner-shape: squircle; }
+}

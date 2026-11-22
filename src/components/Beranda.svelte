@@ -1,0 +1,94 @@
+<script>
+  import { st, haveAll, totalSol, dlSol, vrows, money, curOk, curName, csgn, sgn, usd, partnerCalc, wallets, acc, compact } from "../lib/store.svelte.js";
+  import { fmt, cls, tgl } from "../lib/logic.js";
+  import { IC_SOL, IC_USDC } from "../lib/icons.js";
+  import Chart from "./Chart.svelte";
+
+  let ck = $state("usd");
+  const p = $derived(st.S.price);
+  const have = $derived(haveAll());
+  const tot = $derived(totalSol());
+</script>
+
+{#if st.last}
+  {@const V = vrows()}
+  {@const L = V[V.length - 1]}
+  {@const base = L.usd - L.pnlT}
+  {@const pct = base ? (L.pnlT / base) * 100 : 0}
+  {@const lf = wallets().reduce((t, w) => { const l = st.S.life[w.a]; return l ? { sol: t.sol + l.sol, usd: t.usd + l.usd, n: t.n + l.n } : t; }, { sol: 0, usd: 0, n: 0 })}
+  {@const pls = wallets().flatMap((w) => st.S.dl[w.a]?.pools || [])}
+  {@const pc = partnerCalc()}
+
+  <div class="hero">
+    <div class="lbl">Total saldo</div>
+    <div class="big num">{have ? fmt(tot, 4) + " SOL" : "-- SOL"}</div>
+    <div class="sub num">{have && p ? "≈ " + money(tot * p) : "≈ " + (curOk() ? "Rp --" : "$--")}</div>
+    <span class="chg {cls(L.pnlT)}">PnL total {sgn(L.pnlT)} ({pct >= 0 ? "+" : ""}{fmt(pct, 1)}%)</span>
+  </div>
+
+  <div class="grid">
+    <div class="c"><div class="l">{@html IC_SOL}Harga SOL</div><div class="v num">{p ? compact(p) : "--"}</div></div>
+    <div class="c"><div class="l">PnL hari ini</div><div class="v num {cls(L.pnlD || 0)}">{L.pnlD == null ? "--" : csgn(L.pnlD)}</div><div class="num" style="font-size:12px;color:var(--pc-text-2);margin-top:4px">{L.dep ? "termasuk " + (L.dep < 0 ? "tarik " : "setor ") + usd(Math.abs(L.dep)) : L.live ? "" : "laporan " + L.d.slice(5)}</div></div>
+    <div class="c"><div class="l">PnL total</div><div class="v num {cls(L.pnlT)}">{csgn(L.pnlT)}</div><div class="num" style="font-size:12px;color:var(--pc-text-2);margin-top:4px">sejak {tgl(st.rows[0].d, { day: "numeric", month: "short" })}</div></div>
+    <div class="c"><div class="l">Posisi DLMM</div><div class="v num">{have ? fmt(dlSol(), 3) : "--"}</div></div>
+  </div>
+
+  <h2>Grafik</h2>
+  <div class="grp"><div class="pad">
+    <div class="seg">
+      <button type="button" class:on={ck === "usd"} onclick={() => (ck = "usd")}>{#if !curOk()}{@html IC_USDC}{/if}{curName()}</button>
+      <button type="button" class:on={ck === "pnlT"} onclick={() => (ck = "pnlT")}>PnL {curOk() ? "Rp" : "$"}</button>
+      <button type="button" class:on={ck === "pnlS"} onclick={() => (ck = "pnlS")}>PnL SOL</button>
+      <button type="button" class:on={ck === "sol"} onclick={() => (ck = "sol")}>{@html IC_SOL}SOL</button>
+      <button type="button" class:on={ck === "cmp"} onclick={() => (ck = "cmp")}>USD/SOL</button>
+    </div>
+    <Chart mode={ck} />
+  </div></div>
+
+  <h2>Posisi aktif</h2>
+  <div class="grp">
+    {#if pls.length}
+      {#each pls as q}
+        <div class="row">
+          <div style="min-width:0">
+            <div class="a">{q.x}/{q.y}<span class="tag">bin {q.bin}</span>{#if q.out}<span class="tag out">di luar range</span>{/if}</div>
+            <div class="b num">fee belum klaim {fmt(q.fee, 4)} SOL</div>
+          </div>
+          <div class="r"><div class="num">{fmt(q.sol, 4)} SOL</div><div class="num {cls(q.pnl)}">{q.pnl >= 0 ? "+" : "-"}{fmt(Math.abs(q.pnl), 4)}</div></div>
+        </div>
+      {/each}
+    {:else}
+      <div class="kv"><span>{have ? "Tidak ada posisi terbuka" : "Memuat..."}</span></div>
+    {/if}
+    {#if !acc().partner && lf.n}
+      <div class="kv"><span>PnL realized Meteora</span><span class="num {cls(lf.sol)}">{lf.sol >= 0 ? "+" : "-"}{fmt(Math.abs(lf.sol), 2)} SOL</span></div>
+    {/if}
+  </div>
+
+  <h2>Wallet</h2>
+  <div class="grp">
+    {#each wallets() as w}
+      {@const d = st.S.dl[w.a]}
+      <div class="kv blk">
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--pc-text)">{w.n}</span><span class="num">{st.S.bal[w.a] != null ? fmt(st.S.bal[w.a], 4) + " SOL" : "--"}</span></div>
+        <div class="mut num" style="font-size:12px;margin-top:4px">{w.a.slice(0, 6)}…{w.a.slice(-6)} · {d ? "posisi " + fmt(d.pos, 4) + " + fee " + fmt(d.fee, 4) : "posisi --"}{st.S.ws[w.a] ? " · wSOL HawkFi " + fmt(st.S.ws[w.a], 4) : ""}{st.S.usdc[w.a] ? " · USDC " + fmt(st.S.usdc[w.a], 2) : ""}</div>
+      </div>
+    {/each}
+    <div class="kv"><span>Total</span><b class="num">{have ? fmt(tot, 4) + " SOL" : "--"}</b></div>
+  </div>
+
+  {#if acc().partner}
+    <h2>Partner</h2>
+    <div class="grp">
+      <a class="row" href="#partner">
+        <div>
+          <div class="a">{pc ? pc.P.filter((x) => !x.keluar).length : 0} partner aktif</div>
+        </div>
+        <div class="r" style="display:flex;align-items:center">
+          <div class="num" style="font-size:17px;font-weight:500">{usd(pc ? pc.P.filter((x) => !x.keluar).reduce((s, x) => s + x.nilaiUsd, 0) : 0)}</div>
+          <span class="chev">›</span>
+        </div>
+      </a>
+    </div>
+  {/if}
+{/if}

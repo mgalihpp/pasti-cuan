@@ -1,0 +1,223 @@
+// State aplikasi (satu sumber) dan semua pengambilan data. Port dari logika script index.html lama.
+import { ACCS, RPCS, USDC_MINT, WSOL, calcPartners, fmt, wibToday } from "./logic.js";
+
+const ls = {
+  get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (_) {} },
+};
+
+export const st = $state({
+  accId: ACCS[ls.get("lh_acc")] ? ls.get("lh_acc") : "pasti",
+  cur: ls.get("lh_cur") === "IDR" ? "IDR" : "USD",
+  hist: [],
+  T: null,
+  rows: [],
+  last: null,
+  loaded: false,
+  tried: false,
+  bootErr: false,
+  S: { price: null, prev: null, bal: {}, ws: {}, usdc: {}, dl: {}, life: {}, ok: { price: false, rpc: false, dl: false }, t: { price: 0, rpc: 0, dl: 0 } },
+  FX: { idr: null, src: "", at: 0 },
+  prefill: null, // data koreksi dari Riwayat, dibaca form Input
+});
+
+export const acc = () => ACCS[st.accId];
+export const wallets = () => acc().wallets;
+export const setCurrency = (c) => { st.cur = c; ls.set("lh_cur", c); };
+export const pinSaved = () => ls.get("lh_pin") || "";
+export const rememberPin = (p) => ls.set("lh_pin", p);
+export const forgetPin = () => ls.del("lh_pin");
+
+// ---------- format uang (USD atau Rupiah) ----------
+export const curOk = () => st.cur === "IDR" && st.FX.idr > 0;
+export const curName = () => (curOk() ? "IDR" : "USD");
+export const money = (n, d = 2) => (curOk() ? (n < 0 ? "-Rp " : "Rp ") + (Math.abs(n) * st.FX.idr).toLocaleString("id-ID", { maximumFractionDigits: 0 }) : (n < 0 ? "-$" : "$") + fmt(Math.abs(n), d));
+export const compact = (n, d = 2) => (curOk() ? (n < 0 ? "-Rp " : "Rp ") + new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: d }).format(Math.abs(n) * st.FX.idr) : money(n, d));
+export const csgn = (n) => (n >= 0 ? "+" : "-") + compact(Math.abs(n));
+export const usd = (n) => money(n);
+export const sgn = (n) => (n >= 0 ? "+" : "-") + money(Math.abs(n));
+export const sSgn = (v) => (v >= 0 ? "+" : "-") + fmt(Math.abs(v), 4) + " SOL";
+
+// ---------- data dasar ----------
+export function rebuild() {
+  st.rows = st.hist.map((x) => ({ ...x })).sort((a, b) => (a.d < b.d ? -1 : 1));
+  st.last = st.rows[st.rows.length - 1];
+}
+export const depFor = (d) => (st.T ? st.T.rows.filter((r) => r.d === d && r.tipe !== "Awal").reduce((t, r) => t + r.usd, 0) : 0);
+
+async function jget(u, opt) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), 8000);
+  try { const r = await fetch(u, { ...opt, signal: c.signal }); if (!r.ok) throw 0; return await r.json(); }
+  finally { clearTimeout(t); }
+}
+
+export async function getPrice() {
+  const S = st.S;
+  const src = [
+    async () => (await jget("https://lite-api.jup.ag/price/v3?ids=" + WSOL))[WSOL].usdPrice,
+    async () => +(await jget("https://api.coinbase.com/v2/prices/SOL-USD/spot")).data.amount,
+    async () => (await jget("https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd")).solana.usd,
+  ];
+  for (const s of src) {
+    try {
+      const p = await s();
+      if (p > 0) { if (S.price != null) S.prev = S.price; S.price = p; S.ok.price = true; S.t.price = Date.now(); return; }
+    } catch (e) {}
+  }
+  S.ok.price = false;
+}
+
+async function rpc(method, params) {
+  for (const u of RPCS) {
+    try {
+      const j = await jget(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+      if (j.result !== undefined) return j.result;
+    } catch (e) {}
+  }
+  throw new Error("rpc");
+}
+
+async function tokenAccts(a) {
+  const r = await rpc("getTokenAccountsByOwner", [a, { programId: "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" }, { encoding: "jsonParsed" }]);
+  let ws = 0, us = 0;
+  for (const x of r.value || []) {
+    const i = x.account.data.parsed.info, v = +(i.tokenAmount.uiAmount || 0);
+    if (i.mint === WSOL) ws += v; else if (i.mint === USDC_MINT) us += v;
+  }
+  return { ws, us };
+}
+
+export async function getBal() {
+  const S = st.S;
+  try {
+    await Promise.all(wallets().map(async (w) => {
+      const r = await rpc("getBalance", [w.a, { commitment: "confirmed" }]);
+      let ws = 0, us = S.usdc[w.a] || 0;
+      try { const t = await tokenAccts(w.a); ws = t.ws; us = t.us; }
+      catch (_) {
+        for (const t of w.ws) { try { const b = await rpc("getAccountInfo", [t, { encoding: "jsonParsed", commitment: "confirmed" }]); ws += +(b.value.data.parsed.info.tokenAmount.uiAmount || 0); } catch (_) {} }
+        try { const j = await jget("https://lite-api.jup.ag/ultra/v1/balances/" + w.a); us = +(j[USDC_MINT]?.uiAmount || 0); } catch (_) {}
+      }
+      S.bal[w.a] = r.value / 1e9 + ws; S.ws[w.a] = ws; S.usdc[w.a] = us;
+    }));
+    S.ok.rpc = true; S.t.rpc = Date.now();
+  } catch (e) { S.ok.rpc = false; }
+}
+
+export async function getDlmm() {
+  const S = st.S;
+  try {
+    await Promise.all(wallets().map(async (w) => {
+      const j = await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user=" + w.a), t = j.total || {};
+      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), n: j.totalPositions || 0, pools: (j.pools || []).map((p) => ({ x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange })) };
+      try { const l = await jget("https://dlmm.datapi.meteora.ag/portfolio/total?user=" + w.a); S.life[w.a] = { sol: +(l.totalPnlSol || 0), usd: +(l.totalPnlUsd || 0), n: l.totalClosedPositions || 0 }; } catch (_) {}
+    }));
+    S.ok.dl = true; S.t.dl = Date.now();
+  } catch (e) { S.ok.dl = false; }
+}
+
+export const walSol = () => wallets().reduce((s, w) => s + (st.S.bal[w.a] || 0), 0);
+export const dlSol = () => wallets().reduce((s, w) => s + ((st.S.dl[w.a]?.pos || 0) + (st.S.dl[w.a]?.fee || 0)), 0);
+export const usdcSol = () => (st.S.price ? wallets().reduce((t, w) => t + (st.S.usdc[w.a] || 0), 0) / st.S.price : 0);
+export const totalSol = () => walSol() + dlSol() + usdcSol();
+export const haveAll = () => wallets().every((w) => st.S.bal[w.a] != null && st.S.dl[w.a]);
+
+// Baris laporan + baris "hari ini" live (jika data live sudah lengkap).
+export function vrows() {
+  const rows = st.rows;
+  if (!rows.length) return rows;
+  if (!haveAll() || !st.S.price) return rows;
+  const today = wibToday();
+  if (rows.find((x) => x.d === today && x.live)) return rows;
+  const base = rows.filter((r) => r.d < today);
+  let prev = base[base.length - 1];
+  if (!prev) { const f = rows[0]; if (!f || f.d !== today) return rows; prev = { usd: f.usd, pnlT: 0 }; }
+  const sol = totalSol(), u = sol * st.S.price, man = (rows.find((r) => r.d === today) || {}).dep || 0;
+  const dep = depFor(today) || man, pd = u - prev.usd - dep;
+  return [...base, { d: today, sol, price: st.S.price, usd: u, pnlD: pd, pnlT: prev.pnlT + pd, dep, live: true, note: "Live: wallet " + fmt(walSol(), 4) + " + posisi DLMM " + fmt(dlSol(), 4) + " SOL" }];
+}
+
+export function partnerCalc() {
+  if (!acc().partner || !st.T || !st.last) return null;
+  const live = haveAll() && st.S.price;
+  const K3 = live ? totalSol() : st.last.sol, price = live ? st.S.price : st.last.price;
+  return { ...calcPartners(st.T, K3, price, wibToday()), live };
+}
+
+// PnL dalam SOL = saldo SOL dikurangi modal bersih.
+export function pnlSol(r) {
+  if (!st.T) return 0;
+  const a0 = st.T.awal ? st.T.awal.sol : (st.hist[0] ? st.hist[0].sol : r.sol), d0 = st.T.awal ? "0000" : (st.hist[0] ? st.hist[0].d : "0000");
+  const dep = st.T.rows.filter((t) => t.tipe !== "Awal" && t.d > d0 && t.d <= r.d).reduce((a, t) => a + t.usd / t.harga, 0);
+  return r.sol - a0 - dep;
+}
+
+// Profit SOL seorang partner (keluar: sisa SOL dikurangi modal).
+export const profSol = (p) => (p.keluar ? p.sisaSol - p.modalSol : p.pnlSol);
+
+// ---------- muat data ----------
+export async function loadData() {
+  let h = null, t = null;
+  const aid = acc().id, dir = acc().dir;
+  try {
+    const r = await fetch("/api/data?acc=" + aid, { cache: "no-store" });
+    if (r.ok) { const j = await r.json(); if (Array.isArray(j.history) && j.transaksi && j.transaksi.rows) { h = j.history; t = j.transaksi; } }
+  } catch (_) {}
+  if (!h) {
+    [h, t] = await Promise.all([
+      fetch("data/" + dir + "history.json", { cache: "no-store" }).then((r) => r.json()).catch(() => null),
+      fetch("data/" + dir + "transaksi.json", { cache: "no-store" }).then((r) => r.json()).catch(() => null),
+    ]);
+  }
+  return Array.isArray(h) && t && aid === acc().id ? { h, t } : null;
+}
+
+export async function refreshData() {
+  if (tBusy) return;
+  const d = await loadData();
+  if (d) { st.hist = d.h; st.T = d.t; rebuild(); }
+}
+
+export async function getKurs() {
+  if (st.FX.idr && Date.now() - st.FX.at < 60e3) return;
+  try { const j = await jget("/api/kurs"); if (j.idr > 0) { st.FX.idr = j.idr; st.FX.src = j.src; st.FX.at = Date.now(); return; } } catch (_) {}
+  try { const j = await jget("https://api.coinbase.com/v2/exchange-rates?currency=USD"); const v = +j.data.rates.IDR; if (v > 0) { st.FX.idr = v; st.FX.src = "Coinbase"; st.FX.at = Date.now(); return; } } catch (_) {}
+  try { const j = await jget("https://open.er-api.com/v6/latest/USD"); const v = +j.rates.IDR; if (v > 0) { st.FX.idr = v; st.FX.src = "open.er-api.com (harian)"; st.FX.at = Date.now(); } } catch (_) {}
+}
+
+// Ringkasan waktu data live untuk menu akun.
+export function updText() {
+  const S = st.S, tOld = Math.min(S.t.price || 0, S.t.rpc || 0, S.t.dl || 0), age = tOld ? (Date.now() - tOld) / 1000 : Infinity;
+  const txt = !tOld ? "offline" : age < 75 ? "live " + new Date(tOld).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "data lama " + (age < 3600 ? Math.round(age / 60) + " mnt" : "> 1 jam");
+  return { txt, old: !tOld || age >= 75 };
+}
+
+// ---------- kirim ke API (PIN) ----------
+let tBusy = false;
+
+// Laporan harian (/api/riwayat). Hasil: { ok, error }.
+export async function riwayatPost(pin, payload) {
+  try {
+    const r = await fetch("/api/riwayat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pin, acc: acc().id, ...payload }) });
+    const j = await r.json().catch(() => ({ error: "respons tidak terbaca" }));
+    if (!r.ok) return { ok: false, error: j.error || "Gagal menyimpan" };
+    st.hist = j.rows; rebuild();
+    return { ok: true };
+  } catch (e) { return { ok: false, error: "Tidak bisa terhubung ke server" }; }
+}
+
+// Transaksi partner (/api/transaksi). Hasil: { ok, error }.
+export async function transaksiPost(pin, body) {
+  if (tBusy) return { ok: false, error: null };
+  tBusy = true;
+  try {
+    const r = await fetch("/api/transaksi", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pin, acc: acc().id, ...body }) });
+    const j = await r.json().catch(() => ({ error: "respons tidak terbaca" }));
+    if (!r.ok) return { ok: false, error: j.error || "Gagal menyimpan" };
+    st.T.rows = j.rows;
+    return { ok: true };
+  } catch (e) { return { ok: false, error: "Tidak bisa terhubung ke server" }; }
+  finally { tBusy = false; }
+}

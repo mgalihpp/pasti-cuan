@@ -11,6 +11,7 @@ export const st = $state({
   accId: ACCS[ls.get("lh_acc")] ? ls.get("lh_acc") : "pasti",
   cur: ls.get("lh_cur") === "IDR" ? "IDR" : "USD",
   hist: [],
+  intra: [],
   T: null,
   rows: [],
   last: null,
@@ -160,11 +161,11 @@ export const profSol = (p) => (p.keluar ? p.sisaSol - p.modalSol : p.pnlSol);
 
 // ---------- muat data ----------
 export async function loadData() {
-  let h = null, t = null;
+  let h = null, t = null, i = [];
   const aid = acc().id, dir = acc().dir;
   try {
     const r = await fetch("/api/data?acc=" + aid, { cache: "no-store" });
-    if (r.ok) { const j = await r.json(); if (Array.isArray(j.history) && j.transaksi && j.transaksi.rows) { h = j.history; t = j.transaksi; } }
+    if (r.ok) { const j = await r.json(); if (Array.isArray(j.history) && j.transaksi && j.transaksi.rows) { h = j.history; t = j.transaksi; i = Array.isArray(j.intraday) ? j.intraday : []; } }
   } catch (_) {}
   if (!h) {
     [h, t] = await Promise.all([
@@ -172,13 +173,13 @@ export async function loadData() {
       fetch("data/" + dir + "transaksi.json", { cache: "no-store" }).then((r) => r.json()).catch(() => null),
     ]);
   }
-  return Array.isArray(h) && t && aid === acc().id ? { h, t } : null;
+  return Array.isArray(h) && t && aid === acc().id ? { h, t, i } : null;
 }
 
 export async function refreshData() {
   if (tBusy) return;
   const d = await loadData();
-  if (d) { st.hist = d.h; st.T = d.t; rebuild(); }
+  if (d) { st.hist = d.h; st.T = d.t; st.intra = d.i; rebuild(); }
 }
 
 export async function getKurs() {

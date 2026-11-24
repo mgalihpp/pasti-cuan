@@ -1,5 +1,5 @@
 <script>
-  import { st, curName, money, usd, sgn, sSgn, pnlSol, compact, totalSol, haveAll } from "../lib/store.svelte.js";
+  import { st, curName, money, usd, sgn, sSgn, pnlSol, compact } from "../lib/store.svelte.js";
   import { fmt } from "../lib/logic.js";
 
   // mode: usd | pnlT | pnlS | sol | cmp
@@ -11,20 +11,10 @@
   const CU = "#409CFF", CS = "#BF5AF2";
   const RANGES = [["1d", 1], ["7d", 7], ["1m", 30], ["1y", 365], ["all time", 0]];
   let range = $state(0);
-  let samples = $state([]);
   const H24 = 864e5;
-  $effect(() => {
-    if (!haveAll() || !st.S.price) return;
-    const sol = totalSol(), price = st.S.price, key = "pc-24h-" + st.accId, now = Date.now();
-    let buf = [];
-    try { buf = JSON.parse(localStorage.getItem(key) || "[]"); } catch {}
-    buf = buf.filter((x) => now - x.t <= H24);
-    if (!buf.length || now - buf[buf.length - 1].t >= 60e3) buf.push({ t: now, sol, price });
-    try { localStorage.setItem(key, JSON.stringify(buf)); } catch {}
-    samples = buf;
-  });
   const lab = (r) => (r.t ? new Date(r.t).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : r.d.slice(5));
   const when = (r) => (r.t ? new Date(r.t).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : new Date(r.d).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }));
+  const samples = $derived(st.intra.filter((x) => st.intra.length && x.t >= st.intra[st.intra.length - 1].t - H24));
   const rows = $derived.by(() => {
     const all = st.rows;
     if (range === 1 && all.length && samples.length >= 2) {
@@ -93,7 +83,7 @@
 </script>
 
 {#if n}
-  <div class="seg rng" style="margin-bottom:8px">
+  <div class="rng">
     {#each RANGES as [l, d]}<button type="button" class:on={range === d} onclick={() => (range = d)}>{l}</button>{/each}
   </div>
   {#if mode === "cmp" && cmp}

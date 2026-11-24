@@ -26,6 +26,14 @@ async function snap(A,priceHint){
     for(const s of A.wsolStorage.filter(()=>a===A.wallets[1])){try{const r=await post("https://solana-rpc.publicnode.com","getAccountInfo",[s,{encoding:"jsonParsed"}]);wsol+=+(r.result.value.data.parsed.info.tokenAmount.uiAmount||0)}catch{}}
   }}
   const sol=wal+wsol+usdc/price+pos+fee,usd=sol*price;
+  if(process.env.INTRADAY){
+    const F=A.dir+"intraday.json",now=Date.now();
+    const arr=(fs.existsSync(F)?JSON.parse(fs.readFileSync(F,"utf8")):[]).filter(x=>now-x.t<=8*864e5);
+    arr.push({t:now,sol:+sol.toFixed(6),price:+(+price).toFixed(4)});
+    fs.writeFileSync(F,JSON.stringify(arr)+"
+");
+    console.log(A.id,"intraday",arr.length);return;
+  }
   const HIST=A.dir+"history.json",TRX=A.dir+"transaksi.json";
   const hist=fs.existsSync(HIST)?JSON.parse(fs.readFileSync(HIST,"utf8")):[];
   const trx=fs.existsSync(TRX)?JSON.parse(fs.readFileSync(TRX,"utf8")).rows:[];

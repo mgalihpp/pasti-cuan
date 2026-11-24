@@ -71,18 +71,18 @@
     try { localStorage.setItem("lh_acc", id); } catch (_) {}
     st.S.bal = {}; st.S.ws = {}; st.S.usdc = {}; st.S.dl = {}; st.S.life = {};
     st.S.t.rpc = 0; st.S.t.dl = 0;
-    st.hist = []; st.T = null; rebuild();
+    st.hist = []; st.intra = []; st.T = null; rebuild();
     st.loaded = false; st.tried = false; st.bootErr = false;
     if (!tabOk(parseHash(location.hash)[0])) location.hash = "#beranda";
     const d = await loadData();
-    if (d && acc().id === id) { st.hist = d.h; st.T = d.t; rebuild(); st.loaded = true; }
+    if (d && acc().id === id) { st.hist = d.h; st.T = d.t; st.intra = d.i; rebuild(); st.loaded = true; }
     await Promise.all([getBal(), getDlmm()]);
     st.tried = true;
   }
 
   async function boot() {
     const d = await loadData();
-    if (d) { st.hist = d.h; st.T = d.t; rebuild(); st.loaded = true; }
+    if (d) { st.hist = d.h; st.T = d.t; st.intra = d.i; rebuild(); st.loaded = true; }
     else st.bootErr = true;
   }
   async function loopPrice() { await Promise.all([getPrice(), getKurs()]); st.tried = true; setTimeout(loopPrice, 15000); }

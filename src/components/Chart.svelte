@@ -9,7 +9,7 @@
   let svgEl = $state(null);
 
   const CU = "#409CFF", CS = "#BF5AF2";
-  const RANGES = [["1D", 1], ["7D", 7], ["1M", 30], ["1Y", 365], ["ALL", 0]];
+  const RANGES = [["1d", 1], ["7d", 7], ["1m", 30], ["1y", 365], ["all time", 0]];
   let range = $state(0);
   const rows = $derived.by(() => {
     const all = st.rows;
@@ -76,7 +76,7 @@
 
 {#if n}
   <div class="seg rng" style="margin-bottom:8px">
-    {#each RANGES as [l, d]}<button type="button" class:on={range === d} onclick={() => (range = d)}>{l === "ALL" ? "ALL TIME" : l}</button>{/each}
+    {#each RANGES as [l, d]}<button type="button" class:on={range === d} onclick={() => (range = d)}>{l}</button>{/each}
   </div>
   {#if mode === "cmp" && cmp}
     <div class="chart-wrap">

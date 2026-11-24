@@ -9,7 +9,15 @@
   let svgEl = $state(null);
 
   const CU = "#409CFF", CS = "#BF5AF2";
-  const rows = $derived(st.rows);
+  const RANGES = [["1D", 1], ["7D", 7], ["1M", 30], ["1Y", 365], ["ALL", 0]];
+  let range = $state(0);
+  const rows = $derived.by(() => {
+    const all = st.rows;
+    if (!range || all.length < 3) return all;
+    const cut = new Date(all[all.length - 1].d).getTime() - range * 864e5;
+    const f = all.filter((r) => new Date(r.d).getTime() >= cut);
+    return f.length >= 2 ? f : all.slice(-2);
+  });
   const n = $derived(rows.length);
   const val = (r) => (mode === "pnlS" ? pnlSol(r) : r[mode]);
 
@@ -67,6 +75,9 @@
 </script>
 
 {#if n}
+  <div class="seg rng" style="margin-bottom:8px">
+    {#each RANGES as [l, d]}<button type="button" class:on={range === d} onclick={() => (range = d)}>{l === "ALL" ? "ALL TIME" : l}</button>{/each}
+  </div>
   {#if mode === "cmp" && cmp}
     <div class="chart-wrap">
       <div class="num" style="display:flex;gap:14px;font-size:12px;color:var(--pc-text-2);margin:2px 2px 6px">

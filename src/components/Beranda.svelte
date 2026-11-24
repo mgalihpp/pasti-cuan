@@ -1,5 +1,6 @@
 <script>
   import { st, haveAll, totalSol, dlSol, vrows, money, curOk, curName, csgn, sgn, usd, partnerCalc, wallets, acc, compact } from "../lib/store.svelte.js";
+  import Roll from "./Roll.svelte";
   import { fmt, cls, tgl } from "../lib/logic.js";
   import { IC_SOL, IC_USDC } from "../lib/icons.js";
   import Chart from "./Chart.svelte";
@@ -21,8 +22,8 @@
 
   <div class="hero">
     <div class="lbl">Total saldo</div>
-    <div class="big num">{have ? fmt(tot, 4) + " SOL" : "-- SOL"}</div>
-    <div class="sub num">{have && p ? "≈ " + money(tot * p) : "≈ " + (curOk() ? "Rp --" : "$--")}</div>
+    <div class="big num"><Roll value={have ? fmt(tot, 4) + " SOL" : "-- SOL"} /></div>
+    <div class="sub num"><Roll value={have && p ? "≈ " + money(tot * p) : "≈ " + (curOk() ? "Rp --" : "$--")} /></div>
     <span class="chg {cls(L.pnlT)}">PnL total {sgn(L.pnlT)} ({pct >= 0 ? "+" : ""}{fmt(pct, 1)}%)</span>
   </div>
 

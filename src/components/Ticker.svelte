@@ -1,5 +1,6 @@
 <script>
   import { st, haveAll, totalSol, money, curName } from "../lib/store.svelte.js";
+  import Roll from "./Roll.svelte";
   import { fmt } from "../lib/logic.js";
 
   const p = $derived(st.S.price);
@@ -10,7 +11,7 @@
 </script>
 
 {#snippet item(label, value, c = "")}
-  <div class="ti {ok ? 'live' : 'err'}"><span class="dot"></span>{label} <b class="num {c}">{value}</b></div>
+  <div class="ti {ok ? 'live' : 'err'}"><span class="dot"></span>{label} <b class="num {c}"><Roll {value} /></b></div>
 {/snippet}
 
 {#snippet strip()}

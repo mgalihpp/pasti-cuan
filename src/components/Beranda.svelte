@@ -28,10 +28,10 @@
   </div>
 
   <div class="grid">
-    <div class="c"><div class="l">{@html IC_SOL}Harga SOL</div><div class="v num">{p ? compact(p) : "--"}</div></div>
-    <div class="c"><div class="l">PnL hari ini</div><div class="v num {cls(L.pnlD || 0)}">{L.pnlD == null ? "--" : csgn(L.pnlD)}</div><div class="num" style="font-size:12px;color:var(--pc-text-2);margin-top:4px">{L.dep ? "termasuk " + (L.dep < 0 ? "tarik " : "setor ") + usd(Math.abs(L.dep)) : L.live ? "" : "laporan " + L.d.slice(5)}</div></div>
-    <div class="c"><div class="l">PnL total</div><div class="v num {cls(L.pnlT)}">{csgn(L.pnlT)}</div><div class="num" style="font-size:12px;color:var(--pc-text-2);margin-top:4px">sejak {tgl(st.rows[0].d, { day: "numeric", month: "short" })}</div></div>
-    <div class="c"><div class="l">Posisi DLMM</div><div class="v num">{have ? fmt(dlSol(), 3) : "--"}</div></div>
+    <div class="c"><div class="l">{@html IC_SOL}Harga SOL</div><div class="v num"><Roll value={p ? compact(p) : "--"} /></div></div>
+    <div class="c"><div class="l">PnL hari ini</div><div class="v num {cls(L.pnlD || 0)}"><Roll value={L.pnlD == null ? "--" : csgn(L.pnlD)} /></div><div class="num" style="font-size:12px;color:var(--pc-text-2);margin-top:4px"><Roll value={L.dep ? "termasuk " + (L.dep < 0 ? "tarik " : "setor ") + usd(Math.abs(L.dep)) : L.live ? "" : "laporan " + L.d.slice(5)} /></div></div>
+    <div class="c"><div class="l">PnL total</div><div class="v num {cls(L.pnlT)}"><Roll value={csgn(L.pnlT)} /></div><div class="num" style="font-size:12px;color:var(--pc-text-2);margin-top:4px">sejak {tgl(st.rows[0].d, { day: "numeric", month: "short" })}</div></div>
+    <div class="c"><div class="l">Posisi DLMM</div><div class="v num"><Roll value={have ? fmt(dlSol(), 3) : "--"} /></div></div>
   </div>
 
   <h2>Grafik</h2>
@@ -71,11 +71,11 @@
     {#each wallets() as w}
       {@const d = st.S.dl[w.a]}
       <div class="kv blk">
-        <div style="display:flex;justify-content:space-between"><span style="color:var(--pc-text)">{w.n}</span><span class="num">{st.S.bal[w.a] != null ? fmt(st.S.bal[w.a], 4) + " SOL" : "--"}</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--pc-text)">{w.n}</span><span class="num"><Roll value={st.S.bal[w.a] != null ? fmt(st.S.bal[w.a], 4) + " SOL" : "--"} /></span></div>
         <div class="mut num" style="font-size:12px;margin-top:4px">{w.a.slice(0, 6)}…{w.a.slice(-6)} · {d ? "posisi " + fmt(d.pos, 4) + " + fee " + fmt(d.fee, 4) : "posisi --"}{st.S.ws[w.a] ? " · wSOL HawkFi " + fmt(st.S.ws[w.a], 4) : ""}{st.S.usdc[w.a] ? " · USDC " + fmt(st.S.usdc[w.a], 2) : ""}</div>
       </div>
     {/each}
-    <div class="kv"><span>Total</span><b class="num">{have ? fmt(tot, 4) + " SOL" : "--"}</b></div>
+    <div class="kv"><span>Total</span><b class="num"><Roll value={have ? fmt(tot, 4) + " SOL" : "--"} /></b></div>
   </div>
 
   {#if acc().partner}
@@ -86,7 +86,7 @@
           <div class="a">{pc ? pc.P.filter((x) => !x.keluar).length : 0} partner aktif</div>
         </div>
         <div class="r" style="display:flex;align-items:center">
-          <div class="num" style="font-size:17px;font-weight:500">{usd(pc ? pc.P.filter((x) => !x.keluar).reduce((s, x) => s + x.nilaiUsd, 0) : 0)}</div>
+          <div class="num" style="font-size:17px;font-weight:500"><Roll value={usd(pc ? pc.P.filter((x) => !x.keluar).reduce((s, x) => s + x.nilaiUsd, 0) : 0)} /></div>
           <span class="chev">›</span>
         </div>
       </a>

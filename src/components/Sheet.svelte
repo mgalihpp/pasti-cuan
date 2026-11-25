@@ -1,6 +1,9 @@
 <script>
   import { onMount } from "svelte";
-  import { st, vrows, partnerCalc, money, usd, sgn, sSgn, profSol } from "../lib/store.svelte.js";
+  import { st, vrows, partnerCalc, money, usd as _usd, sgn as _sgn, sSgn as _sSgn, profSol, mask } from "../lib/store.svelte.js";
+  const usd = (n) => mask(_usd(n));
+  const sgn = (n) => mask(_sgn(n));
+  const sSgn = (n) => mask(_sSgn(n));
   import { fmt, cls, slug, tgl } from "../lib/logic.js";
   import { buzz, editInInput } from "../lib/ui.js";
 
@@ -106,14 +109,14 @@
       <div class="hero">
         <div class="lbl">{r.live ? "Live, belum final" : "Laporan harian"}</div>
         <div class="big num">{usd(r.usd)}</div>
-        <div class="sub num">{fmt(r.sol, 4)} SOL @ {money(r.price)}</div>
+        <div class="sub num">{mask(fmt(r.sol, 4))} SOL @ {money(r.price)}</div>
         <span class="chg {cls(r.pnlD || 0)}">Hari ini {r.pnlD == null ? "--" : sgn(r.pnlD)}</span>
       </div>
       <div class="grp">
         <div class="kv"><span>PnL total</span><span class="num"><b class={cls(r.pnlT)}>{sgn(r.pnlT)}</b></span></div>
         {#if r.dep}<div class="kv"><span>Setor / tarik</span><span class="num">{sgn(r.dep)}</span></div>{/if}
         {#if r.note}
-          <div class="kv blk"><span style="color:var(--pc-text-2)">Catatan</span><div style="margin-top:6px;line-height:1.5;font-size:14px;word-break:break-word">{r.note}</div></div>
+          <div class="kv blk"><span style="color:var(--pc-text-2)">Catatan</span><div style="margin-top:6px;line-height:1.5;font-size:14px;word-break:break-word">{mask(r.note)}</div></div>
         {/if}
       </div>
       <div class="pn">
@@ -125,7 +128,7 @@
       <div class="hero">
         <div class="lbl">{tx.nama} · {tx.tipe}</div>
         <div class="big num">{sgn(tx.usd)}</div>
-        <div class="sub num">harga {money(tx.harga)} · saldo {fmt(tx.saldo, 4)} SOL</div>
+        <div class="sub num">harga {money(tx.harga)} · saldo {mask(fmt(tx.saldo, 4))} SOL</div>
       </div>
       {#if tx.catatan}
         <div class="grp">
@@ -140,7 +143,7 @@
       <div class="hero">
         <div class="lbl">Nilai sekarang</div>
         <div class="big num">{usd(g.nilaiUsd)}</div>
-        <div class="sub num">{fmt(g.nilaiSol, 4)} SOL</div>
+        <div class="sub num">{mask(fmt(g.nilaiSol, 4))} SOL</div>
       </div>
       <div class="grp">
         <div class="kv"><span>Porsi dari total profit</span><span class="num">{fmt(g.porsiLaba * 100, 1)}%</span></div>
@@ -150,14 +153,14 @@
       <div class="hero">
         <div class="lbl">{pg.keluar ? "Sudah keluar" : "Nilai sekarang"}</div>
         <div class="big num">{usd(pg.nilaiUsd)}</div>
-        <div class="sub num">{fmt(pg.nilaiSol, 4)} SOL</div>
+        <div class="sub num">{mask(fmt(pg.nilaiSol, 4))} SOL</div>
         <span class="chg {cls(pg.pnlUsd)}">PnL {sgn(pg.pnlUsd)}</span>
       </div>
       <div class="grp">
         <div class="kv"><span>Setoran bersih</span><span class="num">{usd(pg.setorBersih)}</span></div>
         <div class="kv"><span>Unit dimiliki</span><span class="num">{fmt(pg.unit, 4)}</span></div>
-        <div class="kv"><span>Modal bersih</span><span class="num">{fmt(pg.modalSol, 4)} SOL</span></div>
-        <div class="kv"><span>Nilai (SOL)</span><span class="num">{fmt(pg.nilaiSol, 4)} SOL</span></div>
+        <div class="kv"><span>Modal bersih</span><span class="num">{mask(fmt(pg.modalSol, 4))} SOL</span></div>
+        <div class="kv"><span>Nilai (SOL)</span><span class="num">{mask(fmt(pg.nilaiSol, 4))} SOL</span></div>
         <div class="kv"><span>Profit (SOL)</span><span class="num"><span class={cls(profSol(pg))}>{sSgn(profSol(pg))}</span></span></div>
         <div class="kv"><span>Porsi modal aktif</span><span class="num">{fmt(pg.porsiModal * 100, 1)}%</span></div>
       </div>
@@ -169,7 +172,7 @@
               <span style="color:var(--pc-text)">{tgl(t.d, { day: "numeric", month: "short" })}<span class="tag {t.usd < 0 ? 'out' : 'in'}">{t.tipe}</span></span>
               <b class="num {t.usd < 0 ? 'dn' : 'up'}">{sgn(t.usd)}</b>
             </div>
-            <div class="mut num" style="font-size:12.5px;margin-top:5px">{fmt(t.sol, 4)} SOL · NAV {fmt(t.nav, 4)} · {fmt(t.unit, 4)} unit</div>
+            <div class="mut num" style="font-size:12.5px;margin-top:5px">{mask(fmt(t.sol, 4))} SOL · NAV {fmt(t.nav, 4)} · {fmt(t.unit, 4)} unit</div>
             {#if t.catatan}<div style="font-size:12.5px;margin-top:6px;color:var(--pc-warning);line-height:1.45">{t.catatan}</div>{/if}
           </div>
         {/each}

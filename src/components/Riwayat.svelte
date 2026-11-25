@@ -1,6 +1,8 @@
 <script>
   import { onMount } from "svelte";
-  import { st, vrows, usd, sgn } from "../lib/store.svelte.js";
+  import { st, vrows, usd as _usd, sgn as _sgn, mask } from "../lib/store.svelte.js";
+  const usd = (n) => mask(_usd(n));
+  const sgn = (n) => mask(_sgn(n));
   import { cls, tgl } from "../lib/logic.js";
   import { buzz, editInInput } from "../lib/ui.js";
 

@@ -1,5 +1,8 @@
 <script>
-  import { st, curName, money, usd, sgn, sSgn, pnlSol, compact } from "../lib/store.svelte.js";
+  import { st, curName, money, usd as _usd, sgn as _sgn, sSgn as _sSgn, pnlSol, compact, mask } from "../lib/store.svelte.js";
+  const usd = (n) => mask(_usd(n));
+  const sgn = (n) => mask(_sgn(n));
+  const sSgn = (n) => mask(_sSgn(n));
   import { fmt } from "../lib/logic.js";
 
   // mode: usd | pnlT | pnlS | sol | cmp
@@ -40,7 +43,7 @@
     const d = pts.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
     const area = d + ` L${x(n - 1)} ${base} L${x(0)} ${base} Z`;
     const col = mode === "sol" ? CS : pts[n - 1] >= pts[0] ? "#30D158" : "#FF6961";
-    const lbl = (v) => (mode === "sol" ? fmt(v, 2) : mode === "pnlS" ? (v >= 0 ? "+" : "-") + fmt(Math.abs(v), 2) : compact(v, 0));
+    const lbl = (v) => mask(mode === "sol" ? fmt(v, 2) : mode === "pnlS" ? (v >= 0 ? "+" : "-") + fmt(Math.abs(v), 2) : compact(v, 0));
     return { W, H, pad, base, pts, x, y, d, area, col, mx, mn, lbl };
   });
 
@@ -109,7 +112,7 @@
           {@const r = rows[hi]}
           <div style="color:var(--pc-text-2)">{when(r)}{r.auto ? " ⚡" : ""}</div>
           <div class="num" style="margin-top:4px"><span style="color:{CU}">●</span> {curName()} <b>{usd(r.usd)}</b> <span class={cmp.A[hi] >= 0 ? "up" : "dn"}>{pc(cmp.A[hi])}</span></div>
-          <div class="num" style="margin-top:2px"><span style="color:{CS}">●</span> SOL <b>{fmt(r.sol, 3)}</b> <span class={cmp.B[hi] >= 0 ? "up" : "dn"}>{pc(cmp.B[hi])}</span></div>
+          <div class="num" style="margin-top:2px"><span style="color:{CS}">●</span> SOL <b>{mask(fmt(r.sol, 3))}</b> <span class={cmp.B[hi] >= 0 ? "up" : "dn"}>{pc(cmp.B[hi])}</span></div>
           <div class="num" style="color:var(--pc-text-2);margin-top:4px">Harga SOL {money(r.price)}<br>Selisih USD vs SOL {fmt(cmp.A[hi] - cmp.B[hi], 1)} poin</div>
         {/if}
       </div>
@@ -136,8 +139,8 @@
         {#if hi != null}
           {@const r = rows[hi]}
           <div style="color:var(--pc-text-2)">{when(r)}{r.auto ? " ⚡" : ""}</div>
-          <div class="num" style="font-weight:700;margin:3px 0">{mode === "sol" ? fmt(r.sol, 4) + " SOL" : mode === "pnlS" ? sSgn(pnlSol(r)) : usd(r[mode])}</div>
-          <div class="num" style="color:var(--pc-text-2)">Saldo {fmt(r.sol, 3)} SOL<br>Harga {money(r.price)}<br>Nilai {usd(r.usd)}</div>
+          <div class="num" style="font-weight:700;margin:3px 0">{mode === "sol" ? mask(fmt(r.sol, 4)) + " SOL" : mode === "pnlS" ? sSgn(pnlSol(r)) : usd(r[mode])}</div>
+          <div class="num" style="color:var(--pc-text-2)">Saldo {mask(fmt(r.sol, 3))} SOL<br>Harga {money(r.price)}<br>Nilai {usd(r.usd)}</div>
           <div class="num {r.pnlD >= 0 ? 'up' : 'dn'}" style="margin-top:3px">Harian {r.pnlD == null ? "--" : sgn(r.pnlD)}<br>Total {sgn(r.pnlT)}<br>PnL SOL {sSgn(pnlSol(r))}</div>
         {/if}
       </div>

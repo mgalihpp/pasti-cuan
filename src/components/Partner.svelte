@@ -1,5 +1,7 @@
 <script>
-  import { partnerCalc, usd, sgn, profSol } from "../lib/store.svelte.js";
+  import { partnerCalc, usd as _usd, sgn as _sgn, profSol, mask } from "../lib/store.svelte.js";
+  const usd = (n) => mask(_usd(n));
+  const sgn = (n) => mask(_sgn(n));
   import { fmt, cls, slug, COLORS } from "../lib/logic.js";
 
   // Hero total saldo partner memakai desain LAMA (lihat .pt-hero di app.css); bagian lain mengikuti desain baru.
@@ -15,7 +17,7 @@
   <div class="pt-hero" id="ptHero">
     <div class="lbl">Dana partner aktif</div>
     <div class="big num">{usd(tv)}</div>
-    <div class="sub num">{fmt(ts, 4)} SOL · NAV {fmt(pc.nav, 4)}</div>
+    <div class="sub num">{mask(fmt(ts, 4))} SOL · NAV {fmt(pc.nav, 4)}</div>
     <div class="bar">{#each all as x}<i style="width:{(x.v / sum) * 100}%;background:{x.c}"></i>{/each}</div>
     <div class="legend">{#each all as x}<span><i style="background:{x.c}"></i>{x.n} {fmt((x.v / sum) * 100, 1)}%</span>{/each}</div>
   </div>
@@ -28,7 +30,7 @@
           <div class="av" style="color:{COLORS[i % COLORS.length]}">{p.nama[0]}</div>
           <div style="min-width:0">
             <div class="a">{p.nama}{#if p.keluar}<span class="tag out">keluar</span>{/if}</div>
-            <div class="b num">{fmt(p.nilaiSol, 4)} SOL <span class={cls(profSol(p))}>{profSol(p) >= 0 ? "+" : "-"}{fmt(Math.abs(profSol(p)), 4)}</span></div>
+            <div class="b num">{mask(fmt(p.nilaiSol, 4))} SOL <span class={cls(profSol(p))}>{profSol(p) >= 0 ? "+" : "-"}{mask(fmt(Math.abs(profSol(p)), 4))}</span></div>
           </div>
         </div>
         <div class="r" style="display:flex;align-items:center">
@@ -42,7 +44,7 @@
         <div class="av" style="color:#aeaeb2">{pc.pengelola.nama[0]}</div>
         <div style="min-width:0">
           <div class="a">{pc.pengelola.nama.split(" ")[0]} <span class="tag">pengelola</span></div>
-          <div class="b num">{fmt(pc.pengelola.nilaiSol, 4)} SOL <span class="up">+{fmt(Math.abs(pc.pengelola.nilaiSol), 4)}</span></div>
+          <div class="b num">{mask(fmt(pc.pengelola.nilaiSol, 4))} SOL <span class="up">+{mask(fmt(Math.abs(pc.pengelola.nilaiSol), 4))}</span></div>
         </div>
       </div>
       <div class="r" style="display:flex;align-items:center">

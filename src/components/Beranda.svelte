@@ -61,16 +61,16 @@
         <div class="row">
           <div style="min-width:0">
             <div class="a">{q.x}/{q.y}<span class="tag">bin {q.bin}</span>{#if q.out}<span class="tag out">di luar range</span>{/if}</div>
-            <div class="b num">fee belum klaim {fmt(q.fee, 4)} SOL</div>
+            <div class="b num">fee belum klaim {mask(fmt(q.fee, 4))} SOL</div>
           </div>
-          <div class="r"><div class="num">{fmt(q.sol, 4)} SOL</div><div class="num {cls(q.pnl)}">{q.pnl >= 0 ? "+" : "-"}{fmt(Math.abs(q.pnl), 4)}</div></div>
+          <div class="r"><div class="num">{mask(fmt(q.sol, 4))} SOL</div><div class="num {cls(q.pnl)}">{mask((q.pnl >= 0 ? "+" : "-") + fmt(Math.abs(q.pnl), 4))}</div></div>
         </div>
       {/each}
     {:else}
       <div class="kv"><span>{have ? "Tidak ada posisi terbuka" : "Memuat..."}</span></div>
     {/if}
     {#if !acc().partner && lf.n}
-      <div class="kv"><span>PnL realized Meteora</span><span class="num {cls(lf.sol)}">{lf.sol >= 0 ? "+" : "-"}{fmt(Math.abs(lf.sol), 2)} SOL</span></div>
+      <div class="kv"><span>PnL realized Meteora</span><span class="num {cls(lf.sol)}">{mask((lf.sol >= 0 ? "+" : "-") + fmt(Math.abs(lf.sol), 2))} SOL</span></div>
     {/if}
   </div>
 
@@ -94,7 +94,7 @@
           <div class="a">{pc ? pc.P.filter((x) => !x.keluar).length : 0} partner aktif</div>
         </div>
         <div class="r" style="display:flex;align-items:center">
-          <div class="num" style="font-size:17px;font-weight:500"><Roll value={usd(pc ? pc.P.filter((x) => !x.keluar).reduce((s, x) => s + x.nilaiUsd, 0) : 0)} /></div>
+          <div class="num" style="font-size:17px;font-weight:500"><Roll value={mask(usd(pc ? pc.P.filter((x) => !x.keluar).reduce((s, x) => s + x.nilaiUsd, 0) : 0))} /></div>
           <span class="chev">›</span>
         </div>
       </a>

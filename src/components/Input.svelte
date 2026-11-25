@@ -1,6 +1,8 @@
 <script>
   import { untrack } from "svelte";
-  import { st, acc, haveAll, totalSol, partnerCalc, money, usd, sgn, pinSaved, rememberPin, forgetPin, riwayatPost, transaksiPost } from "../lib/store.svelte.js";
+  import { st, acc, haveAll, totalSol, partnerCalc, money, usd as _usd, sgn as _sgn, pinSaved, rememberPin, forgetPin, riwayatPost, transaksiPost, mask } from "../lib/store.svelte.js";
+  const usd = (n) => mask(_usd(n));
+  const sgn = (n) => mask(_sgn(n));
   import { fmt, tgl, wibToday } from "../lib/logic.js";
   import { SPIN } from "../lib/icons.js";
   import { buzz } from "../lib/ui.js";
@@ -274,7 +276,7 @@
               <span class="chev">›</span>
             </span>
           </div>
-          <div class="mut num" style="font-size:12px;margin-top:5px">harga {money(x.r.harga)} · saldo {fmt(x.r.saldo, 4)} SOL</div>
+          <div class="mut num" style="font-size:12px;margin-top:5px">harga {money(x.r.harga)} · saldo {mask(mask(fmt(x.r.saldo, 4)))} SOL</div>
         </div>
       {:else}
         <div class="kv"><span>Belum ada</span></div>

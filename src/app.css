@@ -207,3 +207,4 @@ input[type="checkbox"] { width: auto; }
 .rng { display: flex; justify-content: space-between; gap: 4px; margin: 2px 0 10px; }
 .rng button { background: transparent; border: 0; color: var(--pc-text-2); font-size: 12px; font-weight: 600; padding: 6px 12px; min-height: 32px; border-radius: 99px; letter-spacing: .2px; }
 .rng button.on { background: var(--pc-surface-3); color: #fff; }
+.eye { background: none; border: 0; padding: 2px; color: var(--pc-text-2); cursor: pointer; display: inline-flex; align-items: center; }

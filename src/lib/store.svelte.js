@@ -10,6 +10,7 @@ const ls = {
 export const st = $state({
   accId: ACCS[ls.get("lh_acc")] ? ls.get("lh_acc") : "pasti",
   cur: ls.get("lh_cur") === "IDR" ? "IDR" : "USD",
+  hide: ls.get("lh_hide") === "1",
   hist: [],
   intra: [],
   T: null,
@@ -27,7 +28,9 @@ export const st = $state({
 export const acc = () => ACCS[st.accId];
 export const wallets = () => acc().wallets;
 export const setCurrency = (c) => { st.cur = c; ls.set("lh_cur", c); };
-export const pinSaved = () => ls.get("lh_pin") || "";
+export const toggleHide = () => { st.hide = !st.hide; ls.set("lh_hide", st.hide ? "1" : "0"); };
+export const mask = (s) => (st.hide ? "••••" : s);
+export const pinSaved =() => ls.get("lh_pin") || "";
 export const rememberPin = (p) => ls.set("lh_pin", p);
 export const forgetPin = () => ls.del("lh_pin");
 

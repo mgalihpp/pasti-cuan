@@ -30,8 +30,7 @@ async function snap(A,priceHint){
     const F=A.dir+"intraday.json",now=Date.now();
     const arr=(fs.existsSync(F)?JSON.parse(fs.readFileSync(F,"utf8")):[]).filter(x=>now-x.t<=8*864e5);
     arr.push({t:now,sol:+sol.toFixed(6),price:+(+price).toFixed(4)});
-    fs.writeFileSync(F,JSON.stringify(arr)+"
-");
+    fs.writeFileSync(F,JSON.stringify(arr)+"\n");
     console.log(A.id,"intraday",arr.length);return;
   }
   const HIST=A.dir+"history.json",TRX=A.dir+"transaksi.json";

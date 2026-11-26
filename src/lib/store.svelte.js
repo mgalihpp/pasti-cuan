@@ -1,5 +1,5 @@
 // State aplikasi (satu sumber) dan semua pengambilan data. Port dari logika script index.html lama.
-import { ACCS, RPCS, USDC_MINT, WSOL, calcPartners, fmt, wibToday } from "./logic.js";
+import { ACCS, RPCS, USDC_MINT, WSOL, calcPartners, partnerHistory, fmt, wibToday } from "./logic.js";
 
 const ls = {
   get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
@@ -149,6 +149,12 @@ export function partnerCalc() {
   const live = haveAll() && st.S.price;
   const K3 = live ? totalSol() : st.last.sol, price = live ? st.S.price : st.last.price;
   return { ...calcPartners(st.T, K3, price, wibToday()), live };
+}
+
+// Riwayat PnL harian per anggota (termasuk baris live hari ini). Kunci: nama partner atau "pengelola".
+export function partnerHist() {
+  if (!acc().partner || !st.T) return {};
+  return partnerHistory(st.T, vrows());
 }
 
 // PnL dalam SOL = saldo SOL dikurangi modal bersih.

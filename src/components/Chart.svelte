@@ -1,5 +1,5 @@
 <script>
-  import { st, curOk, curName, usd as _usd, sgn as _sgn, sSgn as _sSgn, pnlSol, compact, mask } from "../lib/store.svelte.js";
+  import { st, vrows, depFor, curOk, curName, usd as _usd, sgn as _sgn, sSgn as _sSgn, pnlSol, compact, mask } from "../lib/store.svelte.js";
   const usd = (n) => mask(_usd(n));
   const sgn = (n) => mask(_sgn(n));
   const sSgn = (n) => mask(_sSgn(n));
@@ -22,12 +22,28 @@
   const H24 = 864e5;
   const lab = (r) => (r.t ? new Date(r.t).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : new Date(r.d).toLocaleDateString("id-ID", { day: "numeric", month: "short" }));
   const when = (r) => (r.t ? new Date(r.t).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : new Date(r.d).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }));
-  const samples = $derived(st.intra.filter((x) => st.intra.length && x.t >= st.intra[st.intra.length - 1].t - H24));
+  const wibDay = (t) => new Date(t + 7 * 3600e3).toISOString().slice(0, 10);
+  // Baris harian + titik terakhir yang selalu terbaru: baris "hari ini" live (wallet + DLMM + harga sekarang).
+  // Kalau data live belum masuk, pakai sampel intraday terakhir yang lebih baru dari laporan harian terakhir.
+  const all = $derived.by(() => {
+    const v = vrows();
+    const last = v[v.length - 1];
+    if (!last || last.live) return v;
+    const s = st.intra[st.intra.length - 1];
+    const d = s ? wibDay(s.t) : "";
+    if (!s || d <= last.d) return v;
+    const u = s.sol * s.price, dep = depFor(d), pd = u - last.usd - dep;
+    return [...v, { d, sol: s.sol, price: s.price, usd: u, pnlD: pd, pnlT: last.pnlT + pd, dep }];
+  });
+  const live = $derived(all.length && all[all.length - 1].live ? all[all.length - 1] : null);
   const rows = $derived.by(() => {
-    const all = st.rows;
-    if (range === 1 && all.length && samples.length >= 2) {
-      const ref = all[all.length - 1];
-      return samples.map((x) => { const u = x.sol * x.price; return { t: x.t, d: new Date(x.t).toISOString(), sol: x.sol, price: x.price, usd: u, pnlD: null, pnlT: ref.pnlT + u - ref.usd, fee: 0 }; });
+    if (range === 1 && all.length) {
+      // 24 jam terakhir: sampel intraday + titik live sekarang di ujung.
+      const ref = live || all[all.length - 1];
+      const end = live ? Date.now() : st.intra.length ? st.intra[st.intra.length - 1].t : 0;
+      const pts = st.intra.filter((x) => x.t >= end - H24 && x.t < end).map((x) => ({ t: x.t, sol: x.sol, price: x.price }));
+      if (live) pts.push({ t: end, sol: live.sol, price: live.price });
+      if (pts.length >= 2) return pts.map((x) => { const u = x.sol * x.price; return { t: x.t, d: new Date(x.t).toISOString(), sol: x.sol, price: x.price, usd: u, pnlD: null, pnlT: ref.pnlT + u - ref.usd, fee: 0 }; });
     }
     if (!range || all.length < 3) return all;
     const cut = new Date(all[all.length - 1].d).getTime() - range * 864e5;
@@ -84,7 +100,7 @@
     else { big = sSgn(v); chg = sSgn(dl); }
     return { cmp: false, big, chg, dl, colorBig: mode === "pnlT" || mode === "pnlS" ? cl(v) : "" };
   });
-  const whenTxt = $derived(hi == null ? RTXT[range] : rows[hi] ? when(rows[hi]) + (rows[hi].auto ? " ⚡" : "") : "");
+  const whenTxt = $derived(hi == null ? RTXT[range] : rows[hi] ? when(rows[hi]) + (rows[hi].auto ? " ⚡" : "") + (hi === n - 1 && live ? " · live" : "") : "");
 
   // ----- sentuh / geser -----
   function idxAt(ev) {

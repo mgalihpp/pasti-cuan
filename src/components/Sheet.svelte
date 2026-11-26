@@ -1,6 +1,6 @@
 <script>
   import { onMount } from "svelte";
-  import { st, vrows, partnerCalc, money, usd as _usd, sgn as _sgn, sSgn as _sSgn, profSol, mask } from "../lib/store.svelte.js";
+  import { st, vrows, partnerCalc, partnerHist, money, usd as _usd, sgn as _sgn, sSgn as _sSgn, profSol, mask } from "../lib/store.svelte.js";
   const usd = (n) => mask(_usd(n));
   const sgn = (n) => mask(_sgn(n));
   const sSgn = (n) => mask(_sSgn(n));
@@ -22,6 +22,10 @@
   const pc = $derived(shown.kind === "partner" ? partnerCalc() : null);
   const pg = $derived(pc && shown.arg === "pengelola" ? null : pc ? pc.P.find((x) => slug(x.nama) === shown.arg) : null);
   const g = $derived(pc && shown.arg === "pengelola" ? pc.pengelola : null);
+  // Riwayat profit/loss harian anggota yang dibuka, terbaru di atas.
+  const ph = $derived(pg || g ? [...(partnerHist()[g ? "pengelola" : pg.nama] || [])].reverse() : []);
+  let phAll = $state(false);
+  $effect(() => { void shown.arg; phAll = false; });
 
   const title = $derived.by(() => {
     if (shown.kind === "riwayat" && r) return tgl(r.d, { day: "numeric", month: "long", year: "numeric" });
@@ -149,6 +153,24 @@
         <div class="kv"><span>Porsi dari total profit</span><span class="num">{fmt(g.porsiLaba * 100, 1)}%</span></div>
         <div class="kv"><span>Sumber</span><span class="num">Bagian profit + sisa unit</span></div>
       </div>
+      <h2>Riwayat profit/loss</h2>
+      <div class="grp">
+        {#each phAll ? ph : ph.slice(0, 10) as h (h.d)}
+          <div class="kv blk">
+            <div style="display:flex;justify-content:space-between;gap:10px">
+              <span style="color:var(--pc-text)">{h.live ? "● " : ""}{tgl(h.d, { day: "numeric", month: "short" })}{#each h.tx as t}<span class="tag {t.usd < 0 ? 'out' : 'in'}">{t.usd < 0 ? "tarik" : "setor"}</span>{/each}{#if h.out}<span class="tag out">keluar</span>{/if}</span>
+              <b class="num {cls(h.dUsd)}">{sgn(h.dUsd)}</b>
+            </div>
+            <div class="mut num" style="font-size:12.5px;margin-top:5px;display:flex;justify-content:space-between;gap:10px">
+              <span>Total {sgn(h.pnlUsd)} · {sSgn(h.pnlSol)}</span>
+              <span class={cls(h.dSol)}>{sSgn(h.dSol)}</span>
+            </div>
+          </div>
+        {:else}
+          <div class="kv"><span>Belum ada data</span></div>
+        {/each}
+      </div>
+      {#if ph.length > 10 && !phAll}<div style="margin:10px 16px 0"><button class="btn g" type="button" onclick={() => (phAll = true)}>Tampilkan semua ({ph.length} hari)</button></div>{/if}
     {:else if shown.kind === "partner" && pg}
       <div class="hero">
         <div class="lbl">{pg.keluar ? "Sudah keluar" : "Nilai sekarang"}</div>
@@ -164,6 +186,24 @@
         <div class="kv"><span>Profit (SOL)</span><span class="num"><span class={cls(profSol(pg))}>{sSgn(profSol(pg))}</span></span></div>
         <div class="kv"><span>Porsi modal aktif</span><span class="num">{fmt(pg.porsiModal * 100, 1)}%</span></div>
       </div>
+      <h2>Riwayat profit/loss</h2>
+      <div class="grp">
+        {#each phAll ? ph : ph.slice(0, 10) as h (h.d)}
+          <div class="kv blk">
+            <div style="display:flex;justify-content:space-between;gap:10px">
+              <span style="color:var(--pc-text)">{h.live ? "● " : ""}{tgl(h.d, { day: "numeric", month: "short" })}{#each h.tx as t}<span class="tag {t.usd < 0 ? 'out' : 'in'}">{t.usd < 0 ? "tarik" : "setor"}</span>{/each}{#if h.out}<span class="tag out">keluar</span>{/if}</span>
+              <b class="num {cls(h.dUsd)}">{sgn(h.dUsd)}</b>
+            </div>
+            <div class="mut num" style="font-size:12.5px;margin-top:5px;display:flex;justify-content:space-between;gap:10px">
+              <span>Total {sgn(h.pnlUsd)} · {sSgn(h.pnlSol)}</span>
+              <span class={cls(h.dSol)}>{sSgn(h.dSol)}</span>
+            </div>
+          </div>
+        {:else}
+          <div class="kv"><span>Belum ada data</span></div>
+        {/each}
+      </div>
+      {#if ph.length > 10 && !phAll}<div style="margin:10px 16px 0"><button class="btn g" type="button" onclick={() => (phAll = true)}>Tampilkan semua ({ph.length} hari)</button></div>{/if}
       <h2>Transaksi</h2>
       <div class="grp">
         {#each pg.tx as t}

@@ -56,3 +56,24 @@ export function calcPartners(T, K3, price, upTo) {
   const gal = (C7 >= 0 ? C7 * cM : 0) + P.reduce((s, p) => s + p.sisaSol, 0);
   return { P, pengelola: { nama: T.pengelola, nilaiSol: gal, nilaiUsd: gal * price, pnlUsd: gal * price, porsiLaba: C7 ? gal / C7 : 0 }, nav: K5, unitTotal: K4, pnlSolTotal: C7, K3, price };
 }
+
+// Riwayat profit/loss per anggota sesuai porsinya: hitung ulang sistem unit di tiap baris laporan harian.
+// PnL harian = selisih PnL kumulatif (USD dan SOL), jadi setoran/penarikan tidak terhitung sebagai profit.
+// Hasil: { [nama]: [{ d, nilaiUsd, nilaiSol, pnlUsd, pnlSol, dUsd, dSol, tx, live }] } urut lama ke baru.
+export function partnerHistory(T, rows) {
+  const out = {}, prev = {};
+  for (const r of rows) {
+    if (!(r.sol > 0) || !(r.price > 0)) continue;
+    const c = calcPartners(T, r.sol, r.price, r.d);
+    const list = [...c.P.map((p) => ({ k: p.nama, p, sol: p.keluar ? p.sisaSol - p.modalSol : p.pnlSol, out: p.keluar })), { k: "pengelola", p: c.pengelola, sol: c.pengelola.nilaiSol, out: false }];
+    for (const { k, p, sol, out: kel } of list) {
+      const a = prev[k];
+      if (a && a.out) continue; // sudah keluar: angka tidak berubah lagi
+      const tx = p.tx ? p.tx.filter((t) => t.d === r.d) : [];
+      const e = { d: r.d, nilaiUsd: p.nilaiUsd, nilaiSol: p.nilaiSol, pnlUsd: p.pnlUsd, pnlSol: sol, dUsd: a ? p.pnlUsd - a.pnlUsd : p.pnlUsd, dSol: a ? sol - a.pnlSol : sol, tx, live: !!r.live, out: kel };
+      (out[k] ||= []).push(e);
+      prev[k] = e;
+    }
+  }
+  return out;
+}

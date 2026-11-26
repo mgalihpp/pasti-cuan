@@ -2,10 +2,9 @@
   import { st, haveAll, totalSol, dlSol, vrows, money, curOk, curName, csgn, sgn, usd, partnerCalc, wallets, acc, compact, mask, toggleHide } from "../lib/store.svelte.js";
   import Roll from "./Roll.svelte";
   import { fmt, cls, tgl } from "../lib/logic.js";
-  import { IC_SOL, IC_USDC } from "../lib/icons.js";
+  import { IC_SOL } from "../lib/icons.js";
   import Chart from "./Chart.svelte";
 
-  let ck = $state("usd");
   const p = $derived(st.S.price);
   const have = $derived(haveAll());
   const tot = $derived(totalSol());
@@ -43,15 +42,8 @@
   </div>
 
   <h2>Grafik</h2>
-  <div class="grp"><div class="pad">
-    <div class="seg">
-      <button type="button" class:on={ck === "usd"} onclick={() => (ck = "usd")}>{#if !curOk()}{@html IC_USDC}{/if}{curName()}</button>
-      <button type="button" class:on={ck === "pnlT"} onclick={() => (ck = "pnlT")}>PnL {curOk() ? "Rp" : "$"}</button>
-      <button type="button" class:on={ck === "pnlS"} onclick={() => (ck = "pnlS")}>PnL SOL</button>
-      <button type="button" class:on={ck === "sol"} onclick={() => (ck = "sol")}>{@html IC_SOL}SOL</button>
-      <button type="button" class:on={ck === "cmp"} onclick={() => (ck = "cmp")}>USD/SOL</button>
-    </div>
-    <Chart mode={ck} />
+  <div class="grp"><div class="pad ck">
+    <Chart />
   </div></div>
 
   <h2>Posisi aktif</h2>

@@ -1,6 +1,15 @@
 {
  "rows": [
   {
+   "d": "2026-11-20",
+   "nama": "Saya",
+   "tipe": "Tambah",
+   "usd": 28.34,
+   "harga": 72.803874,
+   "saldo": 11.46338,
+   "catatan": "Setor 0,389265 SOL dari Binance, 20 Nov 2026 00:37 UTC (07:37 WIB), tx 3DxGTvvC...ABfa. Sebelum pencatatan mulai (21 Nov), sudah ada di saldo awal, tidak mengubah PnL"
+  },
+  {
    "d": "2026-11-24",
    "nama": "Saya",
    "tipe": "Tambah",

@@ -39,8 +39,14 @@ export function calcPartners(T, K3, price, upTo) {
   const names = [...new Set(rows.map((r) => r.nama))];
   const K4 = sumI, K5 = K4 ? K3 / K4 : 0, sumG = L.reduce((s, r) => s + r.sol, 0), C7 = K3 - sumG;
   const cP = T.bagiHasilPartner, cM = 1 - cP;
-  const P = names.map((n) => {
-    const own = L.filter((r) => r.nama === n);
+  // Satu anggota bisa punya beberapa siklus: "Tarik semua" menutup siklus, setoran sesudahnya membuka siklus baru.
+  // Hanya siklus terakhir yang tampil sebagai partner.
+  const siklus = (own) => {
+    const out = [[]];
+    for (const r of own) { out[out.length - 1].push(r); if (r.tipe === "Tarik semua") out.push([]); }
+    return out.filter((c) => c.length);
+  };
+  const hitung = (own) => {
     const J = own.reduce((s, r) => s + r.unit, 0), K = own.reduce((s, r) => s + r.sol, 0);
     const keluar = own.some((r) => r.tipe === "Tarik semua");
     const share = C7 >= 0 ? cP * (J * K5 - K) : J * K5 - K;
@@ -49,11 +55,17 @@ export function calcPartners(T, K3, price, upTo) {
     const M = keluar ? K + share : 0;
     const setor = own.reduce((s, r) => s + r.usd, 0);
     const modal = own.reduce((s, r) => s + r.modalUsd, 0);
-    return { nama: n, unit: J, modalSol: K, keluar, pnlSol: E, nilaiSol: F, nilaiUsd: F * price, setorBersih: setor, pnlUsd: F * price - modal, sisaSol: M, tx: own };
+    return { unit: J, modalSol: K, keluar, pnlSol: E, nilaiSol: F, nilaiUsd: F * price, setorBersih: setor, pnlUsd: F * price - modal, sisaSol: M, tx: own };
+  };
+  let unitLama = 0;
+  const P = names.map((n) => {
+    const cs = siklus(L.filter((r) => r.nama === n));
+    for (const c of cs.slice(0, -1)) unitLama += hitung(c).unit;
+    return { nama: n, ...hitung(cs[cs.length - 1]) };
   });
-  const aktifUnit = K4 - P.filter((p) => p.keluar).reduce((s, p) => s + p.unit, 0);
+  const aktifUnit = K4 - unitLama - P.filter((p) => p.keluar).reduce((s, p) => s + p.unit, 0);
   P.forEach((p) => { p.porsiModal = p.keluar || !aktifUnit ? 0 : p.unit / aktifUnit; p.porsiLaba = C7 ? p.pnlSol / C7 : 0; });
-  const gal = (C7 >= 0 ? C7 * cM : 0) + P.reduce((s, p) => s + p.sisaSol, 0);
+  const gal = C7 >= 0 ? C7 * cM : 0; // pengelola: tetap 10% dari profit, tanpa sisa/unit tambahan
   return { P, pengelola: { nama: T.pengelola, nilaiSol: gal, nilaiUsd: gal * price, pnlUsd: gal * price, porsiLaba: C7 ? gal / C7 : 0 }, nav: K5, unitTotal: K4, pnlSolTotal: C7, K3, price };
 }
 
@@ -67,8 +79,9 @@ export function partnerHistory(T, rows) {
     const c = calcPartners(T, r.sol, r.price, r.d);
     const list = [...c.P.map((p) => ({ k: p.nama, p, sol: p.keluar ? p.sisaSol - p.modalSol : p.pnlSol, out: p.keluar })), { k: "pengelola", p: c.pengelola, sol: c.pengelola.nilaiSol, out: false }];
     for (const { k, p, sol, out: kel } of list) {
-      const a = prev[k];
-      if (a && a.out) continue; // sudah keluar: angka tidak berubah lagi
+      let a = prev[k];
+      if (a && a.out && kel) continue;
+      if (a && a.out) a = undefined; // masuk lagi setelah keluar: siklus baru mulai dari nol // sudah keluar: angka tidak berubah lagi
       const tx = p.tx ? p.tx.filter((t) => t.d === r.d) : [];
       const e = { d: r.d, nilaiUsd: p.nilaiUsd, nilaiSol: p.nilaiSol, pnlUsd: p.pnlUsd, pnlSol: sol, dUsd: a ? p.pnlUsd - a.pnlUsd : p.pnlUsd, dSol: a ? sol - a.pnlSol : sol, tx, live: !!r.live, out: kel };
       (out[k] ||= []).push(e);

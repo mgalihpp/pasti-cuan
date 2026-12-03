@@ -1,1 +1,13 @@
-{"rows":[]}
+{
+ "rows": [
+  {
+   "d": "2026-11-24",
+   "nama": "Saya",
+   "tipe": "Tambah",
+   "usd": 26.52,
+   "harga": 72.466936,
+   "saldo": 11.61498,
+   "catatan": "Setor 0,36596 SOL dari Binance, 23 Nov 2026 11:31 UTC (18:31 WIB), tx 2wucXF2p...VFeS"
+  }
+ ]
+}

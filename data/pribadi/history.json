@@ -37,9 +37,9 @@
   "sol": 12.457547940235704,
   "price": 70.38029843888995,
   "usd": 876.7659418505676,
-  "pnlD": 38.96693525908438,
-  "pnlT": 89.39817972125411,
-  "dep": 0,
+  "pnlD": 12.44693525908438,
+  "pnlT": 62.878179721254114,
+  "dep": 26.52,
   "auto": true,
   "note": "Otomatis: wallet 0.0069 + wSOL HawkFi 0.1068 + USDC 0.00 + posisi DLMM 12.3435 + fee 0.0003 SOL"
  },
@@ -49,7 +49,7 @@
   "price": 67.45988396593626,
   "usd": 851.1638751928411,
   "pnlD": -25.602066657726482,
-  "pnlT": 63.79611306352763,
+  "pnlT": 37.27611306352763,
   "dep": 0,
   "auto": true,
   "note": "Otomatis: wallet 0.0307 + wSOL HawkFi 0.0948 + USDC 0.00 + posisi DLMM 12.4898 + fee 0.0020 SOL"
@@ -60,7 +60,7 @@
   "price": 71.00558823998382,
   "usd": 904.2680277827418,
   "pnlD": 53.10415258990065,
-  "pnlT": 116.90026565342828,
+  "pnlT": 90.38026565342828,
   "dep": 0,
   "auto": true,
   "note": "Otomatis: wallet 0.0165 + wSOL HawkFi 0.0507 + USDC 1.63 + posisi DLMM 12.6440 + fee 0.0010 SOL"
@@ -71,7 +71,7 @@
   "price": 73.52453514825352,
   "usd": 914.2930196318554,
   "pnlD": 10.024991849113576,
-  "pnlT": 126.92525750254185,
+  "pnlT": 100.40525750254186,
   "dep": 0,
   "auto": true,
   "note": "Otomatis: wallet 0.1187 + wSOL HawkFi 0.0225 + USDC 1.63 + posisi DLMM 12.2718 + fee 0.0000 SOL"
@@ -82,7 +82,7 @@
   "price": 71.05340774509587,
   "usd": 897.4089886826199,
   "pnlD": -16.884030949235466,
-  "pnlT": 110.04122655330639,
+  "pnlT": 83.52122655330639,
   "dep": 0,
   "auto": true,
   "note": "Otomatis: wallet 0.0224 + wSOL HawkFi 0.0281 + USDC 1.63 + posisi DLMM 12.5548 + fee 0.0019 SOL"
@@ -93,7 +93,7 @@
   "price": 70.59222631922923,
   "usd": 902.8252015441436,
   "pnlD": 5.416212861523718,
-  "pnlT": 115.4574394148301,
+  "pnlT": 88.93743941483011,
   "dep": 0,
   "auto": true,
   "note": "Otomatis: wallet 0.0203 + wSOL HawkFi 0.0184 + USDC 1.63 + posisi DLMM 12.7253 + fee 0.0022 SOL"
@@ -104,7 +104,7 @@
   "price": 71.29743656448143,
   "usd": 923.6028235487789,
   "pnlD": 20.777622004635305,
-  "pnlT": 136.2350614194654,
+  "pnlT": 109.71506141946541,
   "dep": 0,
   "auto": true,
   "note": "Otomatis: wallet 0.0203 + wSOL HawkFi 0.1849 + USDC 1.63 + posisi DLMM 12.7248 + fee 0.0014 SOL"
@@ -115,7 +115,7 @@
   "price": 73.20491729069387,
   "usd": 975.0056607907281,
   "pnlD": 51.402837241949214,
-  "pnlT": 187.63789866141462,
+  "pnlT": 161.1178986614146,
   "dep": 0,
   "auto": true,
   "note": "Otomatis: wallet 0.0207 + wSOL HawkFi 0.3228 + USDC 1.63 + posisi DLMM 12.9526 + fee 0.0005 SOL"
@@ -126,7 +126,7 @@
   "price": 71.54511559469205,
   "usd": 953.9738970015076,
   "pnlD": -21.031763789220577,
-  "pnlT": 166.60613487219405,
+  "pnlT": 140.08613487219404,
   "dep": 0,
   "auto": true,
   "note": "Otomatis: wallet 0.0198 + wSOL HawkFi 0.1809 + USDC 1.63 + posisi DLMM 13.1068 + fee 0.0036 SOL"

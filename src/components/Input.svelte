@@ -14,6 +14,7 @@
   let tBaru = $state("");
   let tTipe = $state("Tambah");
   let tUsd = $state(null);
+  let tSol = $state(null);
   let tD = $state(wibToday());
   let tP = $state(null);
   let tS = $state(null);
@@ -43,9 +44,10 @@
       const pc = partnerCalc(), p = pc && pc.P.find((x) => x.nama === tNamaVal());
       tUsd = p && !p.keluar ? Number(p.nilaiUsd.toFixed(2)) : null;
     }
-    const sg = tSigned();
-    tP = Number(Number(pr).toFixed(4));
-    tS = Number((tot - (tRef ? sg / pr : 0)).toFixed(6));
+    const sg = tSigned(), sol = Number(tSol) > 0 && sg ? Math.abs(Number(tSol)) * Math.sign(sg) : 0;
+    // SOL aktual diisi: harga = USD / SOL, supaya setoran tepat sebesar SOL yang benar-benar masuk/keluar.
+    tP = sol ? Number((sg / sol).toFixed(6)) : Number(Number(pr).toFixed(4));
+    tS = Number((tot - (tRef ? (sol || sg / pr) : 0)).toFixed(6));
   }
 
   // Ikuti harga/saldo live dan pilihan nama (tanpa menimpa isian yang sudah diubah).
@@ -100,7 +102,7 @@
 
   function tReset() {
     tEdit = null; tTouched = false; tDTouched = false;
-    tUsd = null; tN = ""; tBaru = "";
+    tUsd = null; tSol = null; tN = ""; tBaru = "";
   }
 
   function setTipe(v) {
@@ -111,6 +113,7 @@
 
   function onNamaChange() { tAuto(); }
   function onUsdInput() { tTouched = false; tAuto(); }
+  function onSolInput() { tTouched = false; tAuto(); }
   function onRefChange() { tTouched = false; tAuto(); }
 
   async function save() {
@@ -146,7 +149,7 @@
     tEdit = { i, old: r }; tTouched = true;
     tNama = r.nama; tBaru = "";
     tTipe = r.tipe; uRO = false;
-    tUsd = Math.abs(r.usd); tD = r.d; tP = r.harga; tS = r.saldo; tN = r.catatan || "";
+    tUsd = Math.abs(r.usd); tSol = null; tD = r.d; tP = r.harga; tS = r.saldo; tN = r.catatan || "";
     tMsg = { text: "Mengubah transaksi " + r.d, kind: "info" };
     scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -236,6 +239,9 @@
 
       <label for="tUsd">Jumlah (USD)</label>
       <input id="tUsd" type="number" inputmode="decimal" step="any" placeholder="0" bind:value={tUsd} readonly={uRO} oninput={onUsdInput} />
+
+      <label for="tSol">SOL masuk/keluar (opsional)</label>
+      <input id="tSol" type="number" inputmode="decimal" step="any" placeholder="Kosong = pakai harga pasar" bind:value={tSol} oninput={onSolInput} />
 
       <label for="tD">Tanggal</label>
       <input id="tD" type="date" bind:value={tD} oninput={() => (tDTouched = true)} />

@@ -23,9 +23,9 @@
    "nama": "Saya",
    "tipe": "Tambah",
    "usd": 52.424484,
-   "harga": 66.75,
-   "saldo": 13.300225,
-   "catatan": "Setor 52,424484 USDC dari Binance, 4 Des 2026 12:28 UTC (19:28 WIB), tx 3bzJ57pJ...vutt. Harga SOL Binance menit itu 66,75 (setara 0,785386 SOL)"
+   "harga": 66.488033,
+   "saldo": 13.297131,
+   "catatan": "Setor 52,424484 USDC dari Binance, 4 Des 2026 12:28 UTC (19:28 WIB), tx 3bzJ57pJ...vutt. Dipakai buka posisi DOGE-USDC, ditutup 12:51 UTC lalu semua ditukar ke SOL: 335,29 DOGE jadi 0,28288 SOL (tx 2FoLZQQw...1Ub) dan 33,451295 USDC jadi 0,5056 SOL (tx XxxnH2q7...VQ). Total 0,78848 SOL, harga efektif 66,488033"
   }
  ]
 }

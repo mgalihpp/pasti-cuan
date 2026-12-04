@@ -1,6 +1,6 @@
 <script>
   import { onMount } from "svelte";
-  import { st, vrows, partnerCalc, partnerHist, money, usd as _usd, sgn as _sgn, sSgn as _sSgn, profSol, mask } from "../lib/store.svelte.js";
+  import { st, vrows, partnerCalc, partnerHist, money, usd as _usd, sgn as _sgn, sSgn as _sSgn, profSol, mask, trxOn } from "../lib/store.svelte.js";
   const usd = (n) => mask(_usd(n));
   const sgn = (n) => mask(_sgn(n));
   const sSgn = (n) => mask(_sSgn(n));
@@ -118,7 +118,8 @@
       </div>
       <div class="grp">
         <div class="kv"><span>PnL total</span><span class="num"><b class={cls(r.pnlT)}>{sgn(r.pnlT)}</b></span></div>
-        {#if r.dep}<div class="kv"><span>Setor / tarik</span><span class="num">{sgn(r.dep)}</span></div>{/if}
+        {#if trxOn(r.d) ?? r.dep}<div class="kv"><span>Setor / tarik hari ini</span><span class="num">{sgn(trxOn(r.d) ?? r.dep)}</span></div>{/if}
+        {#if r.dep && trxOn(r.d) != null && Math.abs(r.dep - trxOn(r.d)) > 1e-9}<div class="kv"><span>Dihitung di PnL hari ini</span><span class="num">{sgn(r.dep)}</span></div>{/if}
         {#if r.note}
           <div class="kv blk"><span style="color:var(--pc-text-2)">Catatan</span><div style="margin-top:6px;line-height:1.5;font-size:14px;word-break:break-word">{mask(r.note)}</div></div>
         {/if}

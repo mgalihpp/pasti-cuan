@@ -1,6 +1,6 @@
 <script>
   import { onMount } from "svelte";
-  import { st, vrows, usd as _usd, sgn as _sgn, mask } from "../lib/store.svelte.js";
+  import { st, vrows, trxOn, usd as _usd, sgn as _sgn, mask } from "../lib/store.svelte.js";
   const usd = (n) => mask(_usd(n));
   const sgn = (n) => mask(_sgn(n));
   import { cls, tgl } from "../lib/logic.js";
@@ -67,7 +67,7 @@
       <div class="swact" data-edit={r.d}>Koreksi</div>
       <a class="row" href="#riwayat-{r.d}">
         <div style="min-width:0">
-          <div class="a">{r.live ? "● " : ""}{tgl(r.d, { day: "numeric", month: "short" })}{#if r.dep}<span class="tag {r.dep < 0 ? 'out' : 'in'}">{r.dep < 0 ? "tarik" : "setor"} {usd(Math.abs(r.dep))}</span>{/if}</div>
+          <div class="a">{r.live ? "● " : ""}{tgl(r.d, { day: "numeric", month: "short" })}{#each [trxOn(r.d) ?? r.dep] as t}{#if t}<span class="tag {t < 0 ? 'out' : 'in'}">{t < 0 ? "tarik" : "setor"} {usd(Math.abs(t))}</span>{/if}{/each}</div>
           <div class="b">{(r.note || "").slice(0, 60)}</div>
         </div>
         <div class="r">

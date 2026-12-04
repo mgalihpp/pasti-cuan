@@ -57,6 +57,9 @@ export const depFor = (d, prev) => {
   return sum - (prev ? prev.dep || 0 : 0);
 };
 
+// Setoran/penarikan menurut tanggal transaksinya sendiri (untuk tampilan). null kalau buku transaksi belum dimuat.
+export const trxOn = (d) => (st.T ? st.T.rows.filter((r) => r.d === d && r.tipe !== "Awal").reduce((t, r) => t + r.usd, 0) : null);
+
 async function jget(u, opt) {
   const c = new AbortController();
   const t = setTimeout(() => c.abort(), 8000);

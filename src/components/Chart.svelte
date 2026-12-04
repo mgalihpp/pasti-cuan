@@ -32,7 +32,7 @@
     const s = st.intra[st.intra.length - 1];
     const d = s ? wibDay(s.t) : "";
     if (!s || d <= last.d) return v;
-    const u = s.sol * s.price, dep = depFor(d), pd = u - last.usd - dep;
+    const u = s.sol * s.price, dep = depFor(d, last), pd = u - last.usd - dep;
     return [...v, { d, sol: s.sol, price: s.price, usd: u, pnlD: pd, pnlT: last.pnlT + pd, dep }];
   });
   const live = $derived(all.length && all[all.length - 1].live ? all[all.length - 1] : null);

@@ -39,7 +39,7 @@ async function snap(A,priceHint){
   const idx=hist.findIndex(r=>r.d===today);
   if(idx>=0&&!hist[idx].auto){console.log(A.id,"baris hari ini manual, dilewati");return}
   const prev=hist.filter(r=>r.d<today).pop();
-  const dep=trx.filter(x=>x.d===today&&x.tipe!=="Awal").reduce((t,x)=>t+(+x.usd||0),0);
+  const dep=trx.filter(x=>x.d>=(prev?prev.d:today)&&x.d<=today&&x.tipe!=="Awal").reduce((t,x)=>t+(+x.usd||0),0)-(prev?prev.dep||0:0);
   const pd=prev?usd-prev.usd-dep:0;
   const note=`${prev?"Otomatis":"Awal pencatatan"}: wallet ${wal.toFixed(4)} + wSOL HawkFi ${wsol.toFixed(4)} + USDC ${usdc.toFixed(2)} + posisi DLMM ${pos.toFixed(4)} + fee ${fee.toFixed(4)} SOL`;
   const row={d:today,sol,price,usd,pnlD:pd,pnlT:prev?prev.pnlT+pd:0,dep,auto:true,note};

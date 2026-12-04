@@ -17,6 +17,15 @@
    "harga": 72.466936,
    "saldo": 11.61498,
    "catatan": "Setor 0,36596 SOL dari Binance, 23 Nov 2026 11:31 UTC (18:31 WIB), tx 2wucXF2p...VFeS"
+  },
+  {
+   "d": "2026-12-04",
+   "nama": "Saya",
+   "tipe": "Tambah",
+   "usd": 52.424484,
+   "harga": 66.75,
+   "saldo": 13.300225,
+   "catatan": "Setor 52,424484 USDC dari Binance, 4 Des 2026 12:28 UTC (19:28 WIB), tx 3bzJ57pJ...vutt. Harga SOL Binance menit itu 66,75 (setara 0,785386 SOL)"
   }
  ]
 }

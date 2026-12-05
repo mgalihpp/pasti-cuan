@@ -1,5 +1,5 @@
 // State aplikasi (satu sumber) dan semua pengambilan data. Port dari logika script index.html lama.
-import { ACCS, RPCS, USDC_MINT, WSOL, calcPartners, partnerHistory, fmt, wibToday } from "./logic.js";
+import { ACCS, RPCS, USDC_MINT, WSOL, calcPartners, pendingDep, partnerHistory, fmt, wibToday } from "./logic.js";
 
 const ls = {
   get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
@@ -49,13 +49,8 @@ export function rebuild() {
   st.rows = st.hist.map((x) => ({ ...x })).sort((a, b) => (a.d < b.d ? -1 : 1));
   st.last = st.rows[st.rows.length - 1];
 }
-// Setoran/penarikan yang belum terhitung di baris sebelumnya: transaksi sejak tanggal baris itu (termasuk yang dicatat sesudah snapshot-nya) dikurangi dep yang sudah ada di sana.
-export const depFor = (d, prev) => {
-  if (!st.T) return 0;
-  const from = prev ? prev.d : d;
-  const sum = st.T.rows.filter((r) => r.d >= from && r.d <= d && r.tipe !== "Awal").reduce((t, r) => t + r.usd, 0);
-  return sum - (prev ? prev.dep || 0 : 0);
-};
+// Setoran/penarikan yang belum terhitung di baris laporan sebelum tanggal d (lihat pendingDep).
+export const depFor = (d) => (st.T ? pendingDep(st.rows, st.T.rows, d) : 0);
 
 // Setoran/penarikan menurut tanggal transaksinya sendiri (untuk tampilan). null kalau buku transaksi belum dimuat.
 export const trxOn = (d) => (st.T ? st.T.rows.filter((r) => r.d === d && r.tipe !== "Awal").reduce((t, r) => t + r.usd, 0) : null);
@@ -149,7 +144,7 @@ export function vrows() {
   let prev = base[base.length - 1];
   if (!prev) { const f = rows[0]; if (!f || f.d !== today) return rows; prev = { usd: f.usd, pnlT: 0 }; }
   const sol = totalSol(), u = sol * st.S.price, man = (rows.find((r) => r.d === today) || {}).dep || 0;
-  const dep = depFor(today, prev) || man, pd = u - prev.usd - dep;
+  const dep = depFor(today) || man, pd = u - prev.usd - dep;
   return [...base, { d: today, sol, price: st.S.price, usd: u, pnlD: pd, pnlT: prev.pnlT + pd, dep, live: true, note: "Live: wallet " + fmt(walSol(), 4) + " + posisi DLMM " + fmt(dlSol(), 4) + " SOL" }];
 }
 

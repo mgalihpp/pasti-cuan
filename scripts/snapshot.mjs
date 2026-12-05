@@ -1,6 +1,7 @@
 // Catat saldo harian tiap akun: wallet SOL + wSOL penyimpanan HawkFi + USDC + posisi DLMM + fee belum diklaim.
 // Jalan di GitHub Actions. Akun: pasti (data/) dan pribadi (data/pribadi/).
 import fs from "node:fs";
+import { pendingDep } from "../src/lib/logic.js";
 const USDC="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",WSOL="So11111111111111111111111111111111111111112";
 const ACCOUNTS=[
   {id:"pasti",dir:"data/",wallets:["By6HpsukcTeVsV6FyBzhQJ2nzdHP46kXaSPtrCGUzoaR","FRX2rMo5RaNGP5ykNxZAfyrPyyH2LEYTs9reG5u6fsqd"],wsolStorage:["jaCVEH66z7EkyQxvCYoPd2GX929rbSYmKmH9WXvYgiS"]},
@@ -39,7 +40,7 @@ async function snap(A,priceHint){
   const idx=hist.findIndex(r=>r.d===today);
   if(idx>=0&&!hist[idx].auto){console.log(A.id,"baris hari ini manual, dilewati");return}
   const prev=hist.filter(r=>r.d<today).pop();
-  const dep=trx.filter(x=>x.d>=(prev?prev.d:today)&&x.d<=today&&x.tipe!=="Awal").reduce((t,x)=>t+(+x.usd||0),0)-(prev?prev.dep||0:0);
+  const dep=pendingDep(hist,trx,today);
   const pd=prev?usd-prev.usd-dep:0;
   const note=`${prev?"Otomatis":"Awal pencatatan"}: wallet ${wal.toFixed(4)} + wSOL HawkFi ${wsol.toFixed(4)} + USDC ${usdc.toFixed(2)} + posisi DLMM ${pos.toFixed(4)} + fee ${fee.toFixed(4)} SOL`;
   const row={d:today,sol,price,usd,pnlD:pd,pnlT:prev?prev.pnlT+pd:0,dep,auto:true,note};

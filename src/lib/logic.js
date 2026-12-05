@@ -90,3 +90,19 @@ export function partnerHistory(T, rows) {
   }
   return out;
 }
+
+// Setoran/penarikan yang belum masuk baris laporan mana pun sampai tanggal `d` (dihitung untuk baris baru sesudah `rows`).
+// Ditelusuri berantai dari baris pertama yang punya kolom dep: tiap baris menyerap transaksi sejak baris sebelumnya,
+// sisanya terbawa ke baris berikut. Jadi transaksi yang dicatat telat (sesudah snapshot hari itu) tetap terhitung sekali,
+// dan tidak dikurangkan ulang di hari-hari sesudahnya.
+export function pendingDep(rows, trx, d) {
+  const tx = (trx || []).filter((r) => r.tipe !== "Awal");
+  const between = (a, b) => tx.filter((r) => (a == null || r.d > a) && r.d <= b).reduce((t, r) => t + (+r.usd || 0), 0);
+  const R = [...rows].filter((r) => r.d < d).sort((a, b) => (a.d < b.d ? -1 : 1));
+  if (!R.length) return between(null, d);
+  let k = R.findIndex((r) => r.dep != null);
+  if (k < 0) k = R.length;
+  let left = 0, last = R[Math.max(k - 1, 0)].d;
+  for (let i = k; i < R.length; i++) { left += between(last, R[i].d) - (R[i].dep || 0); last = R[i].d; }
+  return left + between(last, d);
+}

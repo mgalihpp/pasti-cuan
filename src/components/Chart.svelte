@@ -55,6 +55,9 @@
   const pc = (v) => (v >= 0 ? "+" : "-") + fmt(Math.abs(v), 1) + "%";
   const cl = (v) => (v >= 0 ? "up" : "dn");
 
+  const uid = Math.random().toString(36).slice(2, 8);
+  const dotCol = (v) => (series.split ? (v >= 0 ? UP : DN) : series.col);
+
   function pick(fn) { hi = null; fn(); }
 
   // ----- geometri grafik -----
@@ -69,8 +72,12 @@
     const d = pts.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
     const area = d + ` L${x(n - 1)} ${H - BOT} L${x(0)} ${H - BOT} Z`;
     const col = mode === "sol" ? CS : pts[n - 1] >= pts[0] ? UP : DN;
+    // Mode PnL: garis nol jadi pemisah, di atas 0 hijau (profit), di bawah 0 merah (rugi).
+    const split = mode === "pnlT" || mode === "pnlS";
+    const y0 = Math.max(TOP, Math.min(H - BOT, y(0)));
+    const zArea = d + ` L${x(n - 1)} ${y0} L${x(0)} ${y0} Z`;
     const lbl = (v) => mask(mode === "sol" ? fmt(v, 2) : mode === "pnlS" ? (v >= 0 ? "+" : "-") + fmt(Math.abs(v), 2) : compact(v, 0));
-    return { pts, y, d, area, col, mx, mn, lbl };
+    return { pts, y, d, area, col, mx, mn, lbl, split, y0, zArea, zero: mn < 0 && mx > 0 };
   });
 
   const cmp = $derived.by(() => {
@@ -144,23 +151,41 @@
       <circle r="4.5" fill={CU} stroke="#000" stroke-width="2" cx={x(cur)} cy={cmp.y(cmp.A[cur])} />
       <circle r="4.5" fill={CS} stroke="#000" stroke-width="2" cx={x(cur)} cy={cmp.y(cmp.B[cur])} />
     {:else if series}
-      <defs>
-        <linearGradient id="chart-grad" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stop-color={series.col} stop-opacity=".32" />
-          <stop offset="1" stop-color={series.col} stop-opacity="0" />
-        </linearGradient>
-      </defs>
       {#each [series.mx, (series.mx + series.mn) / 2, series.mn] as g}<line x1={PAD} x2={W - PAD} y1={series.y(g)} y2={series.y(g)} stroke={GRID} stroke-width="1" />{/each}
-      <path d={series.area} fill="url(#chart-grad)" />
-      <path d={series.d} fill="none" stroke={series.col} stroke-width="2.2" stroke-linejoin="round" />
+      {#if series.split}
+        <defs>
+          <clipPath id="up-{uid}"><rect x="0" y="0" width={W} height={series.y0} /></clipPath>
+          <clipPath id="dn-{uid}"><rect x="0" y={series.y0} width={W} height={H - series.y0} /></clipPath>
+          <linearGradient id="gu-{uid}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={TOP} y2={series.y0}>
+            <stop offset="0" stop-color={UP} stop-opacity=".32" /><stop offset="1" stop-color={UP} stop-opacity=".04" />
+          </linearGradient>
+          <linearGradient id="gd-{uid}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={H - BOT} y2={series.y0}>
+            <stop offset="0" stop-color={DN} stop-opacity=".32" /><stop offset="1" stop-color={DN} stop-opacity=".04" />
+          </linearGradient>
+        </defs>
+        <path d={series.zArea} fill="url(#gu-{uid})" clip-path="url(#up-{uid})" />
+        <path d={series.zArea} fill="url(#gd-{uid})" clip-path="url(#dn-{uid})" />
+        {#if series.zero}<line x1={PAD} x2={W - PAD} y1={series.y0} y2={series.y0} stroke="#48484A" stroke-dasharray="4 4" />{/if}
+        <path d={series.d} fill="none" stroke={UP} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#up-{uid})" />
+        <path d={series.d} fill="none" stroke={DN} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#dn-{uid})" />
+      {:else}
+        <defs>
+          <linearGradient id="chart-grad-{uid}" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color={series.col} stop-opacity=".32" />
+            <stop offset="1" stop-color={series.col} stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={series.area} fill="url(#chart-grad-{uid})" />
+        <path d={series.d} fill="none" stroke={series.col} stroke-width="2.2" stroke-linejoin="round" />
+      {/if}
       <text x={W - PAD} y={series.y(series.mx) - 6} fill={AX} font-size="10.5" text-anchor="end">tertinggi {series.lbl(series.mx)}</text>
       {#if series.y(series.mn) + 14 < H - BOT - 2}<text x={W - PAD} y={series.y(series.mn) + 14} fill={AX} font-size="10.5" text-anchor="end">terendah {series.lbl(series.mn)}</text>{/if}
       {#if hi != null}
         <line x1={x(hi)} x2={x(hi)} y1={TOP - 10} y2={H - BOT} stroke={AX} stroke-dasharray="3 3" />
       {:else}
-        <circle r="9" fill={series.col} opacity=".22" cx={x(cur)} cy={series.y(series.pts[cur])} />
+        <circle r="9" fill={dotCol(series.pts[cur])} opacity=".22" cx={x(cur)} cy={series.y(series.pts[cur])} />
       {/if}
-      <circle r="5" fill={series.col} stroke="#000" stroke-width="2" cx={x(cur)} cy={series.y(series.pts[cur])} />
+      <circle r="5" fill={dotCol(series.pts[cur])} stroke="#000" stroke-width="2" cx={x(cur)} cy={series.y(series.pts[cur])} />
     {/if}
     <text x={PAD} y={H - 5} fill={AX} font-size="10.5">{lab(rows[0])}</text>
     <text x={W - PAD} y={H - 5} fill={AX} font-size="10.5" text-anchor="end">{lab(rows[n - 1])}</text>

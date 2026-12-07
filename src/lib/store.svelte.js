@@ -1,5 +1,5 @@
 // State aplikasi (satu sumber) dan semua pengambilan data. Port dari logika script index.html lama.
-import { ACCS, RPCS, USDC_MINT, WSOL, calcPartners, pendingDep, partnerHistory, fmt, wibToday } from "./logic.js";
+import { ACCS, RPCS, USDC_MINT, WSOL, POS_RENT, calcPartners, pendingDep, partnerHistory, fmt, wibToday } from "./logic.js";
 
 const ls = {
   get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
@@ -115,10 +115,24 @@ export async function getBal() {
   } catch (e) { S.ok.rpc = false; }
 }
 
+// Alamat akun posisi dari baris API Meteora (nama field belum pasti, jadi dicoba beberapa).
+const posAddr = (x) => [x.positionAddress, x.position, x.address, x.position_address, x.pubkey].find((v) => typeof v === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v)) || null;
+
+// Rent akun posisi DLMM (lamports di akun posisi, kembali ke wallet saat posisi ditutup).
+// Dibaca langsung dari chain; posisi yang alamatnya tidak terbaca pakai estimasi POS_RENT.
+async function posRent(addrs, n) {
+  let sum = 0, got = 0;
+  await Promise.all(addrs.map(async (a) => {
+    try { const r = await rpc("getAccountInfo", [a, { encoding: "base64", dataSlice: { offset: 0, length: 0 }, commitment: "confirmed" }]); if (r.value) { sum += r.value.lamports / 1e9; got++; } } catch (_) {}
+  }));
+  return sum + Math.max(0, n - got) * POS_RENT;
+}
+
 // Sebaran bin posisi terbuka per pool (range bawah/atas + active bin). Gagal = visual bin tidak tampil, data lain tetap jalan.
 async function getBins(q) {
   try {
     const j = await jget("https://dlmm.datapi.meteora.ag/positions/" + q.addr + "/pnl?user=" + q.w + "&status=open&page_size=50");
+    q.pk = (j.positions || []).filter((x) => !x.isClosed).map(posAddr).filter(Boolean);
     const ps = (j.positions || []).filter((x) => !x.isClosed && x.lowerBinId != null && x.upperBinId != null);
     if (!ps.length) return;
     q.act = ps[0].poolActiveBinId ?? null;
@@ -134,8 +148,10 @@ export async function getDlmm() {
     await Promise.all(wallets().map(async (w) => {
       const j = await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user=" + w.a), t = j.total || {};
       const prev = S.dl[w.a]?.pools || [];
-      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), n: j.totalPositions || 0, pools: (j.pools || []).map((p) => { const addr = p.poolAddress || p.address || p.pool_address || "", o = prev.find((x) => x.addr && x.addr === addr); return { addr, bins: o?.bins, act: o?.act, done: !!o?.done, w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange }; }) };
+      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), rent: S.dl[w.a]?.rent, n: j.totalPositions || 0, pools: (j.pools || []).map((p) => { const addr = p.poolAddress || p.address || p.pool_address || "", o = prev.find((x) => x.addr && x.addr === addr); return { addr, bins: o?.bins, act: o?.act, done: !!o?.done, w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange }; }) };
       await Promise.all(S.dl[w.a].pools.filter((q) => q.addr).map((q) => getBins(q)));
+      const pk = [...new Set(S.dl[w.a].pools.flatMap((q) => q.pk || []))];
+      S.dl[w.a].rent = await posRent(pk, Math.max(S.dl[w.a].n, pk.length));
       try { const l = await jget("https://dlmm.datapi.meteora.ag/portfolio/total?user=" + w.a); S.life[w.a] = { sol: +(l.totalPnlSol || 0), usd: +(l.totalPnlUsd || 0), n: l.totalClosedPositions || 0 }; } catch (_) {}
     }));
     S.ok.dl = true; S.t.dl = Date.now();
@@ -143,10 +159,11 @@ export async function getDlmm() {
 }
 
 export const walSol = () => wallets().reduce((s, w) => s + (st.S.bal[w.a] || 0), 0);
-export const dlSol = () => wallets().reduce((s, w) => s + ((st.S.dl[w.a]?.pos || 0) + (st.S.dl[w.a]?.fee || 0)), 0);
+export const rentSol = () => wallets().reduce((s, w) => s + (st.S.dl[w.a]?.rent || 0), 0);
+export const dlSol = () => wallets().reduce((s, w) => s + ((st.S.dl[w.a]?.pos || 0) + (st.S.dl[w.a]?.fee || 0) + (st.S.dl[w.a]?.rent || 0)), 0);
 export const usdcSol = () => (st.S.price ? wallets().reduce((t, w) => t + (st.S.usdc[w.a] || 0), 0) / st.S.price : 0);
 export const totalSol = () => walSol() + dlSol() + usdcSol();
-export const haveAll = () => wallets().every((w) => st.S.bal[w.a] != null && st.S.dl[w.a]);
+export const haveAll = () => wallets().every((w) => st.S.bal[w.a] != null && st.S.dl[w.a]?.rent != null);
 
 // Baris laporan + baris "hari ini" live (jika data live sudah lengkap).
 export function vrows() {
@@ -160,7 +177,7 @@ export function vrows() {
   if (!prev) { const f = rows[0]; if (!f || f.d !== today) return rows; prev = { usd: f.usd, pnlT: 0 }; }
   const sol = totalSol(), u = sol * st.S.price, man = (rows.find((r) => r.d === today) || {}).dep || 0;
   const dep = depFor(today) || man, pd = u - prev.usd - dep;
-  return [...base, { d: today, sol, price: st.S.price, usd: u, pnlD: pd, pnlT: prev.pnlT + pd, dep, live: true, note: "Live: wallet " + fmt(walSol(), 4) + " + posisi DLMM " + fmt(dlSol(), 4) + " SOL" }];
+  return [...base, { d: today, sol, price: st.S.price, usd: u, pnlD: pd, pnlT: prev.pnlT + pd, dep, live: true, note: "Live: wallet " + fmt(walSol(), 4) + " + posisi DLMM " + fmt(dlSol(), 4) + " SOL (termasuk rent " + fmt(rentSol(), 4) + ")" }];
 }
 
 export function partnerCalc() {

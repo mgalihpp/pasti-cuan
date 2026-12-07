@@ -3,6 +3,8 @@
 export const WSOL = "So11111111111111111111111111111111111111112";
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const RPCS = ["/api/rpc", "https://solana-rpc.publicnode.com", "https://api.mainnet-beta.solana.com"];
+// Estimasi rent satu akun posisi DLMM (SOL), dipakai hanya kalau lamports akun posisi tidak bisa dibaca dari chain.
+export const POS_RENT = 0.0573;
 export const COLORS = ["#409CFF", "#30D158", "#FF9F0A", "#FF6482", "#64D2FF", "#BF5AF2"];
 
 export const ACCS = {

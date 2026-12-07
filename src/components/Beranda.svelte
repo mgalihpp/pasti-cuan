@@ -96,7 +96,7 @@
     {@const wl = st.S.bal[w.a] == null}
     <div class="kv blk">
       <div style="display:flex;justify-content:space-between"><span style="color:var(--pc-text)">{w.n}</span><span class="num"><span class:sk={wl && !st.hide} style:min-width={wl && !st.hide ? "96px" : null}><Roll value={!wl ? mask(fmt(st.S.bal[w.a], 4)) + " SOL" : "--"} /></span></span></div>
-      <div class="mut num" style="font-size:12px;margin-top:4px">{w.a.slice(0, 6)}…{w.a.slice(-6)} · {#if d}posisi {mask(fmt(d.pos, 4))} + fee {mask(fmt(d.fee, 4))}{:else}<span class="sk">posisi 0.0000 + fee 0.0000</span>{/if}{st.S.ws[w.a] ? " · wSOL HawkFi " + mask(fmt(st.S.ws[w.a], 4)) : ""}{st.S.usdc[w.a] ? " · USDC " + mask(fmt(st.S.usdc[w.a], 2)) : ""}</div>
+      <div class="mut num" style="font-size:12px;margin-top:4px">{w.a.slice(0, 6)}…{w.a.slice(-6)} · {#if d}posisi {mask(fmt(d.pos, 4))} + fee {mask(fmt(d.fee, 4))}{#if d.rent} + rent {mask(fmt(d.rent, 4))}{/if}{:else}<span class="sk">posisi 0.0000 + fee 0.0000</span>{/if}{st.S.ws[w.a] ? " · wSOL HawkFi " + mask(fmt(st.S.ws[w.a], 4)) : ""}{st.S.usdc[w.a] ? " · USDC " + mask(fmt(st.S.usdc[w.a], 2)) : ""}</div>
     </div>
   {/each}
   <div class="kv"><span>Total</span><b class="num"><span class:sk={lv} style:min-width={lv ? "96px" : null}><Roll value={have ? mask(fmt(tot, 4)) + " SOL" : "--"} /></span></b></div>

@@ -285,7 +285,16 @@
           <div class="mut num" style="font-size:12px;margin-top:5px">harga {money(x.r.harga)} · saldo {mask(mask(fmt(x.r.saldo, 4)))} SOL</div>
         </div>
       {:else}
-        <div class="kv"><span>Belum ada</span></div>
+        {#if st.T}
+          <div class="kv"><span>Belum ada</span></div>
+        {:else}
+          {#each [0, 1, 2] as i (i)}
+            <div class="kv blk" aria-busy="true">
+              <div style="display:flex;justify-content:space-between;gap:10px"><span><span class="sk">00 Mmm · Nama</span></span><b class="num"><span class="sk">+$000.00</span></b></div>
+              <div class="mut num" style="font-size:12px;margin-top:5px"><span class="sk">harga $000.00 · saldo 00.0000 SOL</span></div>
+            </div>
+          {/each}
+        {/if}
       {/each}
     </div>
   </div>

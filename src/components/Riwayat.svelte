@@ -76,5 +76,12 @@
         </div>
       </a>
     </div>
+  {:else}
+    {#each [0, 1, 2, 3, 4, 5, 6] as i (i)}
+      <div class="row" aria-busy="true">
+        <div style="min-width:0"><div class="a"><span class="sk">00 Mmm</span></div><div class="b"><span class="sk">Live: wallet 0.0000 + posisi 0.0000</span></div></div>
+        <div class="r"><div class="num"><span class="sk">$0,000.00</span></div><div class="num"><span class="sk">+$00.00</span></div></div>
+      </div>
+    {/each}
   {/each}
 </div>

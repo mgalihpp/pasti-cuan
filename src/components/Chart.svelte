@@ -200,4 +200,8 @@
   </svg>
 
   <Seg small label="Rentang waktu" items={RANGES} value={range} onpick={(v) => pick(() => (range = v))} />
+{:else}
+  <div class="ck-head" aria-busy="true"><div class="ck-big num"><span class="sk" style="min-width:170px">$000.00</span></div><div class="ck-sub num"><span class="sk" style="min-width:210px">+$00.00 (+00.0%)</span></div></div>
+  <div class="sk-box" style="aspect-ratio:{W} / {H}"></div>
+  <Seg small disabled label="Rentang waktu" items={RANGES} value={0} onpick={() => {}} />
 {/if}

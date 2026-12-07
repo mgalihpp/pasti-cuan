@@ -54,5 +54,24 @@
     </a>
   </div>
 {:else}
-  <div class="pt-hero"><div class="mut">Memuat...</div></div>
+  <div class="pt-hero" aria-busy="true">
+    <div class="lbl">Dana partner aktif</div>
+    <div class="big num"><span class="sk" style="min-width:190px">$0,000.00</span></div>
+    <div class="sub num"><span class="sk" style="min-width:200px">0.0000 SOL · NAV 0.0000</span></div>
+    <div class="bar"></div>
+    <div class="legend"><span class="sk">Nama 00.0%</span><span class="sk">Nama 00.0%</span><span class="sk">Nama 00.0%</span></div>
+  </div>
+
+  <h2>Anggota</h2>
+  <div class="grp">
+    {#each [0, 1, 2] as i (i)}
+      <div class="row" aria-busy="true">
+        <div class="rl">
+          <div class="av sk-box" style="color:transparent">·</div>
+          <div style="min-width:0"><div class="a"><span class="sk">Nama</span></div><div class="b num"><span class="sk">0.0000 SOL +0.0000</span></div></div>
+        </div>
+        <div class="r" style="display:flex;align-items:center"><div><div class="num"><span class="sk">$0,000.00</span></div><div class="num"><span class="sk">+$00.00</span></div></div><span class="chev">›</span></div>
+      </div>
+    {/each}
+  </div>
 {/if}

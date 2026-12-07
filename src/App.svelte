@@ -47,8 +47,9 @@
   const warnText = $derived(st.bootErr
     ? "Data riwayat gagal dimuat. Buka lewat alamat website, bukan file lokal."
     : "Data live tidak bisa diambil di sini. Buka lewat Chrome atau Safari biasa (bukan pratinjau) lalu coba lagi.");
-  const bootShow = $derived(!(st.last && (have || st.tried)));
-  const bootText = $derived(st.loaded && !st.last ? "Belum ada riwayat. Pencatatan otomatis pertama akan membuatnya." : "Memuat data live...");
+  // Spinner lama dihapus (mendorong konten saat hilang); loading sekarang berupa skeleton di tiap halaman.
+  const noHist = $derived(st.loaded && !st.last);
+  const skStop = $derived(st.bootErr || noHist);
 
   let scrolled = $state(false);
   let ptrEl = $state(null);
@@ -152,15 +153,13 @@
   });
 </script>
 
-<div id="app">
+<div id="app" class:sk-stop={skStop}>
   <Ticker />
   <div class="cnav" class:on={scrolled}><div>{cnavTitle}</div></div>
   <Avatar onSwitch={switchAcc} />
 
-  {#if bootShow}
-    <div class="bootld">{@html SPIN}<span>{bootText}</span></div>
-  {/if}
   <div class="warnb" class:on={warnOn}>{warnText}</div>
+  {#if noHist}<div class="bootld"><span>Belum ada riwayat. Pencatatan otomatis pertama akan membuatnya.</span></div>{/if}
   <div id="ptr" bind:this={ptrEl}><span>{#if ptrTxtHtml}{@html ptrTxtHtml}{/if}{ptrTxt}</span></div>
 
   <section class="page" class:on={pg === "beranda"} id="p-beranda">

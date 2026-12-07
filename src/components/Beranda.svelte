@@ -4,6 +4,7 @@
   import { fmt, cls, tgl } from "../lib/logic.js";
   import { IC_SOL } from "../lib/icons.js";
   import Chart from "./Chart.svelte";
+  import BinStrip from "./BinStrip.svelte";
 
   const p = $derived(st.S.price);
   const have = $derived(haveAll());
@@ -50,12 +51,15 @@
   <div class="grp">
     {#if pls.length}
       {#each pls as q}
-        <div class="row">
-          <div style="min-width:0">
-            <div class="a">{q.x}/{q.y}<span class="tag">bin {q.bin}</span>{#if q.out}<span class="tag out">di luar range</span>{/if}</div>
-            <div class="b num">fee belum klaim {mask(fmt(q.fee, 4))} SOL</div>
+        <div class="pool">
+          <div class="row">
+            <div style="min-width:0">
+              <div class="a">{q.x}/{q.y}<span class="tag">bin {q.bin}</span>{#if q.out}<span class="tag out">di luar range</span>{/if}</div>
+              <div class="b num">fee belum klaim {mask(fmt(q.fee, 4))} SOL</div>
+            </div>
+            <div class="r"><div class="num">{mask(fmt(q.sol, 4))} SOL</div><div class="num {cls(q.pnl)}">{mask((q.pnl >= 0 ? "+" : "-") + fmt(Math.abs(q.pnl), 4))}</div></div>
           </div>
-          <div class="r"><div class="num">{mask(fmt(q.sol, 4))} SOL</div><div class="num {cls(q.pnl)}">{mask((q.pnl >= 0 ? "+" : "-") + fmt(Math.abs(q.pnl), 4))}</div></div>
+          {#if q.bins}<div class="binwrap"><BinStrip bins={q.bins} act={q.act} binStep={q.bin} /></div>{/if}
         </div>
       {/each}
     {:else}

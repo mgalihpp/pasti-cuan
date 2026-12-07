@@ -115,12 +115,25 @@ export async function getBal() {
   } catch (e) { S.ok.rpc = false; }
 }
 
+// Sebaran bin posisi terbuka per pool (range bawah/atas + active bin). Gagal = visual bin tidak tampil, data lain tetap jalan.
+async function getBins(q) {
+  try {
+    const j = await jget("https://dlmm.datapi.meteora.ag/positions/" + q.addr + "/pnl?user=" + q.w + "&status=open&page_size=50");
+    const ps = (j.positions || []).filter((x) => !x.isClosed && x.lowerBinId != null && x.upperBinId != null);
+    if (!ps.length) return;
+    q.act = ps[0].poolActiveBinId ?? null;
+    q.px = ps[0].poolActivePrice != null ? +ps[0].poolActivePrice : null;
+    q.bins = ps.map((x) => ({ lo: x.lowerBinId, hi: x.upperBinId, out: !!x.isOutOfRange, minP: +x.minPrice, maxP: +x.maxPrice }));
+  } catch (_) {}
+}
+
 export async function getDlmm() {
   const S = st.S;
   try {
     await Promise.all(wallets().map(async (w) => {
       const j = await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user=" + w.a), t = j.total || {};
-      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), n: j.totalPositions || 0, pools: (j.pools || []).map((p) => ({ x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange })) };
+      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), n: j.totalPositions || 0, pools: (j.pools || []).map((p) => ({ addr: p.poolAddress || p.address || p.pool_address || "", w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange })) };
+      await Promise.all(S.dl[w.a].pools.filter((q) => q.addr).map((q) => getBins(q)));
       try { const l = await jget("https://dlmm.datapi.meteora.ag/portfolio/total?user=" + w.a); S.life[w.a] = { sol: +(l.totalPnlSol || 0), usd: +(l.totalPnlUsd || 0), n: l.totalClosedPositions || 0 }; } catch (_) {}
     }));
     S.ok.dl = true; S.t.dl = Date.now();

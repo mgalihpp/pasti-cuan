@@ -125,6 +125,7 @@ async function getBins(q) {
     q.px = ps[0].poolActivePrice != null ? +ps[0].poolActivePrice : null;
     q.bins = ps.map((x) => ({ lo: x.lowerBinId, hi: x.upperBinId, out: !!x.isOutOfRange, minP: +x.minPrice, maxP: +x.maxPrice }));
   } catch (_) {}
+  finally { q.done = true; }
 }
 
 export async function getDlmm() {
@@ -132,7 +133,8 @@ export async function getDlmm() {
   try {
     await Promise.all(wallets().map(async (w) => {
       const j = await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user=" + w.a), t = j.total || {};
-      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), n: j.totalPositions || 0, pools: (j.pools || []).map((p) => ({ addr: p.poolAddress || p.address || p.pool_address || "", w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange })) };
+      const prev = S.dl[w.a]?.pools || [];
+      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), n: j.totalPositions || 0, pools: (j.pools || []).map((p) => { const addr = p.poolAddress || p.address || p.pool_address || "", o = prev.find((x) => x.addr && x.addr === addr); return { addr, bins: o?.bins, act: o?.act, done: !!o?.done, w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange }; }) };
       await Promise.all(S.dl[w.a].pools.filter((q) => q.addr).map((q) => getBins(q)));
       try { const l = await jget("https://dlmm.datapi.meteora.ag/portfolio/total?user=" + w.a); S.life[w.a] = { sol: +(l.totalPnlSol || 0), usd: +(l.totalPnlUsd || 0), n: l.totalClosedPositions || 0 }; } catch (_) {}
     }));

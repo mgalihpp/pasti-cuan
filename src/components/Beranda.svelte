@@ -59,7 +59,7 @@
             </div>
             <div class="r"><div class="num">{mask(fmt(q.sol, 4))} SOL</div><div class="num {cls(q.pnl)}">{mask((q.pnl >= 0 ? "+" : "-") + fmt(Math.abs(q.pnl), 4))}</div></div>
           </div>
-          {#if q.bins}<div class="binwrap"><BinStrip bins={q.bins} act={q.act} binStep={q.bin} /></div>{/if}
+          {#if q.bins}<div class="binwrap"><BinStrip bins={q.bins} act={q.act} binStep={q.bin} /></div>{:else if q.addr && !q.done}<div class="binwrap"><div class="bs-ph"></div></div>{/if}
         </div>
       {/each}
     {:else}

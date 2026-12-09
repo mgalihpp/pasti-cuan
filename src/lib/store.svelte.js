@@ -1,4 +1,5 @@
 // State aplikasi (satu sumber) dan semua pengambilan data. Port dari logika script index.html lama.
+import { rawBins, accGetter } from "./dlmmbins.js";
 import { ACCS, RPCS, USDC_MINT, WSOL, POS_RENT, calcPartners, pendingDep, partnerHistory, fmt, wibToday } from "./logic.js";
 
 const ls = {
@@ -128,6 +129,31 @@ async function posRent(addrs, n) {
   return sum + Math.max(0, n - got) * POS_RENT;
 }
 
+// Ubah isi mentah per bin ke nilai SOL. Desimal token tidak diketahui, jadi skala diambil dari total API
+// (harus pangkat 10); kalau tidak cocok, data on-chain dianggap salah baca dan tidak dipakai.
+function binValues(raw, q) {
+  if (!raw || q.act == null || q.px == null) return null;
+  const t = q.tok, ids = Object.keys(raw).map(Number);
+  if (!ids.length) return null;
+  const sx = ids.reduce((a, i) => a + Number(raw[i].x), 0), sy = ids.reduce((a, i) => a + Number(raw[i].y), 0);
+  const scale = (ui, rw) => {
+    if (!rw) return ui > 1e-9 ? NaN : 1;
+    const k = ui / rw, e = Math.log10(k);
+    return Math.abs(e - Math.round(e)) < 0.01 ? Math.pow(10, Math.round(e)) : NaN;
+  };
+  const kx = scale(t.x, sx), ky = scale(t.y, sy);
+  if (!isFinite(kx) || !isFinite(ky)) return null;
+  const fy = t.y > 0 ? t.ys / t.y : q.y === "SOL" ? 1 : null; // nilai 1 token Y dalam SOL
+  const fx0 = t.x > 0 ? t.xs / t.x : 0; // cadangan: nilai rata-rata 1 token X dalam SOL
+  const r = {};
+  for (const i of ids) {
+    const x = Number(raw[i].x) * kx, y = Number(raw[i].y) * ky;
+    const px = q.px * Math.pow(1 + (q.bin || 0) / 10000, i - q.act);
+    r[i] = { x: fy != null ? x * px * fy : x * fx0, y: fy != null ? y * fy : y };
+  }
+  return r;
+}
+
 // Sebaran bin posisi terbuka per pool (range bawah/atas + active bin). Gagal = visual bin tidak tampil, data lain tetap jalan.
 async function getBins(q) {
   try {
@@ -147,6 +173,11 @@ async function getBins(q) {
       fx: sum("unclaimedFeeTokenX", "amount"), fxs: sum("unclaimedFeeTokenX", "amountSol"),
       fy: sum("unclaimedFeeTokenY", "amount"), fys: sum("unclaimedFeeTokenY", "amountSol"),
     } : null;
+    // Isi asli per bin dari on-chain (paling cepat tiap 45 detik). Gagal atau tidak cocok = grafik pakai perkiraan.
+    if (q.tok && q.pk?.length && Date.now() - (q.lqT || 0) > 45000) {
+      q.lqT = Date.now();
+      try { q.lq = binValues(await rawBins(q.pk, accGetter(rpc)), q); } catch (_) { q.lq = null; }
+    }
   } catch (_) {}
   finally { q.done = true; }
 }
@@ -157,7 +188,7 @@ export async function getDlmm() {
     await Promise.all(wallets().map(async (w) => {
       const j = await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user=" + w.a), t = j.total || {};
       const prev = S.dl[w.a]?.pools || [];
-      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), rent: S.dl[w.a]?.rent, n: j.totalPositions || 0, pools: (j.pools || []).map((p) => { const addr = p.poolAddress || p.address || p.pool_address || "", o = prev.find((x) => x.addr && x.addr === addr); return { addr, bins: o?.bins, act: o?.act, px: o?.px, tok: o?.tok, ix: p.tokenXIcon || null, iy: p.tokenYIcon || null, done: !!o?.done, w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange }; }) };
+      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), rent: S.dl[w.a]?.rent, n: j.totalPositions || 0, pools: (j.pools || []).map((p) => { const addr = p.poolAddress || p.address || p.pool_address || "", o = prev.find((x) => x.addr && x.addr === addr); return { addr, bins: o?.bins, act: o?.act, px: o?.px, tok: o?.tok, lq: o?.lq, lqT: o?.lqT, ix: p.tokenXIcon || null, iy: p.tokenYIcon || null, done: !!o?.done, w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange }; }) };
       await Promise.all(S.dl[w.a].pools.filter((q) => q.addr).map((q) => getBins(q)));
       const pk = [...new Set(S.dl[w.a].pools.flatMap((q) => q.pk || []))];
       S.dl[w.a].rent = await posRent(pk, Math.max(S.dl[w.a].n, pk.length));

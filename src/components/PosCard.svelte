@@ -48,20 +48,26 @@
       for (let i = s; i <= e; i++) {
         if (!filled.has(i)) continue;
         f++;
-        if (share) { if (i <= act) yv += share.y; if (i >= act) xv += share.x; }
+        if (q.lq) { const v = q.lq[i]; if (v) { yv += v.y; xv += v.x; } }
+        else if (share) { if (i <= act) yv += share.y; if (i >= act) xv += share.x; }
       }
       // kind: base = token X, quote = SOL, mix = berisi keduanya; ys = porsi SOL (%) untuk kolom mix.
       let kind = !f ? "" : act == null ? "base" : e < act ? "quote" : s > act ? "base" : "mix", ys = 50;
-      if (kind === "mix" && share) {
+      // Data on-chain: warna mengikuti isi sebenarnya (bin bisa saja kosong salah satu sisi).
+      if (q.lq && f) kind = xv > 0 && yv > 0 ? "mix" : yv > 0 ? "quote" : xv > 0 ? "base" : "nil";
+      if (kind === "mix" && (share || q.lq)) {
         const tot = yv + xv;
         if (tot <= 0) ys = 50;
         else { ys = (yv / tot) * 100; if (ys < 0.5) kind = "base"; else if (ys > 99.5) kind = "quote"; }
       }
-      r.push({ s, e, kind, ys });
+      r.push({ s, e, kind, ys, v: xv + yv });
     }
     return r;
   });
   const ncol = $derived(cols.length);
+  // Tinggi batang: proporsional isi (nilai SOL) kalau ada data per bin; kalau tidak, rata.
+  const vmax = $derived(q.lq ? Math.max(0, ...cols.map((c) => c.v)) : 0);
+  const hOf = (c) => (!vmax || !c.kind ? 100 : c.kind === "nil" ? 4 : Math.max(8, (c.v / vmax) * 100));
   const actPos = $derived(act == null ? null : ((Math.floor((act - a0) / per) + 0.5) / ncol) * 100);
   const tipPos = $derived(actPos == null ? 50 : Math.min(88, Math.max(12, actPos)));
 
@@ -149,7 +155,7 @@
         <span class="tip num" class:off={out} style="left:{tipPos}%">{@render price(q.px)}</span>
       {/if}
       <div class="bars" style="--n:{ncol};--gap:{ncol > 24 ? 1 : ncol > 10 ? 2 : 3}px">
-        {#each cols as c}<span class="cb {c.kind}" style:--ys={c.kind === "mix" ? c.ys + "%" : null}></span>{/each}
+        {#each cols as c}<span class="cb {c.kind}" style:--ys={c.kind === "mix" ? c.ys + "%" : null} style:height={hOf(c) + "%"}></span>{/each}
         {#if actPos != null}<b class="mk" class:off={out} style="left:{actPos}%"></b>{/if}
       </div>
     </div>
@@ -192,8 +198,9 @@
   .ch { position: relative; padding-top: 24px; margin-top: 10px; }
   .tip { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: #fff; color: #000; white-space: nowrap; pointer-events: none; }
   .tip.off { background: var(--pc-warning); }
-  .bars { position: relative; height: 84px; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: 100%; gap: var(--gap); border-bottom: 1px solid var(--pc-surface-3); }
-  .cb { border-radius: 3px 3px 0 0; background: rgba(255, 255, 255, .04); }
+  .bars { position: relative; height: 84px; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: 100%; align-items: end; gap: var(--gap); border-bottom: 1px solid var(--pc-surface-3); }
+  .cb { align-self: end; border-radius: 3px 3px 0 0; background: rgba(255, 255, 255, .04); transition: height .4s var(--pc-ease); }
+  .cb.nil { background: var(--pc-surface-3); }
   .cb.base, .lg i.tx { background: var(--tx); }
   .cb.quote, .lg i.ty { background: var(--ty); }
   .cb.mix { background: linear-gradient(180deg, var(--ty) 0 var(--ys, 50%), var(--tx) var(--ys, 50%) 100%); transition: background .4s; }

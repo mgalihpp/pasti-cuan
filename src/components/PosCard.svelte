@@ -3,6 +3,7 @@
   // range harga, PnL, likuiditas, fee belum klaim, lalu grafik bin dengan penanda harga pool.
   import { mask } from "../lib/store.svelte.js";
   import { fmt, cls } from "../lib/logic.js";
+  import { IC_SOL } from "../lib/icons.js";
 
   let { q } = $props();
 
@@ -27,8 +28,8 @@
   const pad = $derived(out ? Math.max(2, Math.round(nBin * 0.12)) : 0);
   const a0 = $derived(Math.min(lo, act ?? lo) - (out < 0 ? pad : 0));
   const a1 = $derived(Math.max(hi, act ?? hi) + (out > 0 ? pad : 0));
-  // Terlalu banyak bin: kelompokkan supaya batang tetap terbaca di layar HP (maks ~48 batang).
-  const per = $derived(Math.max(1, Math.ceil((a1 - a0 + 1) / 48)));
+  // Terlalu banyak bin: kelompokkan supaya batang tetap terbaca di layar HP (maks ~36 batang).
+  const per = $derived(Math.max(1, Math.ceil((a1 - a0 + 1) / 36)));
   const cols = $derived.by(() => {
     const r = [];
     for (let s = a0; s <= a1; s += per) {
@@ -42,7 +43,7 @@
   });
   const ncol = $derived(cols.length);
   const actPos = $derived(act == null ? null : ((Math.floor((act - a0) / per) + 0.5) / ncol) * 100);
-  const tipPos = $derived(actPos == null ? 50 : Math.min(82, Math.max(18, actPos)));
+  const tipPos = $derived(actPos == null ? 50 : Math.min(88, Math.max(12, actPos)));
 
   const pctOf = (id) => (act == null ? null : (Math.pow(1 + step / 10000, id - act) - 1) * 100);
   const sg = (v) => (v == null ? "" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0) + "%");
@@ -66,130 +67,84 @@
   <span class="px">{p.a}{#if p.z}<sub>{p.z}</sub>{p.b}{/if}</span>
 {/snippet}
 
-<article class="pc">
-  <header class="pc-hd">
-    <div class="pc-tk" aria-hidden="true">
-      <span class="tk tx">{(q.x || "?").slice(0, 1)}</span>
-      <span class="tk ty">{(q.y || "?").slice(0, 1)}</span>
-    </div>
-    <div class="pc-ttl">
-      <div class="pc-rng num">
-        {#if has && minP != null}{@render price(minP)}<span class="dash">–</span>{@render price(maxP)}{:else}{q.x}/{q.y}{/if}
-      </div>
-      <div class="pc-sub">
-        <span>{q.x}/{q.y}<span class="sep">·</span>bin step {step}</span>
-        {#if has || q.out}
-          <span class="st" class:off={q.out || out}><i></i>{q.out || out ? "Di luar range" : "Dalam range"}</span>
-        {/if}
-      </div>
-    </div>
-  </header>
-
-  <div class="pc-kv">
-    <div>
-      <div class="l">PnL</div>
-      <div class="v num {cls(q.pnl)}">{mask((q.pnl >= 0 ? "+" : "-") + fmt(Math.abs(q.pnl), 4) + " SOL")}{#if pnlPct != null && isFinite(pnlPct)}<small>&nbsp;({mask((pnlPct >= 0 ? "+" : "") + fmt(pnlPct, 2) + "%")})</small>{/if}</div>
-    </div>
-    <div>
-      <div class="l">Harga pool</div>
-      <div class="v num">{#if q.px != null}{@render price(q.px)}{:else}--{/if}</div>
-    </div>
+<svelte:element this={link ? "a" : "div"} class="pc" href={link} target={link ? "_blank" : null} rel={link ? "noopener" : null} aria-label={link ? q.x + "/" + q.y + ", buka di Meteora" : null}>
+  <div class="hd">
+    <span class="tk" aria-hidden="true"><i class="tx">{(q.x || "?").slice(0, 1)}</i><i class="ty">{(q.y || "?").slice(0, 1)}</i></span>
+    <b class="pair">{q.x}/{q.y}</b>
+    {#if has || q.out}<span class="st" class:off={q.out || out}><i></i>{q.out || out ? "Luar range" : "Dalam range"}</span>{/if}
+    {#if link}<svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>{/if}
   </div>
 
-  <div class="pc-kv">
-    <div>
-      <div class="l">Likuiditas</div>
-      <div class="v num">{mask(fmt(q.sol, 4))} <span class="u">SOL</span></div>
-    </div>
-    <div>
-      <div class="l">Fee belum klaim</div>
-      <div class="v num">{mask(fmt(q.fee, 4))} <span class="u">SOL</span></div>
-    </div>
+  <div class="rng num">
+    {#if has && minP != null}{@render price(minP)} – {@render price(maxP)}<span class="mut">&nbsp;·&nbsp;{nBin} bin&nbsp;·&nbsp;step {step}</span>{:else}&nbsp;{/if}
+  </div>
+
+  <div class="st3">
+    <div><small>Likuiditas</small><b class="num">{@html IC_SOL}{mask(fmt(q.sol, q.sol >= 100 ? 2 : 3))}</b></div>
+    <div><small>PnL</small><b class="num {cls(q.pnl)}">{mask((q.pnl >= 0 ? "+" : "−") + fmt(Math.abs(q.pnl), 3))}</b>{#if pnlPct != null && isFinite(pnlPct)}<em class="num {cls(q.pnl)}">{mask((pnlPct >= 0 ? "+" : "") + fmt(pnlPct, 2) + "%")}</em>{/if}</div>
+    <div><small>Fee</small><b class="num">{@html IC_SOL}{mask(fmt(q.fee, 4))}</b></div>
   </div>
 
   {#if has}
-    <div class="pc-lg"><span><i class="tx"></i>{q.x}</span><span><i class="ty"></i>{q.y}</span></div>
-    <div class="pc-ch" role="img" aria-label="Sebaran {nBin} bin, harga pool {out ? (out < 0 ? 'di bawah' : 'di atas') + ' range' : 'di dalam range'}">
-      {#if act != null}
-        <div class="tip" class:off={out} style="left:{tipPos}%">
-          <small>Harga pool</small>
-          <b class="num">{#if q.px != null}{@render price(q.px)}{:else}bin {act}{/if}</b>
-        </div>
+    <div class="ch" role="img" aria-label="Sebaran {nBin} bin, harga pool {out ? (out < 0 ? 'di bawah' : 'di atas') + ' range' : 'di dalam range'}">
+      {#if act != null && q.px != null}
+        <span class="tip num" class:off={out} style="left:{tipPos}%">{@render price(q.px)}</span>
       {/if}
-      <div class="bars" style="--n:{ncol};--gap:{ncol > 30 ? 1 : ncol > 14 ? 2 : 4}px">
-        {#each cols as c}
-          <span class="bar {c.kind}"></span>
-        {/each}
+      <div class="bars" style="--n:{ncol};--gap:{ncol > 24 ? 1 : ncol > 10 ? 2 : 3}px">
+        {#each cols as c}<span class="cb {c.kind}"></span>{/each}
         {#if actPos != null}<b class="mk" class:off={out} style="left:{actPos}%"></b>{/if}
       </div>
-      <div class="axis"></div>
     </div>
-    <div class="pc-ax num">
-      <span>{@render price(minP)}<em>{sg(pctOf(lo))}</em></span>
-      <span class="mid">{nBin} bin</span>
-      <span class="r">{@render price(maxP)}<em>{sg(pctOf(hi + 1))}</em></span>
-    </div>
+    <div class="ax num"><span>{sg(pctOf(lo))}</span><span class="lg"><i class="tx"></i>{q.x}<i class="ty"></i>{q.y}</span><span>{sg(pctOf(hi + 1))}</span></div>
   {:else if q.addr && !q.done}
-    <div class="pc-ph sk-box"></div>
+    <div class="ph sk-box"></div>
   {/if}
-
-  {#if link}
-    <a class="pc-go" href={link} target="_blank" rel="noopener">
-      Buka di Meteora
-      <svg class="go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
-    </a>
-  {/if}
-</article>
+</svelte:element>
 
 <style>
-  .pc { --tx: #5B3FD6; --ty: #46A9D6; background: var(--pc-surface-1); border-radius: 18px; padding: 16px; margin: 0 16px; }
-  .pc + :global(.pc) { margin-top: 12px; }
+  .pc { --tx: #6A4FE8; --ty: #46A9D6; display: block; background: var(--pc-surface-1); border-radius: 16px; padding: 14px 14px 12px; margin: 0 16px; color: inherit; -webkit-tap-highlight-color: transparent; transition: background .15s; }
+  .pc + :global(.pc) { margin-top: 10px; }
+  a.pc:active { background: var(--pc-surface-2); }
 
-  .pc-hd { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: .5px solid var(--pc-separator); }
-  .pc-tk { position: relative; width: 50px; height: 32px; flex: none; }
-  .tk { position: absolute; top: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #fff; border: 2px solid var(--pc-surface-1); }
-  .tk.tx { left: 0; background: var(--tx); }
-  .tk.ty { left: 18px; background: linear-gradient(135deg, #9945FF, #14F195); }
-  .pc-ttl { min-width: 0; flex: 1; }
-  .pc-rng { font-size: 21px; font-weight: 700; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dash { color: var(--pc-text-2); margin: 0 6px; font-weight: 500; }
-  .pc-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 13px; color: var(--pc-text-2); margin-top: 4px; }
-  .sep { margin: 0 6px; }
-  .st { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 99px; background: rgba(48, 209, 88, .14); color: #7ee79a; }
+  .hd { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .tk { position: relative; width: 36px; height: 22px; flex: none; }
+  .tk i { position: absolute; top: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 10.5px/1 var(--pc-font); font-style: normal; color: #fff; box-shadow: 0 0 0 2px var(--pc-surface-1); }
+  .tk .tx { left: 0; z-index: 1; background: var(--tx); }
+  .tk .ty { left: 14px; background: linear-gradient(135deg, #9945FF, #14F195); }
+  .pair { font-size: 16px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 99px; background: rgba(48, 209, 88, .14); color: #7ee79a; white-space: nowrap; }
   .st i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .st.off { background: rgba(255, 159, 10, .16); color: #ffb340; }
+  .go { flex: none; width: 16px; height: 16px; color: var(--pc-text-3); }
+  .hd > .pair + .go { margin-left: auto; }
 
-  .pc-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 0; border-bottom: .5px solid var(--pc-separator); }
-  .pc-kv .l { font-size: 13px; color: var(--pc-text-2); }
-  .pc-kv .v { font-size: 17px; font-weight: 600; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pc-kv .v small { font-size: 13px; font-weight: 500; }
-  .u { color: var(--pc-text-2); font-weight: 500; font-size: 14px; }
-  .px sub { font-size: .68em; vertical-align: -.25em; line-height: 0; margin: 0 .5px; }
+  .rng { font-size: 13px; color: var(--pc-text-2); margin: 4px 0 0 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rng .mut { color: var(--pc-text-3); }
+  .px sub { font-size: .7em; vertical-align: -.25em; line-height: 0; margin: 0 .5px; }
 
-  .pc-lg { display: flex; gap: 16px; font-size: 13px; color: var(--pc-text-2); margin: 16px 0 0; }
-  .pc-lg i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
-  .pc-lg i.tx, .bar.base { background: var(--tx); }
-  .pc-lg i.ty, .bar.quote { background: var(--ty); }
+  .st3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; background: var(--pc-surface-2); border-radius: 12px; padding: 9px 0; }
+  .st3 > div { padding: 0 10px; min-width: 0; }
+  .st3 > div + div { border-left: .5px solid var(--pc-surface-3); }
+  .st3 small { display: block; font-size: 11px; color: var(--pc-text-2); }
+  .st3 b { display: block; font-size: 15px; font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st3 b :global(svg.ic) { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; }
+  .st3 em { display: block; font-style: normal; font-size: 11px; font-weight: 500; margin-top: 1px; }
 
-  .pc-ch { position: relative; padding-top: 52px; margin-top: 4px; }
-  .tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--pc-surface-2); border: .5px solid var(--pc-surface-3); border-radius: 9px; padding: 5px 10px; text-align: center; white-space: nowrap; pointer-events: none; }
-  .tip small { display: block; font-size: 11px; color: var(--pc-text-2); }
-  .tip b { font-size: 13px; font-weight: 600; }
-  .tip.off { border-color: rgba(255, 159, 10, .5); }
-  .bars { position: relative; height: 96px; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: var(--gap); align-items: end; }
-  .bar { height: 100%; border-radius: 5px 5px 0 0; background: rgba(255, 255, 255, .035); }
-  .bar.mix { background: linear-gradient(180deg, var(--ty) 0 46%, var(--tx) 46% 100%); }
-  .mk { position: absolute; top: -8px; bottom: 0; width: 2px; margin-left: -1px; background: #fff; border-radius: 1px; box-shadow: 0 0 6px rgba(255, 255, 255, .6); }
-  .mk.off { background: var(--pc-warning); box-shadow: 0 0 6px rgba(255, 159, 10, .7); }
-  .axis { height: 1px; background: var(--pc-surface-3); }
+  .ch { position: relative; padding-top: 24px; margin-top: 10px; }
+  .tip { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: #fff; color: #000; white-space: nowrap; pointer-events: none; }
+  .tip.off { background: var(--pc-warning); }
+  .bars { position: relative; height: 52px; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: 100%; gap: var(--gap); border-bottom: 1px solid var(--pc-surface-3); }
+  .cb { border-radius: 3px 3px 0 0; background: rgba(255, 255, 255, .04); }
+  .cb.base, .lg i.tx { background: var(--tx); }
+  .cb.quote, .lg i.ty { background: var(--ty); }
+  .cb.mix { background: linear-gradient(180deg, var(--ty) 0 46%, var(--tx) 46% 100%); }
+  .mk { position: absolute; top: -6px; bottom: -1px; width: 2px; margin-left: -1px; background: #fff; border-radius: 1px; }
+  .mk.off { background: var(--pc-warning); }
 
-  .pc-ax { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; font-size: 12.5px; color: var(--pc-text-2); margin-top: 8px; }
-  .pc-ax em { display: block; font-style: normal; font-size: 11px; color: var(--pc-text-3); margin-top: 1px; }
-  .pc-ax .mid { text-align: center; align-self: center; }
-  .pc-ax .r { text-align: right; }
-  .pc-ph { height: 150px; margin-top: 16px; }
-
-  .pc-go svg.go { width: 16px; height: 16px; flex: none; }
-  .pc-go { display: flex; white-space: nowrap; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; height: 44px; border-radius: 12px; background: var(--pc-surface-2); color: var(--pc-text); font-size: 15px; font-weight: 600; }
-  .pc-go:active { background: var(--pc-surface-3); }
+  .ax { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--pc-text-3); margin-top: 6px; }
+  .lg { display: inline-flex; align-items: center; gap: 5px; color: var(--pc-text-2); min-width: 0; overflow: hidden; white-space: nowrap; }
+  .lg i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; }
+  .lg i + i, .lg i.ty { margin-left: 6px; }
+  @media (max-width: 350px) { .st3 > div { padding: 0 8px; } .st3 b { font-size: 14px; } .pair { font-size: 15px; } }
+  .ph { height: 82px; margin-top: 10px; }
 </style>

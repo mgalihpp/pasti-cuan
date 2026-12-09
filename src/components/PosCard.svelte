@@ -30,14 +30,34 @@
   const a1 = $derived(Math.max(hi, act ?? hi) + (out > 0 ? pad : 0));
   // Terlalu banyak bin: kelompokkan supaya batang tetap terbaca di layar HP (maks ~36 batang).
   const per = $derived(Math.max(1, Math.ceil((a1 - a0 + 1) / 36)));
+  // Isi tiap bin (dalam nilai SOL). Bin di bawah harga hanya berisi SOL, di atas harga hanya token X,
+  // bin aktif berisi keduanya. API tidak memberi isi per bin, jadi total tiap token dibagi rata
+  // ke bin di sisinya (bentuk Spot); bin aktif ikut berubah saat SOL/token X di posisi habis.
+  const share = $derived.by(() => {
+    const t = q.tok;
+    if (!t || act == null) return null;
+    let nY = 0, nX = 0;
+    for (const i of filled) { if (i <= act) nY++; if (i >= act) nX++; }
+    return { y: nY ? t.ys / nY : 0, x: nX ? t.xs / nX : 0 };
+  });
   const cols = $derived.by(() => {
     const r = [];
     for (let s = a0; s <= a1; s += per) {
       const e = Math.min(a1, s + per - 1);
-      let f = 0; for (let i = s; i <= e; i++) if (filled.has(i)) f++;
-      // kind: base = token X (di atas harga), quote = SOL (di bawah harga), mix = berisi bin aktif.
-      const kind = !f ? "" : act == null ? "base" : e < act ? "quote" : s > act ? "base" : "mix";
-      r.push({ s, e, kind });
+      let f = 0, yv = 0, xv = 0;
+      for (let i = s; i <= e; i++) {
+        if (!filled.has(i)) continue;
+        f++;
+        if (share) { if (i <= act) yv += share.y; if (i >= act) xv += share.x; }
+      }
+      // kind: base = token X, quote = SOL, mix = berisi keduanya; ys = porsi SOL (%) untuk kolom mix.
+      let kind = !f ? "" : act == null ? "base" : e < act ? "quote" : s > act ? "base" : "mix", ys = 50;
+      if (kind === "mix" && share) {
+        const tot = yv + xv;
+        if (tot <= 0) ys = 50;
+        else { ys = (yv / tot) * 100; if (ys < 0.5) kind = "base"; else if (ys > 99.5) kind = "quote"; }
+      }
+      r.push({ s, e, kind, ys });
     }
     return r;
   });
@@ -129,7 +149,7 @@
         <span class="tip num" class:off={out} style="left:{tipPos}%">{@render price(q.px)}</span>
       {/if}
       <div class="bars" style="--n:{ncol};--gap:{ncol > 24 ? 1 : ncol > 10 ? 2 : 3}px">
-        {#each cols as c}<span class="cb {c.kind}"></span>{/each}
+        {#each cols as c}<span class="cb {c.kind}" style:--ys={c.kind === "mix" ? c.ys + "%" : null}></span>{/each}
         {#if actPos != null}<b class="mk" class:off={out} style="left:{actPos}%"></b>{/if}
       </div>
     </div>
@@ -176,7 +196,7 @@
   .cb { border-radius: 3px 3px 0 0; background: rgba(255, 255, 255, .04); }
   .cb.base, .lg i.tx { background: var(--tx); }
   .cb.quote, .lg i.ty { background: var(--ty); }
-  .cb.mix { background: linear-gradient(180deg, var(--ty) 0 46%, var(--tx) 46% 100%); }
+  .cb.mix { background: linear-gradient(180deg, var(--ty) 0 var(--ys, 50%), var(--tx) var(--ys, 50%) 100%); transition: background .4s; }
   .mk { position: absolute; top: -6px; bottom: -1px; width: 2px; margin-left: -1px; background: #fff; border-radius: 1px; }
   .mk.off { background: var(--pc-warning); }
 

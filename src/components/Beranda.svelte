@@ -4,7 +4,7 @@
   import { fmt, cls, tgl } from "../lib/logic.js";
   import { IC_SOL } from "../lib/icons.js";
   import Chart from "./Chart.svelte";
-  import BinStrip from "./BinStrip.svelte";
+  import PosCard from "./PosCard.svelte";
 
   const p = $derived(st.S.price);
   const have = $derived(haveAll());
@@ -51,43 +51,30 @@
   <Chart />
 </div></div>
 
-<h2>Posisi aktif</h2>
-<div class="grp">
-  {#if pls.length}
-    {#each pls as q}
-      <div class="pool">
-        <div class="row">
-          <div style="min-width:0">
-            <div class="a">{q.x}/{q.y}<span class="tag">bin {q.bin}</span>{#if q.out}<span class="tag out">di luar range</span>{/if}</div>
-            <div class="b num">fee belum klaim {mask(fmt(q.fee, 4))} SOL</div>
-          </div>
-          <div class="r"><div class="num">{mask(fmt(q.sol, 4))} SOL</div><div class="num {cls(q.pnl)}">{mask((q.pnl >= 0 ? "+" : "-") + fmt(Math.abs(q.pnl), 4))}</div></div>
-        </div>
-        {#if q.bins}<div class="binwrap"><BinStrip bins={q.bins} act={q.act} binStep={q.bin} /></div>{:else if q.addr && !q.done}<div class="binwrap"><div class="bs-ph sk-box"></div></div>{/if}
-      </div>
-    {/each}
-  {:else if !have}
-    <div class="pool" aria-busy="true">
-      <div class="row">
-        <div style="min-width:0">
-          <div class="a"><span class="sk">MOON/SOL</span><span class="tag sk" style="min-width:56px">bin 00</span></div>
-          <div class="b num"><span class="sk">fee belum klaim 0.0000 SOL</span></div>
-        </div>
-        <div class="r"><div class="num"><span class="sk">0.0000 SOL</span></div><div class="num"><span class="sk">+0.0000</span></div></div>
-      </div>
-      <div class="binwrap"><div class="bs-ph sk-box"></div></div>
-    </div>
-  {:else}
-    <div class="kv"><span>Tidak ada posisi terbuka</span></div>
-  {/if}
-  {#if !acc().partner}
+<h2>Posisi aktif{#if pls.length}<span class="h2n">{pls.length}</span>{/if}</h2>
+{#if pls.length}
+  {#each pls as q (q.w + q.addr)}
+    <PosCard {q} />
+  {/each}
+{:else if !have}
+  <div class="pc-sk" aria-busy="true">
+    <div class="sk-box" style="height:34px;width:70%"></div>
+    <div class="sk-box" style="height:44px;margin-top:16px"></div>
+    <div class="sk-box" style="height:44px;margin-top:12px"></div>
+    <div class="sk-box" style="height:130px;margin-top:16px"></div>
+  </div>
+{:else}
+  <div class="grp"><div class="kv"><span>Tidak ada posisi terbuka</span></div></div>
+{/if}
+{#if !acc().partner && (lf.n || !have)}
+  <div class="grp" style="margin-top:12px">
     {#if lf.n}
       <div class="kv"><span>PnL realized Meteora</span><span class="num {cls(lf.sol)}">{mask((lf.sol >= 0 ? "+" : "-") + fmt(Math.abs(lf.sol), 2))} SOL</span></div>
-    {:else if !have}
+    {:else}
       <div class="kv"><span>PnL realized Meteora</span><span class="num sk" style="min-width:90px">+0.00 SOL</span></div>
     {/if}
-  {/if}
-</div>
+  </div>
+{/if}
 
 <h2>Wallet</h2>
 <div class="grp">

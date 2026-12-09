@@ -148,7 +148,7 @@ export async function getDlmm() {
     await Promise.all(wallets().map(async (w) => {
       const j = await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user=" + w.a), t = j.total || {};
       const prev = S.dl[w.a]?.pools || [];
-      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), rent: S.dl[w.a]?.rent, n: j.totalPositions || 0, pools: (j.pools || []).map((p) => { const addr = p.poolAddress || p.address || p.pool_address || "", o = prev.find((x) => x.addr && x.addr === addr); return { addr, bins: o?.bins, act: o?.act, done: !!o?.done, w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange }; }) };
+      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), rent: S.dl[w.a]?.rent, n: j.totalPositions || 0, pools: (j.pools || []).map((p) => { const addr = p.poolAddress || p.address || p.pool_address || "", o = prev.find((x) => x.addr && x.addr === addr); return { addr, bins: o?.bins, act: o?.act, px: o?.px, done: !!o?.done, w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange }; }) };
       await Promise.all(S.dl[w.a].pools.filter((q) => q.addr).map((q) => getBins(q)));
       const pk = [...new Set(S.dl[w.a].pools.flatMap((q) => q.pk || []))];
       S.dl[w.a].rent = await posRent(pk, Math.max(S.dl[w.a].n, pk.length));

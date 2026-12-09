@@ -49,6 +49,22 @@
   const sg = (v) => (v == null ? "" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0) + "%");
 
   const pnlPct = $derived(q.sol - q.pnl > 0 ? (q.pnl / (q.sol - q.pnl)) * 100 : null);
+  // Komposisi token (dari endpoint posisi). Persentase dihitung dari nilai SOL masing-masing token.
+  const tok = $derived(q.tok);
+  const xShare = $derived(tok && tok.xs + tok.ys > 0 ? (tok.xs / (tok.xs + tok.ys)) * 100 : null);
+  // Jumlah token ringkas: 13330 -> 13.33K, 0.05264 -> 0.05264.
+  function amt(n) {
+    const a = Math.abs(n || 0);
+    if (a >= 1e9) return fmt(n / 1e9, 2) + "B";
+    if (a >= 1e6) return fmt(n / 1e6, 2) + "M";
+    if (a >= 1e4) return fmt(n / 1e3, 2) + "K";
+    if (a >= 100) return fmt(n, 1);
+    if (a >= 10) return fmt(n, 2);
+    if (a >= 1) return fmt(n, 4);
+    if (a === 0) return "0";
+    return Number(n).toPrecision(4).replace(/0+$/, "");
+  }
+  let bad = $state({});
   const link = $derived(q.addr ? "https://app.meteora.ag/dlmm/" + q.addr : null);
 
   // Harga kecil ditulis gaya Meteora: 0.000811 -> 0.0₃811.
@@ -62,6 +78,12 @@
   }
 </script>
 
+{#snippet ico(k, c)}
+  {@const src = q["i" + k]}
+  {@const sym = q[k] || "?"}
+  <i class={c}>{#if src && !bad[k]}<img {src} alt="" loading="lazy" onerror={() => (bad = { ...bad, [k]: true })} />{:else}{sym.slice(0, 1)}{/if}</i>
+{/snippet}
+
 {#snippet price(n)}
   {@const p = pxParts(n)}
   <span class="px">{p.a}{#if p.z}<sub>{p.z}</sub>{p.b}{/if}</span>
@@ -69,7 +91,7 @@
 
 <svelte:element this={link ? "a" : "div"} class="pc" href={link} target={link ? "_blank" : null} rel={link ? "noopener" : null} aria-label={link ? q.x + "/" + q.y + ", buka di Meteora" : null}>
   <div class="hd">
-    <span class="tk" aria-hidden="true"><i class="tx">{(q.x || "?").slice(0, 1)}</i><i class="ty">{(q.y || "?").slice(0, 1)}</i></span>
+    <span class="tk" aria-hidden="true">{@render ico("x", "tx")}{@render ico("y", "ty")}</span>
     <b class="pair">{q.x}/{q.y}</b>
     {#if has || q.out}<span class="st" class:off={q.out || out}><i></i>{q.out || out ? "Luar range" : "Dalam range"}</span>{/if}
     {#if link}<svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>{/if}
@@ -84,6 +106,22 @@
     <div><small>PnL</small><b class="num {cls(q.pnl)}">{mask((q.pnl >= 0 ? "+" : "−") + fmt(Math.abs(q.pnl), 3))}</b>{#if pnlPct != null && isFinite(pnlPct)}<em class="num {cls(q.pnl)}">{mask((pnlPct >= 0 ? "+" : "") + fmt(pnlPct, 2) + "%")}</em>{/if}</div>
     <div><small>Fee</small><b class="num">{@html IC_SOL}{mask(fmt(q.fee, 4))}</b></div>
   </div>
+
+  {#if tok}
+    <div class="tks">
+      {#if xShare != null}
+        <div class="tb" role="img" aria-label="{q.x} {fmt(xShare, 0)}%, {q.y} {fmt(100 - xShare, 0)}%"><i class="tx" style="width:{xShare}%"></i><i class="ty"></i></div>
+      {/if}
+      <div class="tr th"><span>Token</span><span>Jumlah</span><span>Fee</span></div>
+      {#each [["x", "tx", tok.x, tok.xs, tok.fx, xShare], ["y", "ty", tok.y, tok.ys, tok.fy, xShare == null ? null : 100 - xShare]] as [k, c, a, as, f, sh]}
+        <div class="tr">
+          <span class="tn">{@render ico(k, c)}<span class="tl"><b>{q[k]}</b>{#if sh != null}<small>{fmt(sh, 0)}%</small>{/if}</span></span>
+          <span class="num"><b>{mask(amt(a))}</b>{#if q[k] !== "SOL" && q[k] !== "WSOL" && as > 0}<small>≈ {mask(fmt(as, 3))} SOL</small>{/if}</span>
+          <span class="num">{mask(amt(f))}</span>
+        </div>
+      {/each}
+    </div>
+  {/if}
 
   {#if has}
     <div class="ch" role="img" aria-label="Sebaran {nBin} bin, harga pool {out ? (out < 0 ? 'di bawah' : 'di atas') + ' range' : 'di dalam range'}">
@@ -108,7 +146,7 @@
 
   .hd { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .tk { position: relative; width: 36px; height: 22px; flex: none; }
-  .tk i { position: absolute; top: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 10.5px/1 var(--pc-font); font-style: normal; color: #fff; box-shadow: 0 0 0 2px var(--pc-surface-1); }
+  .tk i { overflow: hidden; position: absolute; top: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 10.5px/1 var(--pc-font); font-style: normal; color: #fff; box-shadow: 0 0 0 2px var(--pc-surface-1); }
   .tk .tx { left: 0; z-index: 1; background: var(--tx); }
   .tk .ty { left: 14px; background: linear-gradient(135deg, #9945FF, #14F195); }
   .pair { font-size: 16px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -117,6 +155,7 @@
   .st.off { background: rgba(255, 159, 10, .16); color: #ffb340; }
   .go { flex: none; width: 16px; height: 16px; color: var(--pc-text-3); }
   .hd > .pair + .go { margin-left: auto; }
+  .pc :global(i img) { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
 
   .rng { font-size: 13px; color: var(--pc-text-2); margin: 4px 0 0 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rng .mut { color: var(--pc-text-3); }
@@ -133,7 +172,7 @@
   .ch { position: relative; padding-top: 24px; margin-top: 10px; }
   .tip { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: #fff; color: #000; white-space: nowrap; pointer-events: none; }
   .tip.off { background: var(--pc-warning); }
-  .bars { position: relative; height: 52px; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: 100%; gap: var(--gap); border-bottom: 1px solid var(--pc-surface-3); }
+  .bars { position: relative; height: 84px; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: 100%; gap: var(--gap); border-bottom: 1px solid var(--pc-surface-3); }
   .cb { border-radius: 3px 3px 0 0; background: rgba(255, 255, 255, .04); }
   .cb.base, .lg i.tx { background: var(--tx); }
   .cb.quote, .lg i.ty { background: var(--ty); }
@@ -146,5 +185,24 @@
   .lg i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; }
   .lg i + i, .lg i.ty { margin-left: 6px; }
   @media (max-width: 350px) { .st3 > div { padding: 0 8px; } .st3 b { font-size: 14px; } .pair { font-size: 15px; } }
-  .ph { height: 82px; margin-top: 10px; }
+  .tks { margin-top: 12px; }
+  .tb { display: flex; height: 6px; border-radius: 99px; overflow: hidden; gap: 2px; margin-bottom: 8px; background: var(--pc-surface-2); }
+  .tb i { display: block; height: 100%; }
+  .tb i.tx { background: var(--tx); }
+  .tb i.ty { flex: 1; background: var(--ty); }
+  .tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, .85fr); gap: 8px; align-items: center; padding: 7px 0; }
+  .tr + .tr { border-top: .5px solid var(--pc-separator); }
+  .tr.th { padding: 0 0 4px; font-size: 11px; color: var(--pc-text-3); }
+  .tr > span:nth-child(n+2) { text-align: right; min-width: 0; }
+  .tr b { font-size: 14px; font-weight: 600; }
+  .tr span.num b, .tr span.num small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr small { font-size: 11px; color: var(--pc-text-2); }
+  .tr span.num:last-child { font-size: 13px; color: var(--pc-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tn { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .tl { min-width: 0; display: flex; flex-direction: column; }
+  .tl b, .tl small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tn i { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; font: 700 10px/1 var(--pc-font); font-style: normal; color: #fff; }
+  .tn i.tx { background: var(--tx); }
+  .tn i.ty { background: linear-gradient(135deg, #9945FF, #14F195); }
+  .ph { height: 114px; margin-top: 10px; }
 </style>

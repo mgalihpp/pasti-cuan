@@ -138,6 +138,15 @@ async function getBins(q) {
     q.act = ps[0].poolActiveBinId ?? null;
     q.px = ps[0].poolActivePrice != null ? +ps[0].poolActivePrice : null;
     q.bins = ps.map((x) => ({ lo: x.lowerBinId, hi: x.upperBinId, out: !!x.isOutOfRange, minP: +x.minPrice, maxP: +x.maxPrice }));
+    // Jumlah per token (likuiditas dan fee belum klaim), dijumlahkan dari semua posisi terbuka di pool ini.
+    const sum = (k, f) => ps.reduce((t, x) => t + (+(x.unrealizedPnl?.[k]?.[f]) || 0), 0);
+    const got = ps.some((x) => x.unrealizedPnl?.balanceTokenX || x.unrealizedPnl?.balanceTokenY);
+    q.tok = got ? {
+      x: sum("balanceTokenX", "amount"), xs: sum("balanceTokenX", "amountSol"),
+      y: sum("balanceTokenY", "amount"), ys: sum("balanceTokenY", "amountSol"),
+      fx: sum("unclaimedFeeTokenX", "amount"), fxs: sum("unclaimedFeeTokenX", "amountSol"),
+      fy: sum("unclaimedFeeTokenY", "amount"), fys: sum("unclaimedFeeTokenY", "amountSol"),
+    } : null;
   } catch (_) {}
   finally { q.done = true; }
 }
@@ -148,7 +157,7 @@ export async function getDlmm() {
     await Promise.all(wallets().map(async (w) => {
       const j = await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user=" + w.a), t = j.total || {};
       const prev = S.dl[w.a]?.pools || [];
-      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), rent: S.dl[w.a]?.rent, n: j.totalPositions || 0, pools: (j.pools || []).map((p) => { const addr = p.poolAddress || p.address || p.pool_address || "", o = prev.find((x) => x.addr && x.addr === addr); return { addr, bins: o?.bins, act: o?.act, px: o?.px, done: !!o?.done, w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange }; }) };
+      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), rent: S.dl[w.a]?.rent, n: j.totalPositions || 0, pools: (j.pools || []).map((p) => { const addr = p.poolAddress || p.address || p.pool_address || "", o = prev.find((x) => x.addr && x.addr === addr); return { addr, bins: o?.bins, act: o?.act, px: o?.px, tok: o?.tok, ix: p.tokenXIcon || null, iy: p.tokenYIcon || null, done: !!o?.done, w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange }; }) };
       await Promise.all(S.dl[w.a].pools.filter((q) => q.addr).map((q) => getBins(q)));
       const pk = [...new Set(S.dl[w.a].pools.flatMap((q) => q.pk || []))];
       S.dl[w.a].rent = await posRent(pk, Math.max(S.dl[w.a].n, pk.length));

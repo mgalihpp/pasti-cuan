@@ -60,7 +60,7 @@
   <div class="pc-sk" aria-busy="true">
     <div class="sk-box" style="height:22px;width:60%"></div>
     <div class="sk-box" style="height:52px;margin-top:12px"></div>
-    <div class="sk-box" style="height:82px;margin-top:10px"></div>
+    <div class="sk-box" style="height:114px;margin-top:10px"></div>
   </div>
 {:else}
   <div class="grp"><div class="kv"><span>Tidak ada posisi terbuka</span></div></div>

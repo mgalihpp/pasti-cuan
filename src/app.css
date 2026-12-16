@@ -165,7 +165,9 @@ input[type="checkbox"] { width: auto; }
 .bootld .sp { width: 16px; height: 16px; }
 
 /* avatar & menu */
-.avbtn { position: fixed; top: calc(var(--tick) + env(safe-area-inset-top) + 14px); right: max(16px, calc(50vw - 224px)); z-index: 41; width: 38px; height: 38px; border-radius: 50%; border: 0; color: #fff; font-weight: 700; font-size: 16px; display: grid; place-items: center; box-shadow: 0 0 0 2px #000, 0 0 0 3.5px rgba(255, 255, 255, .2); transition: transform .15s; overflow: hidden; padding: 0; }
+.avbtn { position: fixed; top: calc(var(--tick) + env(safe-area-inset-top) + 14px); right: max(16px, calc(50vw - 224px)); z-index: 41; width: 38px; height: 38px; border-radius: 50%; border: 0; color: #fff; font-weight: 700; font-size: 16px; display: grid; place-items: center; box-shadow: 0 0 0 2px #000, 0 0 0 3.5px rgba(255, 255, 255, .2); transition: transform .15s, top .18s, width .18s, height .18s; overflow: hidden; padding: 0; }
+.avbtn.sc { top: calc(var(--tick) + env(safe-area-inset-top) + 7px); width: 30px; height: 30px; }
+.updl.sc { top: calc(var(--tick) + env(safe-area-inset-top) + 7px + 19px); }
 .avbtn svg { width: 100%; height: 100%; display: block; transition: transform .2s; }
 .avbtn:active { transform: scale(.92); }
 .avbtn:active svg { transform: rotate(-8deg) scale(1.05); }

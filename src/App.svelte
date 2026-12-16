@@ -156,7 +156,7 @@
 <div id="app" class:sk-stop={skStop}>
   <Ticker />
   <div class="cnav" class:on={scrolled}><div>{cnavTitle}</div></div>
-  <Avatar onSwitch={switchAcc} />
+  <Avatar onSwitch={switchAcc} {scrolled} />
 
   <div class="warnb" class:on={warnOn}>{warnText}</div>
   {#if noHist}<div class="bootld"><span>Belum ada riwayat. Pencatatan otomatis pertama akan membuatnya.</span></div>{/if}

@@ -4,7 +4,7 @@
   import { AVS, AVC } from "../lib/icons.js";
   import { buzz } from "../lib/ui.js";
 
-  let { onSwitch } = $props();
+  let { onSwitch, scrolled = false } = $props();
   let open = $state(false);
   const upd = $derived(updText());
   const idrHint = $derived(st.FX.idr ? "Rupiah · 1 USD = Rp " + st.FX.idr.toLocaleString("id-ID", { maximumFractionDigits: 0 }) : "Rupiah · memuat kurs");
@@ -15,8 +15,8 @@
   function pickCur(c) { close(); setCurrency(c); }
 </script>
 
-<button class="avbtn" type="button" aria-label="Pilih akun" style="background:{acc().color}" onclick={toggle}>{@html AVS[acc().id]}</button>
-<div class="updl {upd.old ? 'old' : ''}" id="upd"></div>
+<button class="avbtn" class:sc={scrolled} type="button" aria-label="Pilih akun" style="background:{acc().color}" onclick={toggle}>{@html AVS[acc().id]}</button>
+<div class="updl {upd.old ? 'old' : ''}" class:sc={scrolled} id="upd"></div>
 
 <div id="avScrim" class:on={open} onclick={close} role="presentation"></div>
 <div class="avmenu" class:on={open}>

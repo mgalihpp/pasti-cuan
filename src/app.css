@@ -165,18 +165,18 @@ input[type="checkbox"] { width: auto; }
 .bootld .sp { width: 16px; height: 16px; }
 
 /* avatar & menu */
-.avbtn { position: absolute; top: calc(var(--tick) + env(safe-area-inset-top) + 14px); right: 16px; z-index: 38; width: 38px; height: 38px; border-radius: 50%; border: 0; color: #fff; font-weight: 700; font-size: 16px; display: grid; place-items: center; box-shadow: 0 0 0 2px #000, 0 0 0 3.5px rgba(255, 255, 255, .2); transition: transform .15s; overflow: hidden; padding: 0; }
+.avbtn { position: fixed; top: calc(var(--tick) + env(safe-area-inset-top) + 14px); right: max(16px, calc(50vw - 224px)); z-index: 41; width: 38px; height: 38px; border-radius: 50%; border: 0; color: #fff; font-weight: 700; font-size: 16px; display: grid; place-items: center; box-shadow: 0 0 0 2px #000, 0 0 0 3.5px rgba(255, 255, 255, .2); transition: transform .15s; overflow: hidden; padding: 0; }
 .avbtn svg { width: 100%; height: 100%; display: block; transition: transform .2s; }
 .avbtn:active { transform: scale(.92); }
 .avbtn:active svg { transform: rotate(-8deg) scale(1.05); }
-.updl { position: absolute; top: calc(var(--tick) + env(safe-area-inset-top) + 14px + 27px); right: 13px; z-index: 39; width: 11px; height: 11px; border-radius: 50%; background: var(--pc-success); box-shadow: 0 0 0 2.5px #000; font-size: 0; pointer-events: none; animation: pl 2s infinite; }
+.updl { position: fixed; top: calc(var(--tick) + env(safe-area-inset-top) + 14px + 27px); right: max(13px, calc(50vw - 227px)); z-index: 42; width: 11px; height: 11px; border-radius: 50%; background: var(--pc-success); box-shadow: 0 0 0 2.5px #000; font-size: 0; pointer-events: none; animation: pl 2s infinite; }
 .updl.old { background: var(--pc-warning); animation: none; }
 @keyframes pl { 50% { opacity: .35; } }
 .bl { transform-box: fill-box; transform-origin: center; animation: bl 4.5s infinite; }
 @keyframes bl { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
 #avScrim { position: fixed; inset: 0; z-index: 55; display: none; }
 #avScrim.on { display: block; }
-.avmenu { position: absolute; top: calc(var(--tick) + env(safe-area-inset-top) + 60px); right: 12px; z-index: 56; width: min(290px, calc(100% - 24px)); background: rgba(44, 44, 46, .93); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px); border-radius: 14px; box-shadow: var(--pc-shadow-menu); overflow: hidden; transform-origin: top right; transform: scale(.9); opacity: 0; pointer-events: none; transition: transform .22s cubic-bezier(.22, 1, .36, 1), opacity .15s; }
+.avmenu { position: fixed; top: calc(var(--tick) + env(safe-area-inset-top) + 60px); right: max(12px, calc(50vw - 228px)); z-index: 56; width: min(290px, calc(100% - 24px)); background: rgba(44, 44, 46, .93); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px); border-radius: 14px; box-shadow: var(--pc-shadow-menu); overflow: hidden; transform-origin: top right; transform: scale(.9); opacity: 0; pointer-events: none; transition: transform .22s cubic-bezier(.22, 1, .36, 1), opacity .15s; }
 .avmenu.on { transform: none; opacity: 1; pointer-events: auto; }
 .avmenu .hd { padding: 11px 14px 5px; font-size: 12px; color: var(--pc-text-2); }
 .avmenu .it { display: flex; align-items: center; gap: 12px; padding: 11px 14px; cursor: pointer; }

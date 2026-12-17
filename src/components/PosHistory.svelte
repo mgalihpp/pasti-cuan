@@ -3,11 +3,13 @@
   // Filter: Harian (grup hari, isi posisi), Mingguan (grup minggu, isi hari), Bulanan (grup bulan, isi minggu).
   // Ketuk baris di Mingguan/Bulanan = turun satu tingkat ke grup itu. Judul grup menempel saat digulir.
   import { tick } from "svelte";
-  import { st, mask, csgn, setClosedRange, closedRangeName, CL_RANGES, closedDays, closedSum, wibAt } from "../lib/store.svelte.js";
-  import Seg from "./Seg.svelte";
+  import { st, mask, csgn, setClosedRange, closedRangeName, CL_RANGES, closedDays, closedSum, closedPending, wibAt } from "../lib/store.svelte.js";
   import { fmt, cls, tgl, wibToday } from "../lib/logic.js";
 
   let bad = $state({}); // ikon token yang gagal dimuat
+  let menu = $state(null); // menu filter yang terbuka: "p" (periode) | "g" (kelompok)
+  const MODES = [["h", "Per hari"], ["w", "Per minggu"], ["m", "Per bulan"]];
+  const pick = (fn) => { fn(); menu = null; };
   let mode = $state(["h", "w", "m"].includes(localStorage.getItem("lh_clmode")) ? localStorage.getItem("lh_clmode") : "h");
 
   // ---------- tanggal (string YYYY-MM-DD, WIB) ----------
@@ -66,11 +68,34 @@
 {/snippet}
 
 <div class="flt">
-  <Seg small label="Periode" items={CL_RANGES.map((x) => [x[0], x[1]])} value={st.cl.days} onpick={setClosedRange} />
-  <Seg small label="Kelompokkan riwayat" items={[["Harian", "h"], ["Mingguan", "w"], ["Bulanan", "m"]]} value={mode} onpick={(v) => (mode = v)} />
+  <div class="cw">
+    <button type="button" class="chip" class:on={menu === "p"} aria-haspopup="menu" aria-expanded={menu === "p"} onclick={() => (menu = menu === "p" ? null : "p")}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>{closedRangeName()}<svg class="dw" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+    </button>
+    {#if menu === "p"}
+      <div class="pop" role="menu" aria-label="Periode">
+        {#each CL_RANGES as [, n, l] (n)}
+          <button type="button" role="menuitemradio" aria-checked={st.cl.days === n} onclick={() => pick(() => setClosedRange(n))}>{l} terakhir{#if st.cl.days === n}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{/if}</button>
+        {/each}
+      </div>
+    {/if}
+  </div>
+  <div class="cw">
+    <button type="button" class="chip" class:on={menu === "g"} aria-haspopup="menu" aria-expanded={menu === "g"} onclick={() => (menu = menu === "g" ? null : "g")}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>{MODES.find((m) => m[0] === mode)[1]}<svg class="dw" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+    </button>
+    {#if menu === "g"}
+      <div class="pop" role="menu" aria-label="Kelompokkan">
+        {#each MODES as [v, l] (v)}
+          <button type="button" role="menuitemradio" aria-checked={mode === v} onclick={() => pick(() => (mode = v))}>{l}{#if mode === v}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{/if}</button>
+        {/each}
+      </div>
+    {/if}
+  </div>
 </div>
+{#if menu}<div class="veil" role="presentation" onclick={() => (menu = null)}></div>{/if}
 
-{#if st.cl.list == null}
+{#if closedPending()}
   <div class="top" aria-busy="true"><span class="sk" style="width:50%;height:30px;display:block"></span></div>
   {#each [0, 1] as i (i)}
     <div class="dh"><span class="sk">Kemarin</span><span class="sk">+0.000</span></div>
@@ -132,9 +157,21 @@
 {/if}
 
 <style>
-  .flt { margin: 10px 16px 0; }
-  .flt { display: grid; gap: 8px; }
-  .flt :global(.sg) { margin-bottom: 0; }
+  .flt { position: relative; z-index: 20; display: flex; gap: 8px; margin: 10px 16px 0; }
+  .cw { position: relative; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 12px; border: 0; border-radius: 99px; background: var(--pc-surface-1); color: var(--pc-text); font: 500 14px var(--pc-font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s; }
+  .chip:active, .chip.on { background: var(--pc-surface-2); }
+  .chip svg { width: 16px; height: 16px; fill: none; stroke: var(--pc-text-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .chip svg.dw { width: 14px; height: 14px; margin-left: -1px; transition: transform .2s; }
+  .chip.on svg.dw { transform: rotate(180deg); }
+  .pop { position: absolute; top: calc(100% + 6px); left: 0; min-width: 200px; padding: 4px 0; background: var(--pc-surface-2); border-radius: 14px; box-shadow: var(--pc-shadow-menu); transform-origin: top left; animation: pop .16s var(--pc-ease); }
+  .pop button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 11px 16px; border: 0; background: none; color: var(--pc-text); font: 400 15px var(--pc-font); text-align: left; cursor: pointer; }
+  .pop button + button { box-shadow: inset 0 .5px 0 var(--pc-separator); }
+  .pop button:active { background: var(--pc-surface-3); }
+  .pop button[aria-checked="true"] { font-weight: 600; }
+  .pop svg { width: 18px; height: 18px; fill: none; stroke: var(--pc-primary); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .veil { position: fixed; inset: 0; z-index: 15; }
+  @keyframes pop { from { opacity: 0; transform: scale(.92); } }
   .top { margin: 12px 16px 0; padding: 16px; background: var(--pc-surface-1); border-radius: 16px; }
   .top small { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--pc-text-2); }
   .tb { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 2px; }

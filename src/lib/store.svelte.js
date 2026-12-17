@@ -281,6 +281,8 @@ export function closedDays() {
 }
 export const closedSum = () => (st.cl.list || []).filter((x) => x.close >= clCut()).reduce((t, x) => ({ sol: t.sol + x.sol, usd: t.usd + x.usd, n: t.n + 1, win: t.win + (x.sol > 0 ? 1 : 0) }), { sol: 0, usd: 0, n: 0, win: 0 });
 export const setClosedRange = (n) => { if (n === st.cl.days) return; st.cl.days = n; ls.set("lh_clrange", String(n)); return getClosed(true); };
+// Riwayat belum siap: belum pernah dimuat, atau periode yang lebih panjang sedang dimuat.
+export const closedPending = () => st.cl.list == null || (st.cl.busy && st.cl.cut > clCut());
 export const closedRangeName = () => (CL_RANGES.find((x) => x[1] === st.cl.days) || CL_RANGES[0])[2];
 export const resetClosed = () => { nOpen = null; st.cl.list = null; st.cl.t = 0; st.cl.err = false; };
 

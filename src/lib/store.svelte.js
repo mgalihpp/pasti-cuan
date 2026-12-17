@@ -8,6 +8,9 @@ const ls = {
   del(k) { try { localStorage.removeItem(k); } catch (_) {} },
 };
 
+// Pilihan periode riwayat posisi (jumlah hari terakhir, termasuk hari ini). Dipakai kartu Beranda dan drawer.
+export const CL_RANGES = [["7H", 7, "7 hari"], ["3M", 21, "3 minggu"], ["1B", 30, "1 bulan"], ["2B", 60, "2 bulan"], ["3B", 90, "3 bulan"]];
+
 export const st = $state({
   accId: ACCS[ls.get("lh_acc")] ? ls.get("lh_acc") : "pasti",
   cur: ls.get("lh_cur") === "IDR" ? "IDR" : "USD",
@@ -22,7 +25,7 @@ export const st = $state({
   bootErr: false,
   S: { price: null, prev: null, bal: {}, ws: {}, usdc: {}, dl: {}, life: {}, ok: { price: false, rpc: false, dl: false }, t: { price: 0, rpc: 0, dl: 0 } },
   FX: { idr: null, src: "", at: 0 },
-  cl: { list: null, days: 7, cut: 0, t: 0, busy: false, err: false }, // riwayat posisi tertutup (getClosed)
+  cl: { list: null, days: CL_RANGES.some((x) => x[1] === +ls.get("lh_clrange")) ? +ls.get("lh_clrange") : 7, cut: 0, t: 0, busy: false, err: false }, // riwayat posisi tertutup (getClosed)
   prefill: null, // data koreksi dari Riwayat, dibaca form Input
   txAct: null, // aksi ubah/hapus transaksi dari drawer, dibaca form Input: { type, i }
 });
@@ -216,7 +219,7 @@ async function closedOfPool(w, p, cut) {
   const k = w + p.poolAddress, c = clCache.get(k);
   if (c && c.last === p.lastClosedAt && c.cut <= cut) return c.list;
   const out = [];
-  for (let page = 1; page <= 20; page++) {
+  for (let page = 1; page <= 60; page++) {
     const j = await jget(DATAPI + "positions/" + p.poolAddress + "/pnl?user=" + w + "&status=closed&page_size=100&page=" + page);
     const ps = j.positions || [];
     for (const x of ps) {
@@ -268,6 +271,7 @@ export const wibAt = (s) => new Date((s + 7 * 3600) * 1000).toISOString();
 export function closedDays() {
   const g = [];
   for (const x of st.cl.list || []) {
+    if (x.close < clCut()) continue; // sisa periode lebih panjang saat periode baru sedang dimuat
     const d = wibAt(x.close).slice(0, 10);
     let e = g[g.length - 1];
     if (!e || e.d !== d) g.push((e = { d, rows: [], sol: 0, usd: 0, win: 0 }));
@@ -275,9 +279,10 @@ export function closedDays() {
   }
   return g;
 }
-export const closedSum = () => (st.cl.list || []).reduce((t, x) => ({ sol: t.sol + x.sol, usd: t.usd + x.usd, n: t.n + 1, win: t.win + (x.sol > 0 ? 1 : 0) }), { sol: 0, usd: 0, n: 0, win: 0 });
-export const moreClosed = () => { st.cl.days += 7; return getClosed(true); };
-export const resetClosed = () => { nOpen = null; st.cl.list = null; st.cl.t = 0; st.cl.days = 7; st.cl.err = false; };
+export const closedSum = () => (st.cl.list || []).filter((x) => x.close >= clCut()).reduce((t, x) => ({ sol: t.sol + x.sol, usd: t.usd + x.usd, n: t.n + 1, win: t.win + (x.sol > 0 ? 1 : 0) }), { sol: 0, usd: 0, n: 0, win: 0 });
+export const setClosedRange = (n) => { if (n === st.cl.days) return; st.cl.days = n; ls.set("lh_clrange", String(n)); return getClosed(true); };
+export const closedRangeName = () => (CL_RANGES.find((x) => x[1] === st.cl.days) || CL_RANGES[0])[2];
+export const resetClosed = () => { nOpen = null; st.cl.list = null; st.cl.t = 0; st.cl.err = false; };
 
 export const walSol = () => wallets().reduce((s, w) => s + (st.S.bal[w.a] || 0), 0);
 export const rentSol = () => wallets().reduce((s, w) => s + (st.S.dl[w.a]?.rent || 0), 0);

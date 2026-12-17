@@ -1,18 +1,62 @@
 <script>
-  // Isi drawer riwayat posisi: posisi DLMM yang sudah ditutup (semua wallet akun, termasuk PDA HawkFi),
-  // dikelompokkan per hari WIB. Judul hari menempel di atas saat digulir.
-  import { st, mask, csgn, moreClosed, closedDays, closedSum, wibAt } from "../lib/store.svelte.js";
+  // Isi drawer riwayat posisi: posisi DLMM yang sudah ditutup (semua wallet akun, termasuk PDA HawkFi).
+  // Filter: Harian (grup hari, isi posisi), Mingguan (grup minggu, isi hari), Bulanan (grup bulan, isi minggu).
+  // Ketuk baris di Mingguan/Bulanan = turun satu tingkat ke grup itu. Judul grup menempel saat digulir.
+  import { tick } from "svelte";
+  import { st, mask, csgn, setClosedRange, closedRangeName, CL_RANGES, closedDays, closedSum, wibAt } from "../lib/store.svelte.js";
+  import Seg from "./Seg.svelte";
   import { fmt, cls, tgl, wibToday } from "../lib/logic.js";
 
   let bad = $state({}); // ikon token yang gagal dimuat
+  let mode = $state(["h", "w", "m"].includes(localStorage.getItem("lh_clmode")) ? localStorage.getItem("lh_clmode") : "h");
 
-  const C = $derived(st.cl);
-  const days = $derived(closedDays());
-  const sum = $derived(closedSum());
-  const dayDiff = (d) => Math.round((Date.parse(wibToday()) - Date.parse(d)) / 864e5);
-  const label = (d) => { const n = dayDiff(d); return n === 0 ? "Hari ini" : n === 1 ? "Kemarin" : n < 7 ? n + " hari lalu" : tgl(d, { weekday: "long" }); };
+  // ---------- tanggal (string YYYY-MM-DD, WIB) ----------
+  const D = (s) => Date.parse(s);
+  const add = (s, n) => new Date(D(s) + n * 864e5).toISOString().slice(0, 10);
+  const weekOf = (s) => add(s, -((new Date(D(s)).getUTCDay() + 6) % 7)); // Senin
+  const monthOf = (s) => s.slice(0, 8) + "01";
+  const span = (s) => Math.round((D(wibToday()) - D(s)) / 864e5) + 1; // jumlah hari dari s sampai hari ini
+  const monthsAgo = (k) => { const [y, m] = wibToday().split("-").map(Number); return new Date(Date.UTC(y, m - 1 - k, 1)).toISOString().slice(0, 10); };
+
+  $effect(() => { try { localStorage.setItem("lh_clmode", mode); } catch (_) {} });
+
+  // ---------- label ----------
+  const sd = (s) => tgl(s, { day: "numeric", month: "short" });
+  const range = (a, b) => (a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) + "–" + sd(b) : sd(a) + " – " + sd(b));
+  const dayName = (d) => { const n = span(d) - 1; return n === 0 ? "Hari ini" : n === 1 ? "Kemarin" : tgl(d, { weekday: "short", day: "numeric", month: "short" }); };
+  const weekName = (w) => { const n = Math.round((D(weekOf(wibToday())) - D(w)) / (7 * 864e5)); return n === 0 ? "Minggu ini" : n === 1 ? "Minggu lalu" : range(w < since() ? since() : w, add(w, 6)); };
+  const since = () => add(wibToday(), -(st.cl.days - 1)); // hari pertama periode
+  const monthName = (m) => { const n = [0, 1].find((k) => monthsAgo(k) === m); return n === 0 ? "Bulan ini" : n === 1 ? "Bulan lalu" : tgl(m, { month: "long", year: "numeric" }); };
+
   const dur = (s) => { const m = Math.max(1, Math.round(s / 60)), h = Math.floor(m / 60), d = Math.floor(h / 24); return d ? d + "h " + (h % 24) + "j" : h ? h + "j " + (m % 60) + "m" : m + "m"; };
   const sol = (n, d = 4) => (n >= 0 ? "+" : "−") + fmt(Math.abs(n), d);
+
+  // ---------- pengelompokan ----------
+  const bucket = (items, keyOf) => {
+    const out = [];
+    for (const x of items) {
+      const k = keyOf(x.d);
+      let g = out[out.length - 1];
+      if (!g || g.k !== k) out.push((g = { k, items: [], sol: 0, usd: 0, n: 0 }));
+      g.items.push(x); g.sol += x.sol; g.usd += x.usd; g.n += x.n;
+    }
+    return out;
+  };
+  const days = $derived(closedDays().map((g) => ({ ...g, n: g.rows.length })));
+  const weeks = $derived(bucket(days, weekOf).map((g) => ({ ...g, d: g.k })));
+  const groups = $derived(
+    mode === "h" ? days.map((g) => ({ k: g.d, t: dayName(g.d), s: (span(g.d) <= 2 ? sd(g.d) + " · " : "") + g.n + " posisi", sol: g.sol, usd: g.usd, rows: g.rows }))
+    : mode === "w" ? weeks.map((g) => ({ k: g.k, t: weekName(g.k), s: (weekName(g.k).startsWith("Minggu") ? range(g.k, add(g.k, 6)) + " · " : "") + g.n + " posisi", sol: g.sol, usd: g.usd, sub: g.items.map((x) => ({ k: x.d, t: dayName(x.d), s: x.n + " posisi", sol: x.sol, usd: x.usd })) }))
+    : bucket(weeks, monthOf).map((g) => ({ k: g.k, t: monthName(g.k), s: (monthName(g.k).startsWith("Bulan") ? tgl(g.k, { month: "long", year: "numeric" }) + " · " : "") + g.n + " posisi", sol: g.sol, usd: g.usd, sub: g.items.map((x) => ({ k: x.k, t: weekName(x.k), s: x.n + " posisi", sol: x.sol, usd: x.usd })) }))
+  );
+  const sum = $derived(closedSum());
+
+  // Ketuk baris ringkasan: pindah ke tingkat di bawahnya lalu gulir ke grup itu.
+  async function drill(k) {
+    mode = mode === "m" ? "w" : "h";
+    await tick();
+    document.getElementById("cg-" + k)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
 </script>
 
 {#snippet ico(x, k)}
@@ -21,7 +65,12 @@
   <i class={k}>{#if src && !bad[src]}<img {src} alt="" loading="lazy" onerror={() => (bad = { ...bad, [src]: true })} />{:else}{sym.slice(0, 1)}{/if}</i>
 {/snippet}
 
-{#if C.list == null}
+<div class="flt">
+  <Seg small label="Periode" items={CL_RANGES.map((x) => [x[0], x[1]])} value={st.cl.days} onpick={setClosedRange} />
+  <Seg small label="Kelompokkan riwayat" items={[["Harian", "h"], ["Mingguan", "w"], ["Bulanan", "m"]]} value={mode} onpick={(v) => (mode = v)} />
+</div>
+
+{#if st.cl.list == null}
   <div class="top" aria-busy="true"><span class="sk" style="width:50%;height:30px;display:block"></span></div>
   {#each [0, 1] as i (i)}
     <div class="dh"><span class="sk">Kemarin</span><span class="sk">+0.000</span></div>
@@ -29,7 +78,7 @@
   {/each}
 {:else}
   <div class="top">
-    <small>{C.days} hari terakhir</small>
+    <small>{closedRangeName()} terakhir{#if st.cl.busy}<span class="spin" aria-label="Memuat"></span>{/if}</small>
     <div class="tb">
       <b class="num {sum.n ? cls(sum.sol) : ''}">{sum.n ? mask(sol(sum.sol, 3)) : "0"}<span>&nbsp;SOL</span></b>
       {#if sum.n}<span class="num {cls(sum.usd)}">{mask(csgn(sum.usd))}</span>{/if}
@@ -43,46 +92,51 @@
     {/if}
   </div>
 
-  {#each days as g (g.d)}
-    <section>
+  {#each groups as g (mode + g.k)}
+    <section id={"cg-" + g.k}>
       <div class="dh">
-        <div>
-          <b>{label(g.d)}</b>
-          <small>{tgl(g.d, { day: "numeric", month: "short" })} · {g.rows.length} posisi</small>
-        </div>
-        <div class="num dr">
-          <b class={cls(g.sol)}>{mask(sol(g.sol, 3))}</b>
-          <small>{mask(csgn(g.usd))}</small>
-        </div>
+        <div><b>{g.t}</b><small>{g.s}</small></div>
+        <div class="num dr"><b class={cls(g.sol)}>{mask(sol(g.sol, 3))}</b><small>{mask(csgn(g.usd))}</small></div>
       </div>
       <div class="card">
-        {#each g.rows as x (x.id)}
-          <a class="pr" href={"https://app.meteora.ag/dlmm/" + x.pool} target="_blank" rel="noopener" aria-label="{x.x}/{x.y}, {sol(x.sol)} SOL">
-            <span class="tk" aria-hidden="true">{@render ico(x, "x")}{@render ico(x, "y")}</span>
-            <span class="pm">
-              <b>{x.x}/{x.y}</b>
-              <small class="num">{wibAt(x.close).slice(11, 16)} · {dur(x.close - x.open)}</small>
-            </span>
-            <span class="pv num">
-              <b class={cls(x.sol)}>{mask(sol(x.sol))}</b>
-              <small class={cls(x.sol)}>{mask((x.pct >= 0 ? "+" : "−") + fmt(Math.abs(x.pct), 2) + "%")}</small>
-            </span>
-          </a>
-        {/each}
+        {#if g.rows}
+          {#each g.rows as x (x.id)}
+            <a class="pr" href={"https://app.meteora.ag/dlmm/" + x.pool} target="_blank" rel="noopener" aria-label="{x.x}/{x.y}, {sol(x.sol)} SOL">
+              <span class="tk" aria-hidden="true">{@render ico(x, "x")}{@render ico(x, "y")}</span>
+              <span class="pm">
+                <b>{x.x}/{x.y}</b>
+                <small class="num">{wibAt(x.close).slice(11, 16)} · {dur(x.close - x.open)}</small>
+              </span>
+              <span class="pv num">
+                <b class={cls(x.sol)}>{mask(sol(x.sol))}</b>
+                <small class={cls(x.sol)}>{mask((x.pct >= 0 ? "+" : "−") + fmt(Math.abs(x.pct), 2) + "%")}</small>
+              </span>
+            </a>
+          {/each}
+        {:else}
+          {#each g.sub as r (r.k)}
+            <button type="button" class="pr sr" onclick={() => drill(r.k)}>
+              <i class="bar {cls(r.sol)}" aria-hidden="true"></i>
+              <span class="pm"><b>{r.t}</b><small class="num">{r.s}</small></span>
+              <span class="pv num"><b class={cls(r.sol)}>{mask(sol(r.sol, 3))}</b><small>{mask(csgn(r.usd))}</small></span>
+              <span class="chev" aria-hidden="true">›</span>
+            </button>
+          {/each}
+        {/if}
       </div>
     </section>
   {:else}
     <div class="card emp">Belum ada posisi ditutup</div>
   {/each}
 
-  <button type="button" class="old" disabled={C.busy} onclick={moreClosed}>
-    {#if C.busy}<span class="spin" aria-hidden="true"></span>Memuat…{:else}{C.err ? "Gagal memuat · coba lagi" : "Lihat 7 hari sebelumnya"}{/if}
-  </button>
 {/if}
 
 <style>
-  .top { margin: 4px 16px 0; padding: 16px; background: var(--pc-surface-1); border-radius: 16px; }
-  .top small { font-size: 12px; color: var(--pc-text-2); }
+  .flt { margin: 10px 16px 0; }
+  .flt { display: grid; gap: 8px; }
+  .flt :global(.sg) { margin-bottom: 0; }
+  .top { margin: 12px 16px 0; padding: 16px; background: var(--pc-surface-1); border-radius: 16px; }
+  .top small { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--pc-text-2); }
   .tb { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 2px; }
   .tb b { font-size: 28px; font-weight: 650; letter-spacing: -.4px; }
   .tb b span { font-size: 15px; font-weight: 500; color: var(--pc-text-2); }
@@ -93,7 +147,8 @@
   .chips i.up { background: var(--pc-success); }
   .chips i.dn { background: var(--pc-destructive); }
 
-  /* Judul hari menempel di atas area gulir drawer. */
+  /* Judul grup menempel di atas area gulir drawer. */
+  section { scroll-margin-top: 0; }
   .dh { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 32px 8px; background: var(--pc-bg); }
   .dh > div { display: flex; flex-direction: column; min-width: 0; }
   .dh b { font-size: 15px; font-weight: 600; color: var(--pc-text); }
@@ -105,7 +160,13 @@
   .card { margin: 0 16px; background: var(--pc-surface-1); border-radius: 16px; overflow: hidden; }
   .pr { position: relative; display: flex; align-items: center; gap: 12px; padding: 11px 16px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
   .pr + .pr::before { content: ""; position: absolute; left: 62px; right: 0; top: 0; height: .5px; background: var(--pc-separator); }
-  a.pr:active { background: var(--pc-surface-2); }
+  .pr:active { background: var(--pc-surface-2); }
+  .sr { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+  .sr + .sr::before { left: 32px; }
+  .bar { flex: none; width: 4px; height: 30px; border-radius: 99px; }
+  .bar.up { background: var(--pc-success); }
+  .bar.dn { background: var(--pc-destructive); }
+  .sr .chev { margin-left: 2px; }
   .tk { position: relative; width: 34px; height: 22px; flex: none; }
   .tk i { overflow: hidden; position: absolute; top: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 10.5px/1 var(--pc-font); font-style: normal; color: #fff; box-shadow: 0 0 0 2px var(--pc-surface-1); }
   .tk .x { left: 0; z-index: 1; background: #6A4FE8; }
@@ -120,9 +181,6 @@
   .pv small.dn { color: var(--pc-destructive); }
 
   .emp { margin-top: 16px; padding: 22px 16px; text-align: center; font-size: 14px; color: var(--pc-text-2); }
-  .old { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 32px); margin: 18px 16px 0; border: 0; border-radius: 14px; background: var(--pc-surface-1); color: var(--pc-primary); font: 500 15px var(--pc-font); padding: 13px; cursor: pointer; }
-  .old:disabled { color: var(--pc-text-2); }
-  .old:active:not(:disabled) { background: var(--pc-surface-2); }
-  .spin { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--pc-surface-3); border-top-color: var(--pc-text-2); animation: sp .8s linear infinite; }
+  .spin { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--pc-surface-3); border-top-color: var(--pc-text-2); animation: sp .8s linear infinite; }
   @keyframes sp { to { transform: rotate(360deg); } }
 </style>

@@ -1,10 +1,10 @@
 <script>
   // Kartu ringkas riwayat posisi di Beranda. Periode sama dengan drawer (st.cl.days).
   // Batang: per hari sampai 1 bulan, per minggu untuk 2–3 bulan. Ketuk = buka drawer riwayat.
-  import { st, mask, csgn, closedDays, closedRangeName } from "../lib/store.svelte.js";
+  import { st, mask, csgn, closedDays, closedRangeName, closedPending } from "../lib/store.svelte.js";
   import { fmt, cls, tgl, wibToday } from "../lib/logic.js";
 
-  const ready = $derived(st.cl.list != null);
+  const ready = $derived(!closedPending());
   const n = $derived(st.cl.days);
   const weekly = $derived(n > 31);
   const add = (s, k) => new Date(Date.parse(s) + k * 864e5).toISOString().slice(0, 10);

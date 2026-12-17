@@ -7,7 +7,7 @@
   import Partner from "./components/Partner.svelte";
   import Input from "./components/Input.svelte";
   import Sheet from "./components/Sheet.svelte";
-  import { st, acc, haveAll, vrows, partnerCalc, loadData, rebuild, getBal, getDlmm, getPrice, getKurs, refreshData } from "./lib/store.svelte.js";
+  import { st, acc, haveAll, vrows, partnerCalc, loadData, rebuild, getBal, getDlmm, getPrice, getKurs, refreshData, resetClosed } from "./lib/store.svelte.js";
   import { slug } from "./lib/logic.js";
   import { SPIN, NAV_ICON } from "./lib/icons.js";
   import { buzz } from "./lib/ui.js";
@@ -71,7 +71,7 @@
     st.accId = id;
     try { localStorage.setItem("lh_acc", id); } catch (_) {}
     st.S.bal = {}; st.S.ws = {}; st.S.usdc = {}; st.S.dl = {}; st.S.life = {};
-    st.S.t.rpc = 0; st.S.t.dl = 0;
+    st.S.t.rpc = 0; st.S.t.dl = 0; resetClosed();
     st.hist = []; st.intra = []; st.T = null; rebuild();
     st.loaded = false; st.tried = false; st.bootErr = false;
     if (!tabOk(parseHash(location.hash)[0])) location.hash = "#beranda";

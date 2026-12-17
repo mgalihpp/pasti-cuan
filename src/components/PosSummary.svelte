@@ -1,16 +1,17 @@
 <script>
-  // Kartu ringkas riwayat posisi di Beranda. Periode sama dengan drawer (st.cl.days).
+  // Kartu ringkas riwayat posisi di Beranda. Periode sama dengan drawer (closedSpan: n hari terakhir atau tanggal custom).
   // Batang: per hari sampai 1 bulan, per minggu untuk 2–3 bulan. Ketuk = buka drawer riwayat.
-  import { st, mask, csgn, closedDays, closedRangeName, closedPending } from "../lib/store.svelte.js";
+  import { st, mask, csgn, closedDays, closedRangeName, closedPending, closedSpan } from "../lib/store.svelte.js";
   import { fmt, cls, tgl, wibToday } from "../lib/logic.js";
 
   const ready = $derived(!closedPending());
-  const n = $derived(st.cl.days);
+  const sp = $derived(closedSpan());
+  const n = $derived(sp.n);
   const weekly = $derived(n > 31);
   const add = (s, k) => new Date(Date.parse(s) + k * 864e5).toISOString().slice(0, 10);
   // Batang lama ke baru; hari/minggu tanpa posisi tetap ada.
   const bars = $derived.by(() => {
-    const t = wibToday(), by = new Map(closedDays().map((g) => [g.d, g]));
+    const t = sp.b, by = new Map(closedDays().map((g) => [g.d, g]));
     const size = weekly ? 7 : 1, cnt = Math.ceil(n / size);
     return Array.from({ length: cnt }, (_, i) => {
       const end = add(t, -(cnt - 1 - i) * size), b = { d: end, sol: 0, usd: 0, n: 0 };
@@ -28,7 +29,7 @@
 <a class="ps" href="#beranda-posisi" aria-busy={!ready} aria-label="Buka riwayat posisi">
   <div class="tp">
     <div class="lf">
-      <small>{closedRangeName()} terakhir{#if ready && tot.n}<span>&nbsp;· {tot.n} posisi</span>{/if}</small>
+      <small>{closedRangeName()}{sp.custom ? "" : " terakhir"}{#if ready && tot.n}<span>&nbsp;· {tot.n} posisi</span>{/if}</small>
       {#if ready}
         <b class="num {tot.n ? cls(tot.sol) : ''}">{tot.n ? mask(sol(tot.sol)) : "0"}<span>&nbsp;SOL</span></b>
       {:else}
@@ -56,7 +57,7 @@
       {#each bars as x (x.d)}<small class:today={x.d === wibToday()}>{+x.d.slice(8)}</small>{/each}
     </div>
   {:else}
-    <div class="lbl2" aria-hidden="true"><small>{sd(add(wibToday(), -(n - 1)))}</small><small>{weekly ? "per minggu" : "per hari"}</small><small class="today">Hari ini</small></div>
+    <div class="lbl2" aria-hidden="true"><small>{sd(sp.a)}</small><small>{weekly ? "per minggu" : "per hari"}</small><small class:today={sp.b === wibToday()}>{sp.b === wibToday() ? "Hari ini" : sd(sp.b)}</small></div>
   {/if}
 </a>
 

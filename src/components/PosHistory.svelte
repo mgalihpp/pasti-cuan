@@ -3,11 +3,21 @@
   // Filter: Harian (grup hari, isi posisi), Mingguan (grup minggu, isi hari), Bulanan (grup bulan, isi minggu).
   // Ketuk baris di Mingguan/Bulanan = turun satu tingkat ke grup itu. Judul grup menempel saat digulir.
   import { tick } from "svelte";
-  import { st, mask, csgn, setClosedRange, closedRangeName, CL_RANGES, closedDays, closedSum, closedPending, wibAt } from "../lib/store.svelte.js";
+  import { st, mask, csgn, setClosedRange, setClosedCustom, closedSpan, shortRange, closedRangeName, CL_RANGES, closedDays, closedSum, closedPending, wibAt } from "../lib/store.svelte.js";
   import { fmt, cls, tgl, wibToday } from "../lib/logic.js";
 
   let bad = $state({}); // ikon token yang gagal dimuat
-  let menu = $state(null); // menu filter yang terbuka: "p" (periode) | "g" (kelompok)
+  let menu = $state(null); // menu filter yang terbuka: "p" (periode) | "c" (tanggal custom) | "g" (kelompok)
+  // Draft tanggal custom (baru dipakai saat Terapkan).
+  let ca = $state(""), cb = $state("");
+  const lo = () => new Date(Date.parse(wibToday()) - 364 * 864e5).toISOString().slice(0, 10); // paling jauh 1 tahun
+  const clamp = (d) => (d < lo() ? lo() : d > wibToday() ? wibToday() : d);
+  const ord = $derived(ca <= cb ? [ca, cb] : [cb, ca]);
+  const nDays = $derived(ca && cb ? Math.round((Date.parse(ord[1]) - Date.parse(ord[0])) / 864e5) + 1 : 0);
+  function openCustom() { const sp = closedSpan(); ca = sp.a < lo() ? lo() : sp.a; cb = sp.b; menu = "c"; }
+  const quick = (a, b) => { ca = clamp(a); cb = clamp(b); };
+  const monthEnd = (m) => { const [y, mo] = m.split("-").map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
+  const longDate = (d) => tgl(d, { day: "numeric", month: "short", year: "numeric" });
   const MODES = [["h", "Per hari"], ["w", "Per minggu"], ["m", "Per bulan"]];
   const pick = (fn) => { fn(); menu = null; };
   let mode = $state(["h", "w", "m"].includes(localStorage.getItem("lh_clmode")) ? localStorage.getItem("lh_clmode") : "h");
@@ -24,10 +34,12 @@
 
   // ---------- label ----------
   const sd = (s) => tgl(s, { day: "numeric", month: "short" });
-  const range = (a, b) => (a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) + "–" + sd(b) : sd(a) + " – " + sd(b));
+  const range = (a, b) => (a === b ? sd(a) : a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) + "–" + sd(b) : sd(a) + " – " + sd(b));
   const dayName = (d) => { const n = span(d) - 1; return n === 0 ? "Hari ini" : n === 1 ? "Kemarin" : tgl(d, { weekday: "short", day: "numeric", month: "short" }); };
   const weekName = (w) => { const n = Math.round((D(weekOf(wibToday())) - D(w)) / (7 * 864e5)); return n === 0 ? "Minggu ini" : n === 1 ? "Minggu lalu" : range(w < since() ? since() : w, add(w, 6)); };
-  const since = () => add(wibToday(), -(st.cl.days - 1)); // hari pertama periode
+  const since = () => closedSpan().a; // hari pertama periode
+  // Minggu w di dalam bulan m (Bulanan): rentangnya dipotong di batas bulan dan periode, supaya tidak tumpang tindih.
+  const weekIn = (w, m) => { const a = [w, m, since()].sort().at(-1), e = add(w, 6), me = add(add(m, 32).slice(0, 8) + "01", -1), b = [e, me, closedSpan().b].sort()[0]; return weekOf(wibToday()) === w ? "Minggu ini" : range(a, b); };
   const monthName = (m) => { const n = [0, 1].find((k) => monthsAgo(k) === m); return n === 0 ? "Bulan ini" : n === 1 ? "Bulan lalu" : tgl(m, { month: "long", year: "numeric" }); };
 
   const dur = (s) => { const m = Math.max(1, Math.round(s / 60)), h = Math.floor(m / 60), d = Math.floor(h / 24); return d ? d + "h " + (h % 24) + "j" : h ? h + "j " + (m % 60) + "m" : m + "m"; };
@@ -49,7 +61,7 @@
   const groups = $derived(
     mode === "h" ? days.map((g) => ({ k: g.d, t: dayName(g.d), s: (span(g.d) <= 2 ? sd(g.d) + " · " : "") + g.n + " posisi", sol: g.sol, usd: g.usd, rows: g.rows }))
     : mode === "w" ? weeks.map((g) => ({ k: g.k, t: weekName(g.k), s: (weekName(g.k).startsWith("Minggu") ? range(g.k, add(g.k, 6)) + " · " : "") + g.n + " posisi", sol: g.sol, usd: g.usd, sub: g.items.map((x) => ({ k: x.d, t: dayName(x.d), s: x.n + " posisi", sol: x.sol, usd: x.usd })) }))
-    : bucket(weeks, monthOf).map((g) => ({ k: g.k, t: monthName(g.k), s: (monthName(g.k).startsWith("Bulan") ? tgl(g.k, { month: "long", year: "numeric" }) + " · " : "") + g.n + " posisi", sol: g.sol, usd: g.usd, sub: g.items.map((x) => ({ k: x.k, t: weekName(x.k), s: x.n + " posisi", sol: x.sol, usd: x.usd })) }))
+    : bucket(days, monthOf).map((g) => ({ k: g.k, t: monthName(g.k), s: (monthName(g.k).startsWith("Bulan") ? tgl(g.k, { month: "long", year: "numeric" }) + " · " : "") + g.n + " posisi", sol: g.sol, usd: g.usd, sub: bucket(g.items, weekOf).map((x) => ({ k: x.k, t: weekIn(x.k, g.k), s: x.n + " posisi", sol: x.sol, usd: x.usd })) }))
   );
   const sum = $derived(closedSum());
 
@@ -75,8 +87,40 @@
     {#if menu === "p"}
       <div class="pop" role="menu" aria-label="Periode">
         {#each CL_RANGES as [, n, l] (n)}
-          <button type="button" role="menuitemradio" aria-checked={st.cl.days === n} onclick={() => pick(() => setClosedRange(n))}>{l} terakhir{#if st.cl.days === n}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{/if}</button>
+          {@const on = !st.cl.custom && st.cl.days === n}
+          <button type="button" role="menuitemradio" aria-checked={on} onclick={() => pick(() => setClosedRange(n))}>{l} terakhir{#if on}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{/if}</button>
         {/each}
+        <button type="button" class="cu" role="menuitemradio" aria-checked={!!st.cl.custom} onclick={openCustom}>
+          <span>Pilih tanggal{#if st.cl.custom}<small>{shortRange(st.cl.custom.a, st.cl.custom.b)}</small>{/if}</span>
+          {#if st.cl.custom}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{:else}<svg class="nx" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>{/if}
+        </button>
+      </div>
+    {/if}
+    {#if menu === "c"}
+      <div class="pop cp" role="dialog" aria-label="Pilih tanggal">
+        <div class="ch">
+          <button type="button" class="bk" aria-label="Kembali" onclick={() => (menu = "p")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button>
+          <b>Pilih tanggal</b>
+        </div>
+        <div class="dd">
+          {#each [["Dari", ca, (v) => (ca = clamp(v))], ["Sampai", cb, (v) => (cb = clamp(v))]] as [l, v, set], i}
+            {#if i}<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>{/if}
+            <label class="dt" onclick={(ev) => { const el = ev.currentTarget.querySelector("input"); if (ev.target !== el) ev.preventDefault(); try { el.showPicker(); } catch (_) { el.focus(); } }}>
+              <small>{l}</small>
+              <b class="num">{v ? longDate(v) : "--"}</b>
+              <input type="date" min={lo()} max={wibToday()} value={v} onchange={(e) => e.currentTarget.value && set(e.currentTarget.value)} />
+            </label>
+          {/each}
+        </div>
+        <div class="qk">
+          <button type="button" onclick={() => quick(wibToday().slice(0, 8) + "01", wibToday())}>Bulan ini</button>
+          <button type="button" onclick={() => { const m = add(wibToday().slice(0, 8) + "01", -1).slice(0, 8) + "01"; quick(m, monthEnd(m)); }}>Bulan lalu</button>
+          <button type="button" onclick={() => quick(add(wibToday(), -44), wibToday())}>45 hari</button>
+        </div>
+        <div class="cf">
+          <span class="num">{nDays} hari</span>
+          <button type="button" class="ap" disabled={!nDays} onclick={() => pick(() => setClosedCustom(ord[0], ord[1]))}>Terapkan</button>
+        </div>
       </div>
     {/if}
   </div>
@@ -103,7 +147,7 @@
   {/each}
 {:else}
   <div class="top">
-    <small>{closedRangeName()} terakhir{#if st.cl.busy}<span class="spin" aria-label="Memuat"></span>{/if}</small>
+    <small>{closedRangeName()}{closedSpan().custom ? "" : " terakhir"}{#if st.cl.busy}<span class="spin" aria-label="Memuat"></span>{/if}</small>
     <div class="tb">
       <b class="num {sum.n ? cls(sum.sol) : ''}">{sum.n ? mask(sol(sum.sol, 3)) : "0"}<span>&nbsp;SOL</span></b>
       {#if sum.n}<span class="num {cls(sum.usd)}">{mask(csgn(sum.usd))}</span>{/if}
@@ -171,6 +215,29 @@
   .pop button[aria-checked="true"] { font-weight: 600; }
   .pop svg { width: 18px; height: 18px; fill: none; stroke: var(--pc-primary); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .veil { position: fixed; inset: 0; z-index: 15; }
+  .pop .cu { flex-wrap: nowrap; }
+  .pop .cu span { display: flex; flex-direction: column; }
+  .pop .cu small { font-size: 12px; font-weight: 400; color: var(--pc-text-2); margin-top: 1px; }
+  .pop svg.nx { stroke: var(--pc-text-3); width: 16px; height: 16px; }
+
+  .cp { width: min(352px, calc(100vw - 32px)); padding: 4px 14px 14px; }
+  .ch { display: flex; align-items: center; gap: 4px; height: 44px; margin: 0 -6px; }
+  .ch b { font-size: 15px; font-weight: 600; }
+  .pop .ch .bk { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; box-shadow: none; }
+  .pop .ch .bk svg { stroke: var(--pc-text); width: 20px; height: 20px; }
+  .dd { display: flex; align-items: center; gap: 6px; }
+  .ar { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--pc-text-3) !important; stroke-width: 2; }
+  .dt { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 10px 12px; border-radius: 12px; background: var(--pc-surface-3); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .dt:active { background: #48484a; }
+  .dt small { font-size: 11px; color: var(--pc-text-2); }
+  .dt b { font-size: 15px; font-weight: 600; margin-top: 2px; white-space: nowrap; color: var(--pc-text); }
+  .dt input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; margin: 0; cursor: pointer; color-scheme: dark; }
+  .qk { display: flex; gap: 6px; margin-top: 10px; }
+  .pop .qk button { width: auto; flex: 1; justify-content: center; padding: 8px 6px; border-radius: 99px; background: var(--pc-surface-1); font-size: 13px; font-weight: 500; color: var(--pc-text); box-shadow: none; }
+  .cf { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+  .cf span { font-size: 13px; color: var(--pc-text-2); }
+  .pop .cf .ap { width: auto; padding: 10px 22px; border-radius: 99px; background: var(--pc-primary-fill); color: #fff; font-size: 15px; font-weight: 600; justify-content: center; box-shadow: none; }
+  .pop .cf .ap:disabled { opacity: .4; }
   @keyframes pop { from { opacity: 0; transform: scale(.92); } }
   .top { margin: 12px 16px 0; padding: 16px; background: var(--pc-surface-1); border-radius: 16px; }
   .top small { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--pc-text-2); }

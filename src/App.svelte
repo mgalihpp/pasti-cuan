@@ -30,6 +30,7 @@
 
   // Sheet: detail riwayat, transaksi, atau partner, hanya saat tab asalnya aktif dan datanya ada.
   const sheetKind = $derived.by(() => {
+    if (pg === "beranda" && arg === "posisi") return "posisi";
     if (pg === "riwayat" && arg && vrows().some((r) => r.d === arg)) return "riwayat";
     if (pg === "input" && /^\d+$/.test(arg) && st.T?.rows[Number(arg)]?.tipe !== undefined && st.T.rows[Number(arg)].tipe !== "Awal") return "tx";
     if (pg === "partner" && arg) {

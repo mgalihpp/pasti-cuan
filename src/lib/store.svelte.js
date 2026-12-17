@@ -263,6 +263,19 @@ export async function getClosed(force) {
   } catch (_) { if (aid === acc().id) C.err = true; }
   finally { C.busy = false; if (again) { again = false; getClosed(true); } }
 }
+// Posisi tertutup dikelompokkan per hari WIB (terbaru dulu), plus total rentang yang dimuat.
+export const wibAt = (s) => new Date((s + 7 * 3600) * 1000).toISOString();
+export function closedDays() {
+  const g = [];
+  for (const x of st.cl.list || []) {
+    const d = wibAt(x.close).slice(0, 10);
+    let e = g[g.length - 1];
+    if (!e || e.d !== d) g.push((e = { d, rows: [], sol: 0, usd: 0, win: 0 }));
+    e.rows.push(x); e.sol += x.sol; e.usd += x.usd; if (x.sol > 0) e.win++;
+  }
+  return g;
+}
+export const closedSum = () => (st.cl.list || []).reduce((t, x) => ({ sol: t.sol + x.sol, usd: t.usd + x.usd, n: t.n + 1, win: t.win + (x.sol > 0 ? 1 : 0) }), { sol: 0, usd: 0, n: 0, win: 0 });
 export const moreClosed = () => { st.cl.days += 7; return getClosed(true); };
 export const resetClosed = () => { nOpen = null; st.cl.list = null; st.cl.t = 0; st.cl.days = 7; st.cl.err = false; };
 

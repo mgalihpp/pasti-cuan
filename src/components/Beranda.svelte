@@ -5,6 +5,7 @@
   import { IC_SOL } from "../lib/icons.js";
   import Chart from "./Chart.svelte";
   import PosCard from "./PosCard.svelte";
+  import PosHistory from "./PosHistory.svelte";
 
   const p = $derived(st.S.price);
   const have = $derived(haveAll());
@@ -74,6 +75,8 @@
     {/if}
   </div>
 {/if}
+
+<PosHistory />
 
 <h2>Wallet</h2>
 <div class="grp">

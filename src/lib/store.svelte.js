@@ -22,6 +22,7 @@ export const st = $state({
   bootErr: false,
   S: { price: null, prev: null, bal: {}, ws: {}, usdc: {}, dl: {}, life: {}, ok: { price: false, rpc: false, dl: false }, t: { price: 0, rpc: 0, dl: 0 } },
   FX: { idr: null, src: "", at: 0 },
+  cl: { list: null, days: 7, cut: 0, t: 0, busy: false, err: false }, // riwayat posisi tertutup (getClosed)
   prefill: null, // data koreksi dari Riwayat, dibaca form Input
   txAct: null, // aksi ubah/hapus transaksi dari drawer, dibaca form Input: { type, i }
 });
@@ -182,6 +183,7 @@ async function getBins(q) {
   finally { q.done = true; }
 }
 
+let nOpen = null;
 export async function getDlmm() {
   const S = st.S;
   try {
@@ -195,8 +197,74 @@ export async function getDlmm() {
       try { const l = await jget("https://dlmm.datapi.meteora.ag/portfolio/total?user=" + w.a); S.life[w.a] = { sol: +(l.totalPnlSol || 0), usd: +(l.totalPnlUsd || 0), n: l.totalClosedPositions || 0 }; } catch (_) {}
     }));
     S.ok.dl = true; S.t.dl = Date.now();
+    // Jumlah posisi terbuka berubah = ada yang baru ditutup/dibuka: riwayat langsung diperbarui.
+    const n = wallets().reduce((t, w) => t + (S.dl[w.a]?.n || 0), 0);
+    getClosed(nOpen != null && n !== nOpen); nOpen = n;
   } catch (e) { S.ok.dl = false; }
 }
+
+// ---------- riwayat posisi tertutup ----------
+// Semua wallet akun (termasuk PDA HawkFi) digabung jadi satu daftar, terbaru dulu.
+// Portfolio Meteora terurut lastClosedAt (terbaru dulu), jadi cukup baca pool sampai melewati batas waktu.
+// Hasil per pool disimpan: pool yang lastClosedAt-nya tidak berubah tidak diambil ulang.
+const clCache = new Map(); // key wallet+pool -> { last, cut, list }
+const DATAPI = "https://dlmm.datapi.meteora.ag/";
+const dayStart = (d) => Date.parse(d + "T00:00:00+07:00") / 1000;
+const clCut = () => dayStart(wibToday()) - (st.cl.days - 1) * 86400;
+
+async function closedOfPool(w, p, cut) {
+  const k = w + p.poolAddress, c = clCache.get(k);
+  if (c && c.last === p.lastClosedAt && c.cut <= cut) return c.list;
+  const out = [];
+  for (let page = 1; page <= 20; page++) {
+    const j = await jget(DATAPI + "positions/" + p.poolAddress + "/pnl?user=" + w + "&status=closed&page_size=100&page=" + page);
+    const ps = j.positions || [];
+    for (const x of ps) {
+      if (!x.isClosed || !(x.closedAt >= cut)) continue;
+      out.push({
+        id: x.positionAddress, w, pool: p.poolAddress, x: p.tokenX, y: p.tokenY, ix: p.tokenXIcon || null, iy: p.tokenYIcon || null,
+        open: x.createdAt, close: x.closedAt, sol: +x.pnlSol || 0, usd: +x.pnlUsd || 0, pct: +x.pnlSolPctChange || 0,
+        fee: +(x.allTimeFees?.total?.sol) || 0,
+      });
+    }
+    if (!j.hasNext || !ps.length || ps[ps.length - 1].closedAt < cut) break;
+  }
+  clCache.set(k, { last: p.lastClosedAt, cut, list: out });
+  return out;
+}
+
+async function closedOfWallet(w, cut) {
+  const pools = [];
+  for (let page = 1; page <= 10; page++) {
+    const j = await jget(DATAPI + "portfolio?user=" + w + "&page_size=100&page=" + page);
+    const all = j.pools || [], ok = all.filter((p) => p.lastClosedAt >= cut);
+    pools.push(...ok);
+    if (ok.length < all.length || !j.hasNext) break;
+  }
+  const res = [];
+  for (let i = 0; i < pools.length; i += 4) res.push(...(await Promise.all(pools.slice(i, i + 4).map((p) => closedOfPool(w, p, cut)))));
+  return res.flat();
+}
+
+let again = false;
+// force: abaikan jeda 60 detik (mis. saat rentang hari diperluas).
+export async function getClosed(force) {
+  const C = st.cl;
+  if (C.busy) { if (force) again = true; return; }
+  if (!force && Date.now() - C.t < 60000) return;
+  C.busy = true;
+  const aid = acc().id, cut = clCut();
+  try {
+    const all = (await Promise.all(wallets().map((w) => closedOfWallet(w.a, cut)))).flat();
+    if (aid !== acc().id) return;
+    const seen = new Set();
+    C.list = all.filter((x) => !seen.has(x.id) && seen.add(x.id)).sort((a, b) => b.close - a.close);
+    C.cut = cut; C.t = Date.now(); C.err = false;
+  } catch (_) { if (aid === acc().id) C.err = true; }
+  finally { C.busy = false; if (again) { again = false; getClosed(true); } }
+}
+export const moreClosed = () => { st.cl.days += 7; return getClosed(true); };
+export const resetClosed = () => { nOpen = null; st.cl.list = null; st.cl.t = 0; st.cl.days = 7; st.cl.err = false; };
 
 export const walSol = () => wallets().reduce((s, w) => s + (st.S.bal[w.a] || 0), 0);
 export const rentSol = () => wallets().reduce((s, w) => s + (st.S.dl[w.a]?.rent || 0), 0);

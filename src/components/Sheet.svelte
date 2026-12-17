@@ -6,8 +6,9 @@
   const sSgn = (n) => mask(_sSgn(n));
   import { fmt, cls, slug, tgl } from "../lib/logic.js";
   import { buzz, editInInput } from "../lib/ui.js";
+  import PosHistory from "./PosHistory.svelte";
 
-  // Dipakai App: kind = "riwayat" | "partner" | "tx" | null; arg = tanggal, slug partner, atau indeks transaksi; base = tab asal.
+  // Dipakai App: kind = "posisi" | "riwayat" | "partner" | "tx" | null; arg = tanggal, slug partner, atau indeks transaksi; base = tab asal.
   let { kind, arg, base } = $props();
 
   const open = $derived(!!kind);
@@ -28,6 +29,7 @@
   $effect(() => { void shown.arg; phAll = false; });
 
   const title = $derived.by(() => {
+    if (shown.kind === "posisi") return "Riwayat posisi";
     if (shown.kind === "riwayat" && r) return tgl(r.d, { day: "numeric", month: "long", year: "numeric" });
     if (shown.kind === "tx" && tx) return tgl(tx.d, { day: "numeric", month: "long", year: "numeric" });
     if (shown.kind === "partner" && g) return g.nama;
@@ -109,7 +111,9 @@
   <div id="grab"><i></i></div>
   <div id="shHead"><span></span><b id="shT">{title}</b><button id="shClose" type="button" onclick={close}>Tutup</button></div>
   <div id="shBody" bind:this={bodyEl}>
-    {#if shown.kind === "riwayat" && r}
+    {#if shown.kind === "posisi"}
+      <PosHistory />
+    {:else if shown.kind === "riwayat" && r}
       <div class="hero">
         <div class="lbl">{r.live ? "Live, belum final" : "Laporan harian"}</div>
         <div class="big num">{usd(r.usd)}</div>

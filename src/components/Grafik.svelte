@@ -7,6 +7,7 @@
   import { IC_SOL } from "../lib/icons.js";
   import Seg from "./Seg.svelte";
   import PosCard from "./PosCard.svelte";
+  import Analitik from "./Analitik.svelte";
 
   let { arg } = $props();
 
@@ -252,6 +253,8 @@
     {/each}
   </div>
 {/if}
+
+{#if !isSol}<Analitik {addr} {info} hasPos={!!q} />{/if}
 
 {#if q}
   <h2>Posisi</h2>

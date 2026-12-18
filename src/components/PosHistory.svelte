@@ -140,10 +140,44 @@
 {#if menu}<div class="veil" role="presentation" onclick={() => (menu = null)}></div>{/if}
 
 {#if closedPending()}
-  <div class="top" aria-busy="true"><span class="sk" style="width:50%;height:30px;display:block"></span></div>
+  <!-- Bayangan: markup dan kelas sama dengan versi jadi di bawah, teksnya placeholder, supaya ukurannya identik. -->
+  <div class="top" aria-busy="true">
+    <small>{closedRangeName()}{closedSpan().custom ? "" : " terakhir"}</small>
+    <div class="tb">
+      <b class="num"><span class="sk">+0.000<span>&nbsp;SOL</span></span></b>
+      <span class="num sk">+$00.00</span>
+    </div>
+    <div class="chips num">
+      <span class="sk">00 posisi</span>
+      <span class="sk"><i></i>00 profit</span>
+      <span class="sk"><i></i>00 rugi</span>
+    </div>
+  </div>
   {#each [0, 1] as i (i)}
-    <div class="dh"><span class="sk">Kemarin</span><span class="sk">+0.000</span></div>
-    <div class="card">{#each [0, 1, 2] as j (j)}<div class="pr"><span class="sk" style="flex:1;height:32px"></span></div>{/each}</div>
+    <section aria-hidden="true">
+      <div class="dh">
+        <div><b><span class="sk">Kemarin</span></b><small><span class="sk">17 Des · 3 posisi</span></small></div>
+        <div class="num dr"><b><span class="sk">+0.000</span></b><small><span class="sk">+$00.00</span></small></div>
+      </div>
+      <div class="card">
+        {#each [0, 1, 2] as j (j)}
+          {#if mode === "h"}
+            <div class="pr">
+              <span class="tk sk-box"></span>
+              <span class="pm"><b><span class="sk">TOKEN/SOL</span></b><small class="num"><span class="sk">00:00 · 0j 00m</span></small></span>
+              <span class="pv num"><b><span class="sk">+0.0000</span></b><small><span class="sk">+0.00%</span></small></span>
+            </div>
+          {:else}
+            <div class="pr sr">
+              <i class="bar sk-box"></i>
+              <span class="pm"><b><span class="sk">Minggu ini</span></b><small class="num"><span class="sk">3 posisi</span></small></span>
+              <span class="pv num"><b><span class="sk">+0.000</span></b><small><span class="sk">+$00.00</span></small></span>
+              <span class="chev" aria-hidden="true">›</span>
+            </div>
+          {/if}
+        {/each}
+      </div>
+    </section>
   {/each}
 {:else}
   <div class="top">
@@ -284,6 +318,8 @@
   .pv small.up { color: var(--pc-success); }
   .pv small.dn { color: var(--pc-destructive); }
 
+  .tk.sk-box { border-radius: 11px; }
+  .bar.sk-box { border-radius: 99px; }
   .emp { margin-top: 16px; padding: 22px 16px; text-align: center; font-size: 14px; color: var(--pc-text-2); }
   .spin { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--pc-surface-3); border-top-color: var(--pc-text-2); animation: sp .8s linear infinite; }
   @keyframes sp { to { transform: rotate(360deg); } }

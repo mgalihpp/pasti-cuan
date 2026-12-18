@@ -165,7 +165,7 @@
 {/snippet}
 
 <svelte:window bind:scrollY={sy0} />
-<div class="bkbar" class:sc={sy0 > 46}><a class="bk" href="#beranda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Beranda</a></div>
+<div class="bkbar" class:sc={sy0 > 46}><a class="bk" href="#beranda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Beranda</a></div>
 <div class="lt"><div class="tt">
   {#if isSol}
     <span class="tk one" aria-hidden="true">{@html IC_SOL}</span><h1>SOL</h1>
@@ -264,8 +264,8 @@
 <style>
   .bkbar { position: sticky; top: calc(var(--tick) + env(safe-area-inset-top)); z-index: 39; height: 44px; display: flex; align-items: center; background: var(--pc-bg); pointer-events: none; transition: background-color .18s; }
   .bkbar.sc { background: transparent; }
-  .bk { display: inline-flex; align-items: center; gap: 2px; height: 44px; padding: 0 12px 0 8px; color: var(--pc-primary); font-size: 17px; pointer-events: auto; }
-  .bk svg { width: 22px; height: 22px; }
+  .bk { display: inline-flex; align-items: center; gap: 1px; height: 44px; padding: 0 12px 0 10px; color: var(--pc-primary); font-size: 17px; line-height: 20px; pointer-events: auto; }
+  .bk svg { flex: none; width: 17px; height: 17px; }
   .lt { padding-top: 0; }
   .tt { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .tt h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

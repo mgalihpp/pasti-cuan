@@ -296,7 +296,7 @@ States: collapsed (peek), expanded, dragging (no transition, follows finger), di
 
 ### 4.7 Tab bar
 
-Four items: Beranda, Riwayat, Partner, Input. Height 49pt + safe-area. Icons 25pt with 1.7pt stroke. Labels Caption (11pt in the app today, raised to 12pt here). Active item uses `--pc-primary` for icon and label.
+Floating liquid-glass capsule, 16pt above the safe area, with Input split out as a round button on its right. The capsule (60pt tall) holds Beranda, Riwayat and Partner (Partner hidden for personal accounts) as icons only (26pt, label in `aria-label`). A translucent `--pc-primary` blob slides under the active tab; it fades out on pages that are not in the capsule. The Input button (60pt circle) is primary-tinted glass with a white plus. Scrolling down slides the whole nav off screen; scrolling up (more than 4pt) or reaching the top brings it back.
 
 States: default, pressed (scale .96, 150ms), selected, disabled (never), badge (live dot on Beranda when data is live: `--pc-success`, pulses opacity only under motion-on).
 

@@ -404,3 +404,25 @@ export async function transaksiPost(pin, body) {
   } catch (e) { return { ok: false, error: "Tidak bisa terhubung ke server" }; }
   finally { tBusy = false; }
 }
+
+// ---------- grafik harga (candle pool dari API data Meteora, gratis) ----------
+// tf: 5m 30m 1h 2h 4h 12h 24h. Hasil: [{ t (ms), o, h, l, c }] lama ke baru. Disimpan 60 detik per kunci.
+const ohlcvCache = new Map();
+export async function getOhlcv(addr, tf, days) {
+  const k = addr + tf + days, c = ohlcvCache.get(k);
+  if (c && Date.now() - c.at < 60000) return c.rows;
+  const end = Math.floor(Date.now() / 1000), start = end - days * 86400;
+  const j = await jget(DATAPI + "pools/" + addr + "/ohlcv?timeframe=" + tf + "&start_time=" + start + "&end_time=" + end);
+  const rows = (j.data || []).map((x) => ({ t: x.timestamp * 1000, o: +x.open, h: +x.high, l: +x.low, c: +x.close })).filter((x) => x.c > 0).sort((a, b) => a.t - b.t);
+  ohlcvCache.set(k, { at: Date.now(), rows });
+  return rows;
+}
+// Info pool (nama token, ikon, bin step) untuk halaman grafik yang dibuka langsung tanpa posisi termuat.
+const poolCache = new Map();
+export async function getPool(addr) {
+  if (poolCache.has(addr)) return poolCache.get(addr);
+  const j = await jget(DATAPI + "pools/" + addr);
+  const p = { x: j.token_x?.symbol, y: j.token_y?.symbol, px: +j.current_price || null, bin: j.pool_config?.bin_step };
+  poolCache.set(addr, p);
+  return p;
+}

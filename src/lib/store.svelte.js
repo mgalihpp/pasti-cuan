@@ -404,3 +404,63 @@ export async function transaksiPost(pin, body) {
   } catch (e) { return { ok: false, error: "Tidak bisa terhubung ke server" }; }
   finally { tBusy = false; }
 }
+
+// ---------- grafik harga (candle pool dari API data Meteora, gratis) ----------
+// tf: 5m 30m 1h 2h 4h 12h 24h. Hasil: [{ t (ms), o, h, l, c }] lama ke baru. Disimpan 60 detik per kunci.
+const ohlcvCache = new Map();
+const TF_SEC = { "5m": 300, "30m": 1800, "1h": 3600, "2h": 7200, "4h": 14400, "12h": 43200, "24h": 86400 };
+export async function getOhlcv(addr, tf, days) {
+  const k = addr + tf + days, c = ohlcvCache.get(k);
+  if (c && Date.now() - c.at < 60000) return c.rows;
+  // API menolak rentang di atas ~100 candle ("time range too large"), jadi dipecah per 90 candle.
+  const step = TF_SEC[tf] * 90, end = Math.floor(Date.now() / 1000), start = end - days * 86400;
+  const parts = [];
+  for (let a = start; a < end; a += step) parts.push(jget(DATAPI + "pools/" + addr + "/ohlcv?timeframe=" + tf + "&start_time=" + a + "&end_time=" + Math.min(a + step, end)));
+  const seen = new Map();
+  for (const j of await Promise.all(parts)) for (const x of j.data || []) seen.set(x.timestamp, x);
+  // Candle yang belum dimulai (API kadang ikut mengirimnya) dibuang.
+  const now = Date.now();
+  const rows = [...seen.values()].map((x) => ({ t: x.timestamp * 1000, o: +x.open, h: +x.high, l: +x.low, c: +x.close, vol: +x.volume || 0 })).filter((x) => x.c > 0 && x.t <= now).sort((a, b) => a.t - b.t);
+  ohlcvCache.set(k, { at: Date.now(), rows });
+  return rows;
+}
+// Info pool (nama token, bin step, volume, TVL, fee) untuk halaman grafik. Volume dan fee dalam USD. Disimpan 60 detik.
+const poolCache = new Map();
+export async function getPool(addr) {
+  const c = poolCache.get(addr);
+  if (c && Date.now() - c.at < 60000) return c.p;
+  const j = await jget(DATAPI + "pools/" + addr);
+  const n = (v) => (v != null && isFinite(+v) ? +v : null);
+  const p = {
+    x: j.token_x?.symbol, y: j.token_y?.symbol, px: +j.current_price || null, bin: j.pool_config?.bin_step,
+    vol24: n(j.volume?.["24h"]), vol1: n(j.volume?.["1h"]), tvl: n(j.tvl), fee24: n(j.fees?.["24h"]), apr: n(j.apr), volAll: n(j.cumulative_metrics?.volume),
+  };
+  poolCache.set(addr, { at: Date.now(), p });
+  return p;
+}
+// Statistik pasar SOL untuk halaman grafik SOL. CoinGecko (gratis, tanpa key) untuk kapitalisasi, volume,
+// harga tertinggi/terendah 24 jam dan ATH; Jupiter (gratis) untuk likuiditas on-chain dan jumlah holder.
+// Kalau salah satu gagal, yang lain dipakai sebagai cadangan. Disimpan 60 detik.
+let solStats = null;
+export async function getSolStats() {
+  if (solStats && Date.now() - solStats.at < 60000) return solStats.s;
+  const [cg, jp] = await Promise.allSettled([
+    jget("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=solana").then((j) => j[0]),
+    jget("https://lite-api.jup.ag/tokens/v2/search?query=" + WSOL).then((j) => j.find((x) => x.id === WSOL)),
+  ]);
+  const c = cg.status === "fulfilled" ? cg.value || {} : {}, j = jp.status === "fulfilled" ? jp.value || {} : {};
+  if (!c.market_cap && !j.mcap) throw new Error("stats");
+  const n = (v) => (v != null && isFinite(+v) && +v > 0 ? +v : null);
+  const vol = j.stats24h ? (+j.stats24h.buyVolume || 0) + (+j.stats24h.sellVolume || 0) : null;
+  const s = {
+    mcap: n(c.market_cap) ?? n(j.mcap), rank: c.market_cap_rank || null,
+    fdv: n(c.fully_diluted_valuation) ?? n(j.fdv),
+    vol: n(c.total_volume) ?? n(vol),
+    hi: n(c.high_24h), lo: n(c.low_24h),
+    ath: n(c.ath), athPct: c.ath_change_percentage ?? null,
+    circ: n(c.circulating_supply) ?? n(j.circSupply), total: n(c.total_supply) ?? n(j.totalSupply),
+    liq: n(j.liquidity), holders: n(j.holderCount),
+  };
+  solStats = { at: Date.now(), s };
+  return s;
+}

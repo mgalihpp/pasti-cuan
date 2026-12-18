@@ -108,3 +108,19 @@ export function pendingDep(rows, trx, d) {
   for (let i = k; i < R.length; i++) { left += between(last, R[i].d) - (R[i].dep || 0); last = R[i].d; }
   return left + between(last, d);
 }
+
+// Pool DLMM SOL-USDC terbesar di Meteora: sumber candle harga SOL (gratis, API data Meteora).
+export const SOL_POOL = "5rCf1DM8LjKTw4YqhnoLcngyZYeNnQqztScTogYHAS6";
+
+// Harga kecil ditulis gaya Meteora: 0.000811 -> { a: "0.0", z: 3, b: "811" } (dirender 0.0₃811).
+export function pxParts(n) {
+  if (n == null || !isFinite(n)) return { a: "--", z: 0, b: "" };
+  if (n >= 1) return { a: fmt(n, n >= 1000 ? 2 : 4), z: 0, b: "" };
+  if (n >= 0.01) return { a: n.toFixed(4), z: 0, b: "" };
+  const z = Math.floor(-Math.log10(n)); // jumlah nol setelah koma
+  const sig = (n * Math.pow(10, z + 1)).toFixed(3).replace(".", "").replace(/0+$/, "") || "0";
+  return { a: "0.0", z, b: sig.slice(0, 4) };
+}
+// Versi teks polos (untuk label di dalam SVG): nol berulang jadi angka subscript.
+const SUB = "₀₁₂₃₄₅₆₇₈₉";
+export const pxStr = (n) => { const p = pxParts(n); return p.a + (p.z ? String(p.z).replace(/\d/g, (d) => SUB[d]) + p.b : ""); };

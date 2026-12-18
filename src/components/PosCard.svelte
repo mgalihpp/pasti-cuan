@@ -2,10 +2,10 @@
   // Kartu posisi DLMM bergaya halaman "My Positions" Meteora:
   // range harga, PnL, likuiditas, fee belum klaim, lalu grafik bin dengan penanda harga pool.
   import { mask } from "../lib/store.svelte.js";
-  import { fmt, cls } from "../lib/logic.js";
+  import { fmt, cls, pxParts } from "../lib/logic.js";
   import { IC_SOL } from "../lib/icons.js";
 
-  let { q } = $props();
+  let { q, nolink = false } = $props();
 
   const step = $derived(q.bin || 0);
   const act = $derived(q.act ?? null);
@@ -95,17 +95,9 @@
   // Keduanya merender struktur yang sama dengan kartu jadi, supaya tinggi kartu tidak berubah saat data masuk.
   const sk = $derived(!!q.sk);
   const pend = $derived(sk || (!!q.addr && !q.done && !has));
-  const link = $derived(q.addr && !sk ? "https://app.meteora.ag/dlmm/" + q.addr : null);
+  // Ketuk kartu = buka halaman grafik pool posisi ini.
+  const link = $derived(q.addr && !sk && !nolink ? "#grafik-" + q.addr : null);
 
-  // Harga kecil ditulis gaya Meteora: 0.000811 -> 0.0₃811.
-  function pxParts(n) {
-    if (n == null || !isFinite(n)) return { a: "--", z: 0, b: "" };
-    if (n >= 1) return { a: fmt(n, n >= 1000 ? 2 : 4), z: 0, b: "" };
-    if (n >= 0.01) return { a: n.toFixed(4), z: 0, b: "" };
-    const z = Math.floor(-Math.log10(n)); // jumlah nol setelah koma
-    const sig = (n * Math.pow(10, z + 1)).toFixed(3).replace(".", "").replace(/0+$/, "") || "0";
-    return { a: "0.0", z, b: sig.slice(0, 4) };
-  }
 </script>
 
 {#snippet ico(k, c)}
@@ -119,7 +111,7 @@
   <span class="px">{p.a}{#if p.z}<sub>{p.z}</sub>{p.b}{/if}</span>
 {/snippet}
 
-<svelte:element this={link ? "a" : "div"} class="pc" href={link} target={link ? "_blank" : null} rel={link ? "noopener" : null} aria-label={link ? q.x + "/" + q.y + ", buka di Meteora" : null} aria-busy={pend || null}>
+<svelte:element this={link ? "a" : "div"} class="pc" href={link} aria-label={link ? q.x + "/" + q.y + ", buka grafik" : null} aria-busy={pend || null}>
   <div class="hd">
     {#if sk}
       <span class="tk sk-box" aria-hidden="true"></span>
@@ -129,7 +121,7 @@
       <b class="pair">{q.x}/{q.y}</b>
     {/if}
     {#if has || q.out}<span class="st" class:off={q.out || out}><i></i>{q.out || out ? "Luar range" : "Dalam range"}</span>{:else if pend}<span class="st sk">Dalam range</span>{/if}
-    {#if link}<svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>{/if}
+    {#if link}<svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>{/if}
   </div>
 
   <div class="rng num">

@@ -6,14 +6,17 @@
   import Riwayat from "./components/Riwayat.svelte";
   import Partner from "./components/Partner.svelte";
   import Input from "./components/Input.svelte";
+  import Grafik from "./components/Grafik.svelte";
   import Sheet from "./components/Sheet.svelte";
-  import { st, acc, haveAll, vrows, partnerCalc, loadData, rebuild, getBal, getDlmm, getPrice, getKurs, refreshData, resetClosed } from "./lib/store.svelte.js";
+  import { st, acc, wallets, haveAll, vrows, partnerCalc, loadData, rebuild, getBal, getDlmm, getPrice, getKurs, refreshData, resetClosed } from "./lib/store.svelte.js";
   import { slug } from "./lib/logic.js";
   import { SPIN, NAV_ICON } from "./lib/icons.js";
   import { buzz } from "./lib/ui.js";
 
   const TABS = ["beranda", "riwayat", "partner", "input"];
   const tabOk = (p) => TABS.includes(p) && (p !== "partner" || acc().partner);
+  // Halaman grafik (bukan tab): #grafik-sol atau #grafik-<alamat pool>.
+  const grafikOk = (a) => a === "sol" || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a);
   const parseHash = (h) => {
     const s = (h || "#beranda").slice(1);
     const i = s.indexOf("-");
@@ -23,6 +26,7 @@
   let hash = $state(location.hash);
   const route = $derived.by(() => {
     const [p, a] = parseHash(hash);
+    if (p === "grafik") return grafikOk(a) ? [p, a] : ["beranda", ""];
     return tabOk(p) ? [p, a] : ["beranda", ""];
   });
   const pg = $derived(route[0]);
@@ -41,7 +45,13 @@
     return null;
   });
 
-  const cnavTitle = $derived({ beranda: acc().name, riwayat: "Riwayat", partner: "Partner", input: "Input" }[pg]);
+  const grafikTitle = $derived.by(() => {
+    if (pg !== "grafik") return "";
+    if (arg === "sol") return "SOL";
+    const q = wallets().flatMap((w) => st.S.dl[w.a]?.pools || []).find((p) => p.addr === arg);
+    return q ? q.x + "/" + q.y : "Grafik";
+  });
+  const cnavTitle = $derived({ beranda: acc().name, riwayat: "Riwayat", partner: "Partner", input: "Input", grafik: grafikTitle }[pg]);
   const have = $derived(haveAll());
   const bad = $derived(!st.S.ok.price && !st.S.ok.rpc && !st.S.ok.dl);
   const warnOn = $derived(st.bootErr || (st.last && bad && st.tried));
@@ -58,9 +68,16 @@
   let ptrTxtHtml = $state(null);
 
   // Ganti halaman: gulung ke atas dan judul tab.
+  // Kembali dari grafik ke Beranda: posisi gulung Beranda dipulihkan.
+  let prevPg = "", berandaY = 0;
   $effect(() => {
-    void pg;
-    untrack(() => scrollTo(0, 0));
+    const p = pg;
+    untrack(() => {
+      if (prevPg === "beranda" && p === "grafik") berandaY = scrollY;
+      const y = prevPg === "grafik" && p === "beranda" ? berandaY : 0;
+      prevPg = p;
+      requestAnimationFrame(() => scrollTo(0, y));
+    });
   });
   $effect(() => { document.title = acc().name; });
 
@@ -179,6 +196,10 @@
 
   <section class="page" class:on={pg === "input"} id="p-input">
     <Input />
+  </section>
+
+  <section class="page" class:on={pg === "grafik"} id="p-grafik">
+    {#if pg === "grafik"}{#key arg}<Grafik {arg} />{/key}{/if}
   </section>
 
   <nav id="nav">

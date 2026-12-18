@@ -2,7 +2,7 @@
 
 export const SPIN = '<svg class="sp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
 
-export const IC_SOL = '<svg class="ic" viewBox="0 0 24 24"><defs><linearGradient id="sg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/></linearGradient></defs><path fill="url(#sg)" d="M6.6 3.5H21.5L17.9 7.5H3Z"/><path fill="url(#sg)" d="M3 9.5H17.9L21.5 13.5H6.6Z"/><path fill="url(#sg)" d="M6.6 15.5H21.5L17.9 19.5H3Z"/></svg>';
+export const IC_SOL = '<svg class="ic" viewBox="0 0 24 24"><path fill="url(#sg)" d="M6.6 3.5H21.5L17.9 7.5H3Z"/><path fill="url(#sg)" d="M3 9.5H17.9L21.5 13.5H6.6Z"/><path fill="url(#sg)" d="M6.6 15.5H21.5L17.9 19.5H3Z"/></svg>';
 
 export const IC_USDC = '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#2775CA"/><path d="M8.2 5.6a7.2 7.2 0 0 0 0 12.8M15.8 5.6a7.2 7.2 0 0 1 0 12.8" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/><text x="12" y="16.3" text-anchor="middle" font-size="12" font-weight="700" font-family="Arial,sans-serif" fill="#fff">$</text></svg>';
 

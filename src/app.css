@@ -23,7 +23,8 @@
   --tick: 38px;
 }
 
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
 html, body { margin: 0; background: var(--pc-bg); color: var(--pc-text); font-family: var(--pc-font); overscroll-behavior-y: contain; touch-action: manipulation; }
 /* Perilaku seperti app native: long-press tidak memilih teks / memicu Google "Tap to Search" */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

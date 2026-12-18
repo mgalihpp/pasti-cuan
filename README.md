@@ -19,6 +19,8 @@ Pasti Cuan adalah PWA mobile bergaya iOS gelap untuk memantau posisi DLMM: saldo
 
 - **Beranda**: ticker harga, saldo total, dan PnL hari ini secara live.
 - **Posisi**: sebaran bin, posisi di dalam atau luar range, dan riwayat posisi.
+- **Grafik**: harga SOL dan harga pool posisi (24 jam sampai 1 tahun), range posisi, volume, TVL, dan fee pool.
+- **Analitik posisi**: fee yang kamu dapat (total, per hari, Fee/TVL dibanding pool, porsi fee pool), grafik volume dan fee 24J/7H/30H, serta sorotan jam ramai (WIB), hari ini dibanding biasanya, tren mingguan, hari tersibuk, dan peta hari × jam.
 - **Partner**: setoran, penarikan, dan bagian tiap partner.
 - **Snapshot otomatis**: GitHub Actions mencatat data harian (08.05 WIB) dan intraday (tiap 30 menit) ke `data/`.
 

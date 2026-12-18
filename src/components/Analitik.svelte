@@ -2,13 +2,14 @@
   // Analitik halaman posisi: fee posisi sendiri, grafik volume/fee pool (gaya Health) dan sorotan pola waktu.
   // Data pool per jam dari API data Meteora; semua pengelompokan waktu dalam WIB.
   import { onMount } from "svelte";
-  import { fade, fly } from "svelte/transition";
-  import { st, getVolHist, getPosStats, getOhlcv, money, curOk } from "../lib/store.svelte.js";
+  import { fade, fly, slide } from "svelte/transition";
+  import { st, getVolHist, getPosStats, getOhlcv, getBinLiq, money, curOk } from "../lib/store.svelte.js";
+  import { simulate, rangePct } from "../lib/sim.js";
   import { fmt } from "../lib/logic.js";
   import { marquee } from "../lib/marquee.js";
   import Seg from "./Seg.svelte";
 
-  let { addr, info = null, hasPos = false } = $props();
+  let { addr, info = null, hasPos = false, bins = null } = $props();
 
   const WIB = 7 * 3600000, HR = 3600000, DAY = 864e5;
   const HARI = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
@@ -125,35 +126,46 @@
   const selWhen = $derived(!sb ? "" : range === 1 ? tglK(dkey(sb.t), { weekday: "short", day: "numeric", month: "short" }) + ", " + jam(hourOf(sb.t)) + "–" + jam(hourOf(sb.t) + 1) : tglK(sb.k, { weekday: "long", day: "numeric", month: "short" }) + (sb.now ? " (berjalan)" : ""));
 
   // ----- simulasi -----
-  // Perkiraan fee = setoran × fee/TVL harian × faktor konsentrasi × waktu dalam range.
-  const SIM_R = [["±2%", 2], ["±5%", 5], ["±10%", 10], ["±20%", 20]];
-  let simR = $state(10);
+  // Posisi Spot n bin dibuka di tiap jam 30 hari terakhir lalu dibiarkan beberapa hari (lib/sim.js).
+  const SIDES = [["Seimbang", "mid"], ["Di bawah", "down"], ["Di atas", "up"]];
+  const LAMA = [["1 hari", 24], ["3 hari", 72], ["7 hari", 168]];
+  const BIN_PRESET = [10, 35, 69];
+  let simOpen = $state((() => { try { return localStorage.getItem("lh_sim_open") === "1"; } catch (_) { return false; } })());
+  const toggleSim = () => { simOpen = !simOpen; try { localStorage.setItem("lh_sim_open", simOpen ? "1" : "0"); } catch (_) {} };
+  let side = $state("mid");
+  let lama = $state(24);
+  let nb = $state(69);
+  const nBin = $derived(Math.max(1, Math.min(1400, Math.round(+nb) || 1)));
   let amt = $state(curOk() ? "15000000" : "1000");
   // Rupiah: titik = pemisah ribuan, tanpa desimal. Dolar: koma = pemisah ribuan.
   const dep = $derived.by(() => { const v = +String(amt).replace(curOk() ? /\D/g : /[^\d.]/g, ""); return v > 0 ? (curOk() ? v / st.FX.idr : v) : 0; });
-  // Median fee 7 hari penuh terakhir dibagi TVL sekarang: satu hari yang meledak tidak mendominasi.
-  const feeDay = $derived.by(() => {
-    if (!hist || !(info?.tvl > 0)) return null;
-    const m = new Map();
-    for (const r of hist) { const k = dkey(r.t); m.set(k, (m.get(k) || 0) + r.fee); }
-    const d = []; for (let i = 1; i <= 7; i++) if (m.has(dk(i))) d.push(m.get(dk(i)));
-    return d.length ? med(d) / info.tvl : null;
+
+  let binLiq = $state(undefined); // undefined = memuat, null = gagal dibaca (pakai fee/TVL rata-rata)
+  async function loadLiq() {
+    const a = addr;
+    try { const v = await getBinLiq(a); if (a === addr) binLiq = v; } catch (_) { if (a === addr) binLiq = null; }
+  }
+  $effect(() => { void addr; binLiq = undefined; loadLiq(); });
+
+  // Fee pool per jam yang masuk ke LP (fee protokol dipotong).
+  const lpFee = $derived(hist && info ? new Map(hist.map((r) => [r.t, r.fee * (1 - (info.pfee || 0) / 100)])) : null);
+  const sim = $derived(px && lpFee && info?.bin && binLiq !== undefined && dep > 0
+    ? simulate({ px, fee: lpFee, bs: info.bin, n: nBin, side, dep, hours: lama, binLiq, tvl: info.tvl })
+    : null);
+  const rp = $derived(info?.bin ? rangePct(nBin, side, info.bin) : null);
+  const verdict = $derived(!sim ? null : sim.netDay > 0 && sim.win >= 0.6 ? ["Layak", "var(--pc-success)"] : sim.netDay > 0 ? ["Untung-untungan", "var(--pc-warning)"] : ["Rugi vs hold", "var(--pc-destructive)"]);
+
+  // Cek model ke posisi asli: perkiraan fee 24 jam terakhir posisimu dibanding fee/TVL 24 jam yang tercatat.
+  const check = $derived.by(() => {
+    if (!pos?.val || !(pos.fpt > 0) || !bins?.length || !lpFee || !(binLiq > 0)) return null;
+    const nb = bins.reduce((s, b) => s + (b.hi - b.lo + 1), 0);
+    const cut = Date.now() - DAY;
+    let f = 0; for (const [t, v] of lpFee) if (t >= cut) f += v;
+    const est = f * Math.min(1, pos.val / nb / binLiq), real = (pos.fpt / 100) * pos.val;
+    return { est, real };
   });
-  // Posisi dibuka di jam mana saja lalu dibiarkan 24 jam: rata-rata porsi jam yang harga penutupnya masih dalam range.
-  const inRange = $derived.by(() => {
-    if (!px) return null;
-    const r = simR / 100, n = px.length - 24;
-    if (n < 24) return null;
-    let s = 0;
-    for (let i = 0; i < n; i++) {
-      const lo = px[i].o * (1 - r), hi = px[i].o * (1 + r);
-      let k = 0; for (let j = i; j < i + 24; j++) if (px[j].c >= lo && px[j].c <= hi) k++;
-      s += k / 24;
-    }
-    return s / n;
-  });
-  const conc = $derived(pos?.fpt > 0 && poolFpt ? pos.fpt / poolFpt : 1);
-  const simDay = $derived(feeDay != null && inRange != null ? dep * feeDay * conc * inRange : null);
+  // Posisi termuat belakangan setelah reload: baris cek tetap dirender (skeleton) supaya tinggi kartu tidak berubah.
+  const chkWait = $derived(!check && (!hasPos ? !st.S.ok.dl : binLiq === undefined || !pos || !bins?.length || !hist));
 
   // ----- sorotan -----
   const hl = $derived.by(() => {
@@ -239,23 +251,53 @@
 {/if}
 
 <h2>Simulasi</h2>
-<div class="grp"><div class="pad sim">
-  <label class="amt"><span>Setoran</span><i>{curOk() ? "Rp" : "$"}</i>
-    <input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Jumlah setoran" style:width="{Math.max(1, String(amt).length) + 0.6}ch" bind:value={amt} onfocus={(e) => e.currentTarget.select()} /></label>
-  <Seg small label="Lebar range" items={SIM_R} value={simR} onpick={(v) => (simR = v)} />
-  <div class="hd" aria-live="polite">
-    <span class="lb">Perkiraan fee per hari</span>
-    <b class="num" class:sk={simDay == null}>{simDay == null ? "$00.00" : money(simDay)}</b>
-    <span class="dt" class:sk={simDay == null}>{simDay == null ? "≈ $000 per 30 hari · 00% per tahun" : "≈ " + money(simDay * 30) + " per 30 hari · " + (dep ? pct((simDay / dep) * 36500) : "0%") + " per tahun"}</span>
-  </div>
-  <div class="st">
-    <div><span>Fee/TVL harian</span><b class="num" class:sk={feeDay == null} use:marquee>{feeDay == null ? "0.00%" : pct(feeDay * 100)}</b><small use:marquee>median 7 hari</small></div>
-    <div><span>Waktu dalam range</span><b class="num" class:sk={inRange == null} use:marquee>{inRange == null ? "00%" : fmt(inRange * 100, 0) + "%"}</b><small use:marquee>dibiarkan 24 jam</small></div>
-    <div><span>Faktor konsentrasi</span><b class="num" use:marquee>{fmt(conc, 1)}×</b><small use:marquee>{conc !== 1 ? "dari posisimu di sini" : "setara rata-rata LP"}</small></div>
-    <div><span>Fee saat dalam range</span><b class="num" class:sk={feeDay == null} use:marquee>{feeDay == null ? "$00.00" : money(dep * feeDay * conc)}</b><small use:marquee>per hari</small></div>
-  </div>
-  <p class="note">Perkiraan dari data 7–30 hari terakhir, bukan jaminan. Fee berhenti saat harga keluar range, dan impermanent loss tidak dihitung.</p>
-</div></div>
+<div class="grp sim">
+  <button type="button" class="row sr" onclick={toggleSim} aria-expanded={simOpen} aria-controls="sim-body">
+    <div class="rl">
+      <div class="av" style="color:{verdict ? verdict[1] : 'var(--pc-text-3)'}" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg></div>
+      <div style="min-width:0">
+        <div class="a">Simulasi LP</div>
+        <div class="b" use:marquee><span class:sk={!verdict} style:color={verdict?.[1]}>{verdict ? verdict[0] : "Memuat simulasi"}</span> · {nBin} bin {SIDES.find((s) => s[1] === side)[0].toLowerCase()}</div>
+      </div>
+    </div>
+    <div class="r" style="display:flex;align-items:center">
+      <div><div class="num" class:sk={!sim}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : "+$0.00"}</div><div class="num" style="color:var(--pc-text-2)">per hari</div></div>
+      <span class="chev" class:open={simOpen} aria-hidden="true">›</span>
+    </div>
+  </button>
+  {#if simOpen}
+    <div class="pad sb" id="sim-body" transition:slide={{ duration: 260 }}>
+      <label class="amt"><span>Setoran</span><i>{curOk() ? "Rp" : "$"}</i>
+        <input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Jumlah setoran" style:width="{Math.max(1, String(amt).length) + 0.6}ch" bind:value={amt} onfocus={(e) => e.currentTarget.select()} /></label>
+      <div class="bins">
+        <span>Jumlah bin</span>
+        <div class="stp">
+          <button type="button" aria-label="Kurangi bin" onclick={() => (nb = Math.max(1, nBin - 1))}>−</button>
+          <input type="text" inputmode="numeric" aria-label="Jumlah bin" bind:value={nb} onfocus={(e) => e.currentTarget.select()} onblur={() => (nb = nBin)} />
+          <button type="button" aria-label="Tambah bin" onclick={() => (nb = Math.min(1400, nBin + 1))}>+</button>
+        </div>
+      </div>
+      <div class="chips">{#each BIN_PRESET as b}<button type="button" class:on={nBin === b} onclick={() => (nb = b)}>{b} bin</button>{/each}
+        <small class="num" class:sk={!rp}>{rp ? (rp[0] < 0 ? "−" : "+") + fmt(Math.abs(rp[0]), 1) + "% s/d " + (rp[1] < 0 ? "−" : "+") + fmt(Math.abs(rp[1]), 1) + "%" : "−00.0% s/d +00.0%"}</small></div>
+      <Seg small label="Sisi range" items={SIDES} value={side} onpick={(v) => (side = v)} />
+      <Seg small label="Lama posisi" items={LAMA} value={lama} onpick={(v) => (lama = v)} />
+
+      <div class="hd" aria-live="polite">
+        <span class="lb">Hasil bersih per hari</span>
+        <b class="num" class:sk={!sim} style:color={sim ? (sim.netDay >= 0 ? "var(--pc-success)" : "var(--pc-destructive)") : null}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : "+$00.00"}</b>
+        <span class="dt" class:sk={!sim}>{sim ? "untung di " + fmt(sim.win * 100, 0) + "% dari " + sim.n + " percobaan · " + (dep ? (sim.netDay >= 0 ? "+" : "") + pct((sim.netDay / dep) * 36500) : "0%") + " per tahun" : "untung di 00% dari 000 percobaan · +00% per tahun"}</span>
+      </div>
+      <div class="st">
+        <div><span>Fee</span><b class="num" class:sk={!sim} use:marquee>{sim ? money(sim.feeDay) : "$00.00"}</b><small use:marquee>per hari</small></div>
+        <div><span>Rugi harga vs hold</span><b class="num" class:sk={!sim} use:marquee>{sim ? (sim.ilDay < 0 ? "-" : "+") + money(Math.abs(sim.ilDay)) : "-$00.00"}</b><small use:marquee>per hari</small></div>
+        <div><span>Waktu dalam range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.inRange * 100, 0) + "%" : "00%"}</b><small class:sk={!sim} use:marquee>{sim ? (sim.exited >= 0.1 && sim.exitMed ? "biasanya keluar ±" + umur(sim.exitMed * HR) : "jarang keluar") : "keluar ±0 jam"}</small></div>
+        <div><span>Keluar range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.exited * 100, 0) + "%" : "00%"}</b><small class:sk={!sim} use:marquee>{sim ? "↓ " + fmt(sim.down * 100, 0) + "% · ↑ " + fmt(sim.up * 100, 0) + "%" : "↓ 00% · ↑ 00%"}</small></div>
+      </div>
+      <p class="chk"><span class:sk={chkWait}>{#if check}Cek model, 24 jam posisimu: perkiraan <b class="num">{money(check.est)}</b>, nyata <b class="num">{money(check.real)}</b>.{:else if chkWait}Cek model, 24 jam posisimu: perkiraan $00.00, nyata $00.00.{:else if hasPos}Cek model ke posisimu belum bisa dihitung.{:else}Punya posisi di pool ini? Perkiraan model akan dibandingkan dengan fee aslinya di sini.{/if}</span></p>
+      <p class="note">{binLiq === null ? "Likuiditas per bin tidak terbaca, porsi fee memakai rata-rata TVL. " : ""}Dihitung dari harga dan fee per jam 30 hari terakhir, likuiditas pool per bin saat ini, bentuk Spot. Bukan jaminan.</p>
+    </div>
+  {/if}
+</div>
 
 <h2>Aktivitas pool</h2>
 <div class="grp"><div class="pad ck">
@@ -381,12 +423,28 @@
   .st small { font-size: 12px; color: var(--pc-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* simulasi */
-  .sim { display: flex; flex-direction: column; gap: 14px; }
-  .amt { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 10px; background: var(--pc-surface-2); }
-  .amt span { font-size: 15px; color: var(--pc-text-2); margin-right: auto; }
+  .sim { overflow: hidden; }
+  .sr { width: 100%; border: 0; font: inherit; color: var(--pc-text); text-align: left; -webkit-tap-highlight-color: transparent; }
+  .sr .av svg { display: block; }
+  .chev { display: inline-block; transition: transform .25s var(--pc-ease); }
+  .chev.open { transform: rotate(90deg); }
+  .sb { display: flex; flex-direction: column; gap: 14px; box-shadow: inset 0 .5px 0 var(--pc-separator); }
+  .amt, .bins { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 10px; background: var(--pc-surface-2); }
+  .amt span, .bins > span { font-size: 15px; color: var(--pc-text-2); margin-right: auto; }
   .amt i { font-style: normal; font-size: 17px; color: var(--pc-text-2); }
   /* 17px: di bawah 16px Safari iOS memperbesar halaman saat input difokus. */
-  .amt input { max-width: 60%; min-width: 0; background: none; border: 0; outline: 0; padding: 0; color: var(--pc-text); font: inherit; font-size: 17px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; }
+  .amt input, .stp input { min-width: 0; background: none; border: 0; outline: 0; padding: 0; color: var(--pc-text); font: inherit; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; }
+  .amt input { max-width: 60%; text-align: right; }
+  .bins { padding-right: 4px; }
+  .stp { display: flex; align-items: center; }
+  .stp input { width: 3.2em; text-align: center; }
+  .stp button { width: 40px; height: 36px; border: 0; border-radius: 8px; background: var(--pc-surface-3); color: var(--pc-text); font-size: 20px; line-height: 1; }
+  .chips { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin-top: -6px; }
+  .chips button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--pc-surface-2); color: var(--pc-text-2); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .chips button.on { background: var(--pc-primary-fill); color: #fff; }
+  .chips small { margin-left: auto; font-size: 12px; color: var(--pc-text-2); white-space: nowrap; }
+  .chk { margin: 0; font-size: 13px; line-height: 1.4; color: var(--pc-text-2); min-height: 2.8em; }
+  .chk b { color: var(--pc-text); font-weight: 600; }
   .note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--pc-text-3); }
 
   /* judul grafik gaya Health: label kecil, angka besar, rentang */

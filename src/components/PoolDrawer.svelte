@@ -52,7 +52,7 @@
           <h3>Terakhir dibuka</h3>
           <PoolList rows={st.recent} kind="recent" />
         {:else}
-          <p class="hint">Ketik nama token, misal <b>pp sol</b> atau <b>sol usdc</b>, atau tempel alamat mint.</p>
+          <p class="hint">Ketik nama token, misal <b>sol usdc</b> atau <b>jup</b>, atau tempel alamat token.</p>
         {/if}
       {/snippet}
     </PoolSearch>

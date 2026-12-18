@@ -267,7 +267,7 @@
   </div>
 {/if}
 
-{#if !isSol}<Analitik {addr} {info} hasPos={!!q} />{/if}
+{#if !isSol}<Analitik {addr} {info} hasPos={!!q} bins={q?.bins} />{/if}
 
 {#if q}
   <h2>Posisi</h2>

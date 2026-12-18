@@ -1,5 +1,5 @@
 // State aplikasi (satu sumber) dan semua pengambilan data. Port dari logika script index.html lama.
-import { rawBins, accGetter } from "./dlmmbins.js";
+import { rawBins, accGetter, binArrayPda, decodeBin, arrIdx, lbPairActive, BIN_SLOTS } from "./dlmmbins.js";
 import { ACCS, RPCS, USDC_MINT, WSOL, POS_RENT, calcPartners, pendingDep, partnerHistory, fmt, wibToday, tgl } from "./logic.js";
 
 const ls = {
@@ -492,10 +492,39 @@ export async function getPool(addr) {
   const p = {
     x: j.token_x?.symbol, y: j.token_y?.symbol, px: +j.current_price || null, bin: j.pool_config?.bin_step,
     vol24: n(j.volume?.["24h"]), vol1: n(j.volume?.["1h"]), tvl: n(j.tvl), fee24: n(j.fees?.["24h"]), apr: n(j.apr), volAll: n(j.cumulative_metrics?.volume),
+    dx: j.token_x?.decimals, dy: j.token_y?.decimals, ux: n(j.token_x?.price), uy: n(j.token_y?.price), pfee: n(j.pool_config?.protocol_fee_pct) || 0,
   };
   poolCache.set(addr, { at: Date.now(), p });
   if (p.x) { st.pm[addr] = { x: p.x, y: p.y, mx: j.token_x?.address, my: j.token_y?.address }; loadIcons([j.token_x?.address, j.token_y?.address]); }
   return p;
+}
+
+// Likuiditas pool per bin di sekitar harga (USD), dibaca dari chain: median bin aktif ±5. Dipakai simulasi untuk
+// porsi fee per bin. Bin jauh dari harga tidak ikut dihitung karena hampir tidak pernah dilewati swap. Disimpan 60 detik.
+const binLiqCache = new Map();
+export async function getBinLiq(addr) {
+  const c = binLiqCache.get(addr);
+  if (c && Date.now() - c.at < 60000) return c.v;
+  const p = await getPool(addr), get = accGetter(rpc);
+  if (p.dx == null || p.dy == null || !(p.ux > 0) || !(p.uy > 0) || !p.bin || !p.px) throw new Error("pool");
+  const pair = await get(addr);
+  if (!pair) throw new Error("lbpair");
+  const act = lbPairActive(pair), W = 5;
+  const idx = [...new Set([arrIdx(act - W), arrIdx(act + W)])];
+  const arrs = {};
+  await Promise.all(idx.map(async (i) => { arrs[i] = await get(await binArrayPda(addr, i)); }));
+  const vals = [];
+  for (let id = act - W; id <= act + W; id++) {
+    const a = arrIdx(id);
+    if (!arrs[a]) continue;
+    const b = decodeBin(arrs[a], id - a * BIN_SLOTS);
+    const px = p.px * Math.pow(1 + p.bin / 10000, id - act);
+    vals.push((Number(b.x) / 10 ** p.dx) * px * p.uy + (Number(b.y) / 10 ** p.dy) * p.uy);
+  }
+  const s = vals.filter((v) => v > 0).sort((a, b) => a - b);
+  const v = s.length ? s[s.length >> 1] : null;
+  binLiqCache.set(addr, { at: Date.now(), v });
+  return v;
 }
 
 // ---------- cari pool (command box) ----------
@@ -510,7 +539,7 @@ const poolRow = (j) => ({
   tvl: +j.tvl || 0, vol24: +j.volume?.["24h"] || 0, ftr: +j.fee_tvl_ratio?.["24h"] || 0, at: j.created_at,
 });
 const listCache = new Map();
-// kind = id dari POOL_LISTS, atau teks bebas ("pp sol", "sol-usdc", alamat mint) untuk pencarian.
+// kind = id dari POOL_LISTS, atau teks bebas ("sol usdc", "jup", alamat token) untuk pencarian.
 export async function findPools(kind) {
   const c = listCache.get(kind);
   if (c && Date.now() - c.at < 60000) return c.rows;

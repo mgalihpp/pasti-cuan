@@ -83,7 +83,12 @@
   let range = $state(7);
   const bars = $derived.by(() => {
     if (!pts) return null;
-    if (range === 1) return pts.slice(-24).map((p) => ({ t: p.t, v: p.v, now: Date.now() - p.t < HR }));
+    if (range === 1) {
+      // 24 slot jam tetap sampai jam berjalan, sama seperti 7H: jam yang datanya belum masuk tetap tampil (0), slot terakhir = jam ini.
+      const m = new Map(pts.map((p) => [Math.floor(p.t / HR), p.v]));
+      const h0 = Math.floor(Date.now() / HR);
+      return Array.from({ length: 24 }, (_, i) => { const h = h0 - 23 + i; return { t: h * HR, v: m.get(h) || 0, now: i === 23 }; });
+    }
     const out = [];
     for (let i = range - 1; i >= 0; i--) { const k = dk(i); out.push({ k, t: Date.parse(k) - WIB, v: daily.get(k) || 0, now: i === 0 }); }
     return out;
@@ -123,7 +128,7 @@
   const leave = (ev) => { if (ev.pointerType === "mouse") sel = null; };
   const lift = (ev) => { if (ev.pointerType !== "mouse") { clearTimeout(hideT); hideT = setTimeout(() => (sel = null), 1800); } };
   const sb = $derived(sel != null && bars?.[sel] ? bars[sel] : null);
-  const selWhen = $derived(!sb ? "" : range === 1 ? tglK(dkey(sb.t), { weekday: "short", day: "numeric", month: "short" }) + ", " + jam(hourOf(sb.t)) + "–" + jam(hourOf(sb.t) + 1) : tglK(sb.k, { weekday: "long", day: "numeric", month: "short" }) + (sb.now ? " (berjalan)" : ""));
+  const selWhen = $derived(!sb ? "" : range === 1 ? tglK(dkey(sb.t), { weekday: "short", day: "numeric", month: "short" }) + ", " + jam(hourOf(sb.t)) + "–" + jam(hourOf(sb.t) + 1) + (sb.now ? " (berjalan)" : "") :tglK(sb.k, { weekday: "long", day: "numeric", month: "short" }) + (sb.now ? " (berjalan)" : ""));
 
   // ----- simulasi -----
   // Posisi Spot n bin dibuka di tiap jam 30 hari terakhir lalu dibiarkan beberapa hari (lib/sim.js).
@@ -214,6 +219,8 @@
   // ----- sheet heatmap -----
   let sheet = $state(false);
   let cell = $state(null);
+  let hovH = $state(null), hovD = $state(null);
+  const idxAt = (ev, n) => { const rc = ev.currentTarget.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((ev.clientX - rc.left) / rc.width) * n))); };
   let gridEl = $state(null);
   function pickCell(ev) {
     const rc = gridEl.getBoundingClientRect();
@@ -325,7 +332,7 @@
           <text x={geo.pw + 6} y={geo.y(v) + 4} class="ax">{axl(v)}</text>
         {/each}
         {#each bars as b, i}
-          {@const h = Math.max(b.v > 0 ? 2 : 0, CH - geo.y(b.v))}
+          {@const h = Math.max(b.v > 0 || b.now ? 2 : 0, CH - geo.y(b.v))}
           <rect x={i * geo.slot + (geo.slot - geo.bw) / 2} y={CH - h} width={geo.bw} height={h} rx={Math.min(4, geo.bw / 2)} fill={col}
             opacity={sel == null ? (b.now ? 0.45 : 1) : sel === i ? 1 : 0.3} />
           {#if geo.xl[i]}<text x={i * geo.slot + geo.slot / 2} y={CH + 16} class="ax" text-anchor="middle">{geo.xl[i]}</text>{/if}
@@ -348,12 +355,14 @@
   <div class="hls">
     <button type="button" class="hl" onclick={() => { cell = null; sheet = true; }}>
       <span class="ht" style="color:{col}">Jam ramai<i aria-hidden="true">›</i></span>
-      <p>Paling ramai jam <b>{jam(hl.pk)}–{jam(hl.pk + 3)}</b> WIB, sekitar {usd(hl.pkV)} per jam.</p>
-      <svg class="mini" viewBox="0 0 240 44" preserveAspectRatio="none" aria-hidden="true">
+      <p aria-live="polite">{#if hovH != null}Jam <b>{jam(hovH)}–{jam(hovH + 1)}</b> WIB, sekitar {usd(hl.hours[hovH])} per jam.{:else}Paling ramai jam <b>{jam(hl.pk)}–{jam(hl.pk + 3)}</b> WIB, sekitar {usd(hl.pkV)} per jam.{/if}</p>
+      <svg class="mini" viewBox="0 0 240 44" preserveAspectRatio="none" aria-hidden="true"
+        onpointermove={(e) => { if (e.pointerType === "mouse") hovH = idxAt(e, 24); }} onpointerleave={() => (hovH = null)}>
         {#each hl.hours as v, h}
           {@const bh = Math.max(1.5, (v / hl.hMax) * 42)}
-          <rect x={h * 10 + 1.5} y={44 - bh} width="7" height={bh} rx="1.5" fill={inWin(h) ? col : "#48484A"} />
+          <rect x={h * 10 + 1.5} y={44 - bh} width="7" height={bh} rx="1.5" fill={hovH != null ? (hovH === h ? col : "#48484A") : inWin(h) ? col : "#48484A"} />
         {/each}
+        <rect x="0" y="0" width="240" height="44" fill="transparent" />
       </svg>
       <span class="mx"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></span>
     </button>
@@ -379,10 +388,11 @@
     {#if hl.dows.some((v) => v > 0)}
       <div class="hl">
         <span class="ht" style="color:{col}">Hari tersibuk</span>
-        <p><b>{HARI_L[hl.bd]}</b> biasanya paling ramai, rata-rata {usd(hl.dows[hl.bd])}.</p>
-        <div class="wk">
+        <p aria-live="polite">{#if hovD != null}<b>{HARI_L[hovD]}</b> rata-rata {usd(hl.dows[hovD])}{hovD === hl.bd ? ", paling ramai" : ""}.{:else}<b>{HARI_L[hl.bd]}</b> biasanya paling ramai, rata-rata {usd(hl.dows[hl.bd])}.{/if}</p>
+        <div class="wk" role="presentation" onpointerdown={(e) => (hovD = idxAt(e, 7))} onpointermove={(e) => { if (e.pointerType === "mouse" || e.buttons) hovD = idxAt(e, 7); }}
+          onpointerleave={(e) => { if (e.pointerType === "mouse") hovD = null; }}>
           {#each hl.dows as v, d}
-            <div><i style="height:{Math.max(3, (v / hl.dMax) * 40)}px;background:{d === hl.bd ? col : '#48484A'}"></i><span>{HARI[d]}</span></div>
+            <div><i style="height:{Math.max(3, (v / hl.dMax) * 40)}px;background:{(hovD ?? hl.bd) === d ? col : '#48484A'}"></i><span>{HARI[d]}</span></div>
           {/each}
         </div>
       </div>

@@ -1,7 +1,62 @@
-# Pasti Cuan
-- `src/`: app mobile (Svelte 5 + Vite, gaya iOS gelap; token di `src/app.css`). Ticker, saldo, dan baris hari ini live dari Meteora, Jupiter, RPC Solana. Build: `npm run build`, output `dist/`.
-- `scripts/snapshot.mjs` + `.github/workflows`: mencatat 1 baris tiap 08.05 WIB ke `data/history.json`.
-- `api/kurs.js`: kurs USD ke IDR untuk tampilan Rupiah (Yahoo Finance, lalu Coinbase, lalu open.er-api.com). Pilih mata uang di menu avatar.
-- `data/transaksi.json`: buku setoran dan penarikan partner (sumber tunggal untuk tab Partner dan PnL harian).
-  Tambah baris: `{"d":"2026-11-21","nama":"Faiz","tipe":"Tambah","usd":100,"harga":72.5,"saldo":11.4}`.
-  `tipe`: Tambah, Tarik (usd negatif), atau Tarik semua. `saldo` = saldo total SOL sesaat sebelum transaksi, `harga` = harga SOL saat itu.
+<div align="center">
+  <img src="public/icons/icon-512.png" alt="Pasti Cuan" width="96" height="96">
+  <h1>Pasti Cuan</h1>
+  <p>Laporan posisi DLMM Meteora untuk partner dan wallet pribadi.</p>
+
+  ![Svelte](https://img.shields.io/badge/Svelte_5-FF3E00?logo=svelte&logoColor=white)
+  ![Vite](https://img.shields.io/badge/Vite_6-646CFF?logo=vite&logoColor=white)
+  ![Solana](https://img.shields.io/badge/Solana-000000?logo=solana&logoColor=14F195)
+  ![Vercel](https://img.shields.io/badge/Vercel-000000?logo=vercel&logoColor=white)
+</div>
+
+## Overview
+
+**DLMM** = *Dynamic Liquidity Market Maker*, jenis pool likuiditas di [Meteora](https://meteora.ag) (Solana).
+
+Pasti Cuan adalah PWA mobile bergaya iOS gelap untuk memantau posisi DLMM: saldo, PnL harian, riwayat posisi, dan porsi tiap partner. Data live diambil dari Meteora, Jupiter, dan RPC Solana. Tampilan bisa dalam USD atau Rupiah.
+
+## Fitur
+
+- **Beranda**: ticker harga, saldo total, dan PnL hari ini secara live.
+- **Posisi**: sebaran bin, posisi di dalam atau luar range, dan riwayat posisi.
+- **Partner**: setoran, penarikan, dan bagian tiap partner.
+- **Snapshot otomatis**: GitHub Actions mencatat data harian (08.05 WIB) dan intraday (tiap 30 menit) ke `data/`.
+
+## Mulai
+
+```bash
+npm install
+npm run dev     # server lokal
+npm run build   # output ke dist/
+```
+
+Environment variable (Vercel dan GitHub Secrets):
+
+| Variabel | Fungsi |
+| --- | --- |
+| `SOLANA_RPC_URL` | Endpoint RPC Solana |
+| `APP_PIN` | PIN untuk menyimpan transaksi dan riwayat dari aplikasi |
+| `GITHUB_TOKEN` | Token fine-grained, *Contents: write* untuk repo ini |
+| `GITHUB_REPO` | Opsional, default `mgalihpp/pasti-cuan` |
+
+## Struktur
+
+```
+src/        aplikasi Svelte (komponen, store, logika)
+api/        serverless function Vercel (data, kurs, rpc, riwayat, transaksi)
+scripts/    snapshot.mjs untuk GitHub Actions
+data/       history.json, intraday.json, transaksi.json
+design/     design system dan prototipe
+```
+
+## Catat transaksi partner
+
+`data/transaksi.json` adalah sumber tunggal untuk tab Partner dan PnL harian. Tambah satu baris:
+
+```json
+{"d":"2026-11-21","nama":"Faiz","tipe":"Tambah","usd":100,"harga":72.5,"saldo":11.4}
+```
+
+- `tipe`: `Tambah`, `Tarik` (usd negatif), atau `Tarik semua`.
+- `harga`: harga SOL saat transaksi.
+- `saldo`: saldo total SOL sesaat sebelum transaksi.

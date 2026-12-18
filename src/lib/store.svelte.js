@@ -63,7 +63,7 @@ export const trxOn = (d) => (st.T ? st.T.rows.filter((r) => r.d === d && r.tipe 
 async function jget(u, opt) {
   const c = new AbortController();
   const t = setTimeout(() => c.abort(), 8000);
-  try { const r = await fetch(u, { ...opt, signal: c.signal }); if (!r.ok) throw 0; return await r.json(); }
+  try { const r = await fetch(u, { ...opt, signal: c.signal }); if (!r.ok) throw r.status; return await r.json(); }
   finally { clearTimeout(t); }
 }
 
@@ -209,9 +209,23 @@ export async function getDlmm() {
 // ---------- riwayat posisi tertutup ----------
 // Semua wallet akun (termasuk PDA HawkFi) digabung jadi satu daftar, terbaru dulu.
 // Portfolio Meteora terurut lastClosedAt (terbaru dulu), jadi cukup baca pool sampai melewati batas waktu.
-// Hasil per pool disimpan: pool yang lastClosedAt-nya tidak berubah tidak diambil ulang.
-const clCache = new Map(); // key wallet+pool -> { last, cut, list }
+// Hasil per pool disimpan di localStorage (posisi tertutup tidak berubah lagi): pool yang lastClosedAt-nya
+// tetap tidak diambil ulang, dan pool yang punya posisi baru cuma diambil halaman terbarunya.
+const CL_KEY = "lh_clcache1";
+const clCache = new Map((() => { try { return Object.entries(JSON.parse(ls.get(CL_KEY)) || {}); } catch (_) { return []; } })()); // key wallet+pool -> { last, cut, list }
+function saveClCache() {
+  const old = Date.now() / 1000 - 400 * 86400; // pool yang tak disentuh >400 hari dibuang
+  for (const [k, v] of clCache) if (!(v.last >= old)) clCache.delete(k);
+  try { localStorage.setItem(CL_KEY, JSON.stringify(Object.fromEntries(clCache))); } catch (_) { ls.del(CL_KEY); }
+}
 const DATAPI = "https://dlmm.datapi.meteora.ag/";
+// Datapi membatasi laju (429): tunggu sebentar lalu coba lagi.
+async function dget(u) {
+  for (let i = 0; ; i++) {
+    try { return await jget(u); }
+    catch (e) { if (i >= 3 || (typeof e === "number" && e !== 429 && e < 500)) throw e; await new Promise((r) => setTimeout(r, 800 * 2 ** i + Math.random() * 400)); }
+  }
+}
 const dayStart = (d) => Date.parse(d + "T00:00:00+07:00") / 1000;
 // Rentang periode yang dipilih: { a, b } tanggal WIB (inklusif) dan n jumlah hari. Custom atau n hari terakhir.
 const addDay = (d, k) => new Date(Date.parse(d) + k * 864e5).toISOString().slice(0, 10);
@@ -223,34 +237,39 @@ const inSpan = (x) => x.close >= clCut() && x.close < clEnd();
 async function closedOfPool(w, p, cut) {
   const k = w + p.poolAddress, c = clCache.get(k);
   if (c && c.last === p.lastClosedAt && c.cut <= cut) return c.list;
+  // Cache sudah mencakup periode ini: cukup ambil posisi yang ditutup sesudah yang terakhir tersimpan.
+  const inc = c && c.cut <= cut ? c.list.reduce((m, x) => Math.max(m, x.close), 0) : null;
+  const known = new Set(inc != null ? c.list.map((x) => x.id) : []);
+  const stop = inc ?? cut;
   const out = [];
   for (let page = 1; page <= 60; page++) {
-    const j = await jget(DATAPI + "positions/" + p.poolAddress + "/pnl?user=" + w + "&status=closed&page_size=100&page=" + page);
+    const j = await dget(DATAPI + "positions/" + p.poolAddress + "/pnl?user=" + w + "&status=closed&page_size=100&page=" + page);
     const ps = j.positions || [];
     for (const x of ps) {
-      if (!x.isClosed || !(x.closedAt >= cut)) continue;
+      if (!x.isClosed || !(x.closedAt >= cut) || known.has(x.positionAddress)) continue;
       out.push({
         id: x.positionAddress, w, pool: p.poolAddress, x: p.tokenX, y: p.tokenY, ix: p.tokenXIcon || null, iy: p.tokenYIcon || null,
         open: x.createdAt, close: x.closedAt, sol: +x.pnlSol || 0, usd: +x.pnlUsd || 0, pct: +x.pnlSolPctChange || 0,
         fee: +(x.allTimeFees?.total?.sol) || 0,
       });
     }
-    if (!j.hasNext || !ps.length || ps[ps.length - 1].closedAt < cut) break;
+    if (!j.hasNext || !ps.length || ps[ps.length - 1].closedAt <= stop) break;
   }
-  clCache.set(k, { last: p.lastClosedAt, cut, list: out });
-  return out;
+  const list = inc != null ? out.concat(c.list).sort((a, b) => b.close - a.close) : out;
+  clCache.set(k, { last: p.lastClosedAt, cut: inc != null ? c.cut : cut, list });
+  return list;
 }
 
 async function closedOfWallet(w, cut) {
   const pools = [];
   for (let page = 1; page <= 10; page++) {
-    const j = await jget(DATAPI + "portfolio?user=" + w + "&page_size=100&page=" + page);
+    const j = await dget(DATAPI + "portfolio?user=" + w + "&page_size=100&page=" + page);
     const all = j.pools || [], ok = all.filter((p) => p.lastClosedAt >= cut);
     pools.push(...ok);
     if (ok.length < all.length || !j.hasNext) break;
   }
   const res = [];
-  for (let i = 0; i < pools.length; i += 4) res.push(...(await Promise.all(pools.slice(i, i + 4).map((p) => closedOfPool(w, p, cut)))));
+  for (let i = 0; i < pools.length; i += 3) res.push(...(await Promise.all(pools.slice(i, i + 3).map((p) => closedOfPool(w, p, cut)))));
   return res.flat();
 }
 
@@ -269,7 +288,7 @@ export async function getClosed(force) {
     C.list = all.filter((x) => !seen.has(x.id) && seen.add(x.id)).sort((a, b) => b.close - a.close);
     C.cut = cut; C.t = Date.now(); C.err = false;
   } catch (_) { if (aid === acc().id) C.err = true; }
-  finally { C.busy = false; if (again) { again = false; getClosed(true); } }
+  finally { saveClCache(); C.busy = false; if (again) { again = false; getClosed(true); } }
 }
 // Posisi tertutup dikelompokkan per hari WIB (terbaru dulu), plus total rentang yang dimuat.
 export const wibAt = (s) => new Date((s + 7 * 3600) * 1000).toISOString();

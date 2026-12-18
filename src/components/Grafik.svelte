@@ -109,7 +109,6 @@
     const y = (v) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOT);
     const d = pts.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
     const area = d + ` L${x(n - 1)} ${H - BOT} L${x(0)} ${H - BOT} Z`;
-    const up = pts[n - 1] >= pts[0];
     // Batang volume per candle di bawah garis harga (halaman posisi).
     let bars = null;
     if (!isSol) {
@@ -119,7 +118,7 @@
         bars = rows.map((r, i) => (r.vol > 0 ? { x: x(i) - bw / 2, w: bw, h: Math.max(1, (r.vol / vm) * (VB - 10)), up: r.up } : null));
       }
     }
-    return { pts, y, d, area, pmn, pmx, col: up ? UP : DN, bars };
+    return { pts, y, d, area, pmn, pmx, bars };
   });
 
   // ----- angka di atas grafik (ikut titik yang disentuh) -----
@@ -130,6 +129,8 @@
   const v0 = $derived(n ? rows[0].v : 0);
   const vc = $derived(n ? rows[cur].v : 0);
   const pct = $derived(v0 ? (vc / v0 - 1) * 100 : 0);
+  // Warna grafik ikut chip: titik yang disentuh dibanding awal rentang.
+  const col = $derived(pct >= 0 ? UP : DN);
   const cl = (v) => (v >= 0 ? "up" : "dn");
   const pc = (v) => (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 2) + "%";
   const chg = $derived(isSol ? (vc - v0 >= 0 ? "+" : "−") + money(Math.abs(vc - v0)) + " (" + pc(pct) + ")" : pc(pct));
@@ -200,22 +201,22 @@
       {/if}
       <defs>
         <linearGradient id="ga-{uid}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={TOP} y2={H - BOT}>
-          <stop offset="0" stop-color={g.col} stop-opacity=".30" /><stop offset="1" stop-color={g.col} stop-opacity=".02" />
+          <stop offset="0" stop-color={col} stop-opacity=".30" /><stop offset="1" stop-color={col} stop-opacity=".02" />
         </linearGradient>
       </defs>
       <path d={g.area} fill="url(#ga-{uid})" />
       {#if g.bars}
         {#each g.bars as b, i}{#if b}<rect x={b.x} y={H - BOT + VB - b.h} width={b.w} height={b.h} rx="1" fill={b.up ? UP : DN} opacity={hi == null || hi === i ? 0.55 : 0.25} />{/if}{/each}
       {/if}
-      <path d={g.d} fill="none" stroke={g.col} stroke-width="2.2" stroke-linejoin="round" />
+      <path d={g.d} fill="none" stroke={col} stroke-width="2.2" stroke-linejoin="round" />
       <text x={W - PAD} y={g.y(g.pmx) - 6} fill={AX} font-size="10.5" text-anchor="end">tertinggi {lbl(g.pmx)}</text>
       {#if g.y(g.pmn) + 14 < H - BOT - 2}<text x={W - PAD} y={g.y(g.pmn) + 14} fill={AX} font-size="10.5" text-anchor="end">terendah {lbl(g.pmn)}</text>{/if}
       {#if hi != null}
         <line x1={x(hi)} x2={x(hi)} y1={TOP - 10} y2={HH - BOT} stroke={AX} stroke-dasharray="3 3" />
       {:else}
-        <circle r="9" fill={g.col} opacity=".22" cx={x(cur)} cy={g.y(g.pts[cur])} />
+        <circle r="9" fill={col} opacity=".22" cx={x(cur)} cy={g.y(g.pts[cur])} />
       {/if}
-      <circle r="5" fill={g.col} stroke="#000" stroke-width="2" cx={x(cur)} cy={g.y(g.pts[cur])} />
+      <circle r="5" fill={col} stroke="#000" stroke-width="2" cx={x(cur)} cy={g.y(g.pts[cur])} />
       <text x={PAD} y={HH - 5} fill={AX} font-size="10.5">{lab(rows[0].t)}</text>
       <text x={W - PAD} y={HH - 5} fill={AX} font-size="10.5" text-anchor="end">{lab(rows[n - 1].t)}</text>
     </svg>

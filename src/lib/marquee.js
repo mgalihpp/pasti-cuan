@@ -15,14 +15,16 @@ export function marquee(el) {
   tr.append(inn, cp);
   el.append(tr);
 
-  let last = -1;
+  let last = "";
   const fit = () => {
+    // Elemen tersembunyi (display:none) lebarnya 0: jangan diukur, tunggu ResizeObserver saat muncul.
+    if (!el.getClientRects().length) return;
     const cs = getComputedStyle(el);
     const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const w = inn.getBoundingClientRect().width;
     const on = w - room > 1;
     if (on) cp.replaceChildren(...[...inn.childNodes].map((n) => n.cloneNode(true)));
-    const key = on ? Math.round(w) : 0;
+    const key = on ? "on" + Math.round(w) : "off";
     if (key === last) return;
     last = key;
     el.classList.toggle("mq", on);

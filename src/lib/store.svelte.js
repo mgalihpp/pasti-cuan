@@ -409,20 +409,56 @@ export async function transaksiPost(pin, body) {
 // tf: 5m 30m 1h 2h 4h 12h 24h. Hasil: [{ t (ms), o, h, l, c }] lama ke baru. Disimpan 60 detik per kunci.
 const ohlcvCache = new Map();
 const TF_SEC = { "5m": 300, "30m": 1800, "1h": 3600, "2h": 7200, "4h": 14400, "12h": 43200, "24h": 86400 };
-export async function getOhlcv(addr, tf, days) {
-  const k = addr + tf + days, c = ohlcvCache.get(k);
-  if (c && Date.now() - c.at < 60000) return c.rows;
-  // API menolak rentang di atas ~100 candle ("time range too large"), jadi dipecah per 90 candle.
+// API menolak rentang di atas ~100 candle ("time range too large"), jadi dipecah per 90 candle.
+async function series(addr, path, tf, days) {
   const step = TF_SEC[tf] * 90, end = Math.floor(Date.now() / 1000), start = end - days * 86400;
   const parts = [];
-  for (let a = start; a < end; a += step) parts.push(jget(DATAPI + "pools/" + addr + "/ohlcv?timeframe=" + tf + "&start_time=" + a + "&end_time=" + Math.min(a + step, end)));
+  for (let a = start; a < end; a += step) parts.push(jget(DATAPI + "pools/" + addr + "/" + path + "?timeframe=" + tf + "&start_time=" + a + "&end_time=" + Math.min(a + step, end)));
   const seen = new Map();
   for (const j of await Promise.all(parts)) for (const x of j.data || []) seen.set(x.timestamp, x);
   // Candle yang belum dimulai (API kadang ikut mengirimnya) dibuang.
   const now = Date.now();
-  const rows = [...seen.values()].map((x) => ({ t: x.timestamp * 1000, o: +x.open, h: +x.high, l: +x.low, c: +x.close, vol: +x.volume || 0 })).filter((x) => x.c > 0 && x.t <= now).sort((a, b) => a.t - b.t);
+  return [...seen.values()].filter((x) => x.timestamp * 1000 <= now).sort((a, b) => a.timestamp - b.timestamp);
+}
+export async function getOhlcv(addr, tf, days) {
+  const k = addr + tf + days, c = ohlcvCache.get(k);
+  if (c && Date.now() - c.at < 60000) return c.rows;
+  const rows = (await series(addr, "ohlcv", tf, days)).map((x) => ({ t: x.timestamp * 1000, o: +x.open, h: +x.high, l: +x.low, c: +x.close, vol: +x.volume || 0 })).filter((x) => x.c > 0);
   ohlcvCache.set(k, { at: Date.now(), rows });
   return rows;
+}
+// Volume dan fee pool per jam (USD), untuk analitik halaman posisi. Hasil: [{ t (ms), vol, fee }] lama ke baru. Disimpan 5 menit.
+const volCache = new Map();
+export async function getVolHist(addr, days) {
+  const k = addr + days, c = volCache.get(k);
+  if (c && Date.now() - c.at < 300000) return c.rows;
+  const rows = (await series(addr, "volume/history", "1h", days)).map((x) => ({ t: x.timestamp * 1000, vol: +x.volume || 0, fee: +x.fees || 0 }));
+  volCache.set(k, { at: Date.now(), rows });
+  return rows;
+}
+// Posisi terbuka akun di satu pool (semua wallet digabung): fee terkumpul sejak dibuka, nilai, umur,
+// dan fee/TVL 24 jam posisi (dibobot nilai). USD kecuali yang berakhiran Sol. Null kalau tidak ada posisi. Disimpan 60 detik.
+const posCache = new Map();
+export async function getPosStats(addr) {
+  const ws = wallets().filter((w) => (st.S.dl[w.a]?.pools || []).some((p) => p.addr === addr)).map((w) => w.a);
+  const k = addr + ws.join(), c = posCache.get(k);
+  if (c && Date.now() - c.at < 60000) return c.p;
+  const ps = (await Promise.all(ws.map((w) => jget(DATAPI + "positions/" + addr + "/pnl?user=" + w + "&status=open&page_size=100")))).flatMap((j) => j.positions || []);
+  let p = null;
+  if (ps.length) {
+    p = { fee: 0, feeSol: 0, val: 0, fpt: 0, open: Infinity, n: ps.length };
+    for (const x of ps) {
+      const v = +x.unrealizedPnl?.balances || 0;
+      p.fee += +x.allTimeFees?.total?.usd || 0;
+      p.feeSol += +x.allTimeFees?.total?.sol || 0;
+      p.val += v;
+      p.fpt += (+x.feePerTvl24h || 0) * v;
+      p.open = Math.min(p.open, x.createdAt * 1000);
+    }
+    p.fpt = p.val ? p.fpt / p.val : 0; // persen per 24 jam
+  }
+  posCache.set(k, { at: Date.now(), p });
+  return p;
 }
 // Info pool (nama token, bin step, volume, TVL, fee) untuk halaman grafik. Volume dan fee dalam USD. Disimpan 60 detik.
 const poolCache = new Map();

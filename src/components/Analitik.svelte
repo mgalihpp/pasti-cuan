@@ -3,7 +3,7 @@
   // Data pool per jam dari API data Meteora; semua pengelompokan waktu dalam WIB.
   import { onMount } from "svelte";
   import { fade, fly } from "svelte/transition";
-  import { st, getVolHist, getPosStats, money, curOk } from "../lib/store.svelte.js";
+  import { st, getVolHist, getPosStats, getOhlcv, money, curOk } from "../lib/store.svelte.js";
   import { fmt } from "../lib/logic.js";
   import { marquee } from "../lib/marquee.js";
   import Seg from "./Seg.svelte";
@@ -28,7 +28,14 @@
     const a = addr;
     try { const p = await getPosStats(a); if (a === addr) pos = p; } catch (_) {}
   }
+  // Harga per jam 30 hari, untuk waktu dalam range di simulasi.
+  let px = $state(null);
+  async function loadPx() {
+    const a = addr;
+    try { const r = await getOhlcv(a, "1h", 30); if (a === addr) px = r; } catch (_) { if (a === addr && !px) px = []; }
+  }
   $effect(() => { void addr; hist = null; loadHist(); });
+  $effect(() => { void addr; px = null; loadPx(); });
   $effect(() => { void addr; if (hasPos) loadPos(); else pos = null; });
   onMount(() => {
     const iv = setInterval(() => { if (!document.hidden) { loadHist(); if (hasPos) loadPos(); } }, 120000);
@@ -117,6 +124,37 @@
   const sb = $derived(sel != null && bars?.[sel] ? bars[sel] : null);
   const selWhen = $derived(!sb ? "" : range === 1 ? tglK(dkey(sb.t), { weekday: "short", day: "numeric", month: "short" }) + ", " + jam(hourOf(sb.t)) + "–" + jam(hourOf(sb.t) + 1) : tglK(sb.k, { weekday: "long", day: "numeric", month: "short" }) + (sb.now ? " (berjalan)" : ""));
 
+  // ----- simulasi -----
+  // Perkiraan fee = setoran × fee/TVL harian × faktor konsentrasi × waktu dalam range.
+  const SIM_R = [["±2%", 2], ["±5%", 5], ["±10%", 10], ["±20%", 20]];
+  let simR = $state(10);
+  let amt = $state(curOk() ? "15000000" : "1000");
+  // Rupiah: titik = pemisah ribuan, tanpa desimal. Dolar: koma = pemisah ribuan.
+  const dep = $derived.by(() => { const v = +String(amt).replace(curOk() ? /\D/g : /[^\d.]/g, ""); return v > 0 ? (curOk() ? v / st.FX.idr : v) : 0; });
+  // Median fee 7 hari penuh terakhir dibagi TVL sekarang: satu hari yang meledak tidak mendominasi.
+  const feeDay = $derived.by(() => {
+    if (!hist || !(info?.tvl > 0)) return null;
+    const m = new Map();
+    for (const r of hist) { const k = dkey(r.t); m.set(k, (m.get(k) || 0) + r.fee); }
+    const d = []; for (let i = 1; i <= 7; i++) if (m.has(dk(i))) d.push(m.get(dk(i)));
+    return d.length ? med(d) / info.tvl : null;
+  });
+  // Posisi dibuka di jam mana saja lalu dibiarkan 24 jam: rata-rata porsi jam yang harga penutupnya masih dalam range.
+  const inRange = $derived.by(() => {
+    if (!px) return null;
+    const r = simR / 100, n = px.length - 24;
+    if (n < 24) return null;
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      const lo = px[i].o * (1 - r), hi = px[i].o * (1 + r);
+      let k = 0; for (let j = i; j < i + 24; j++) if (px[j].c >= lo && px[j].c <= hi) k++;
+      s += k / 24;
+    }
+    return s / n;
+  });
+  const conc = $derived(pos?.fpt > 0 && poolFpt ? pos.fpt / poolFpt : 1);
+  const simDay = $derived(feeDay != null && inRange != null ? dep * feeDay * conc * inRange : null);
+
   // ----- sorotan -----
   const hl = $derived.by(() => {
     if (!pts?.length) return null;
@@ -199,6 +237,25 @@
     </div>
   </div></div>
 {/if}
+
+<h2>Simulasi</h2>
+<div class="grp"><div class="pad sim">
+  <label class="amt"><span>Setoran</span><i>{curOk() ? "Rp" : "$"}</i>
+    <input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Jumlah setoran" style:width="{Math.max(1, String(amt).length) + 0.6}ch" bind:value={amt} onfocus={(e) => e.currentTarget.select()} /></label>
+  <Seg small label="Lebar range" items={SIM_R} value={simR} onpick={(v) => (simR = v)} />
+  <div class="hd" aria-live="polite">
+    <span class="lb">Perkiraan fee per hari</span>
+    <b class="num" class:sk={simDay == null}>{simDay == null ? "$00.00" : money(simDay)}</b>
+    <span class="dt" class:sk={simDay == null}>{simDay == null ? "≈ $000 per 30 hari · 00% per tahun" : "≈ " + money(simDay * 30) + " per 30 hari · " + (dep ? pct((simDay / dep) * 36500) : "0%") + " per tahun"}</span>
+  </div>
+  <div class="st">
+    <div><span>Fee/TVL harian</span><b class="num" class:sk={feeDay == null} use:marquee>{feeDay == null ? "0.00%" : pct(feeDay * 100)}</b><small use:marquee>median 7 hari</small></div>
+    <div><span>Waktu dalam range</span><b class="num" class:sk={inRange == null} use:marquee>{inRange == null ? "00%" : fmt(inRange * 100, 0) + "%"}</b><small use:marquee>dibiarkan 24 jam</small></div>
+    <div><span>Faktor konsentrasi</span><b class="num" use:marquee>{fmt(conc, 1)}×</b><small use:marquee>{conc !== 1 ? "dari posisimu di sini" : "setara rata-rata LP"}</small></div>
+    <div><span>Fee saat dalam range</span><b class="num" class:sk={feeDay == null} use:marquee>{feeDay == null ? "$00.00" : money(dep * feeDay * conc)}</b><small use:marquee>per hari</small></div>
+  </div>
+  <p class="note">Perkiraan dari data 7–30 hari terakhir, bukan jaminan. Fee berhenti saat harga keluar range, dan impermanent loss tidak dihitung.</p>
+</div></div>
 
 <h2>Aktivitas pool</h2>
 <div class="grp"><div class="pad ck">
@@ -322,6 +379,15 @@
   .st span { font-size: 13px; color: var(--pc-text-2); }
   .st b { font-size: 22px; font-weight: 700; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .st small { font-size: 12px; color: var(--pc-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* simulasi */
+  .sim { display: flex; flex-direction: column; gap: 14px; }
+  .amt { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 10px; background: var(--pc-surface-2); }
+  .amt span { font-size: 15px; color: var(--pc-text-2); margin-right: auto; }
+  .amt i { font-style: normal; font-size: 17px; color: var(--pc-text-2); }
+  /* 17px: di bawah 16px Safari iOS memperbesar halaman saat input difokus. */
+  .amt input { max-width: 60%; min-width: 0; background: none; border: 0; outline: 0; padding: 0; color: var(--pc-text); font: inherit; font-size: 17px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; }
+  .note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--pc-text-3); }
 
   /* judul grafik gaya Health: label kecil, angka besar, rentang */
   .hd { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 64px; }

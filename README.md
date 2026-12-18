@@ -21,6 +21,7 @@ Pasti Cuan adalah PWA mobile bergaya iOS gelap untuk memantau posisi DLMM: saldo
 - **Posisi**: sebaran bin, posisi di dalam atau luar range, dan riwayat posisi.
 - **Grafik**: harga SOL dan harga pool posisi (24 jam sampai 1 tahun), range posisi, volume, TVL, dan fee pool.
 - **Analitik posisi**: fee yang kamu dapat (total, per hari, Fee/TVL dibanding pool, porsi fee pool), grafik volume dan fee 24J/7H/30H, serta sorotan jam ramai (WIB), hari ini dibanding biasanya, tren mingguan, hari tersibuk, dan peta hari × jam.
+- **Simulasi fee**: di halaman analitik pool, masukkan setoran dan pilih lebar range (±2% sampai ±20%). Perkiraan fee per hari = setoran × fee/TVL harian (median 7 hari) × faktor konsentrasi (dari posisimu di pool itu, 1× kalau tidak ada) × waktu dalam range (dari harga per jam 30 hari, posisi dibiarkan 24 jam). Impermanent loss tidak dihitung.
 - **Tab Pool (akun pribadi)**: cari pool DLMM mana saja lewat nama token (`pp sol`, `sol usdc`) atau alamat mint, plus daftar Ramai, Top performa (fee/TVL 24 jam, TVL minimal $10K), dan Terbaru dari API data Meteora. Ikon token dari API token Jupiter. Pool yang dibuka memakai halaman analitik yang sama; di Beranda kotak carinya membuka drawer.
 - **Partner**: setoran, penarikan, dan bagian tiap partner.
 - **Snapshot otomatis**: GitHub Actions mencatat data harian (08.05 WIB) dan intraday (tiap 30 menit) ke `data/`.

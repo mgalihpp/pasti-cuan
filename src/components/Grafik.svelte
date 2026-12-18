@@ -10,15 +10,17 @@
   import PosCard from "./PosCard.svelte";
   import Analitik from "./Analitik.svelte";
 
-  let { arg } = $props();
+  let { arg, from = "beranda" } = $props();
 
   const isSol = $derived(arg === "sol");
   const addr = $derived(isSol ? SOL_POOL : arg);
   // Posisi aktif di pool ini (gabungan semua wallet akun).
   const q = $derived(isSol ? null : wallets().flatMap((w) => st.S.dl[w.a]?.pools || []).find((p) => p.addr === arg) || null);
   let info = $state(null); // cadangan nama token kalau posisi belum/tidak termuat
-  const sx = $derived(q?.x || info?.x || "");
-  const sy = $derived(q?.y || info?.y || "");
+  const sx = $derived(q?.x || info?.x || st.pm[arg]?.x || "");
+  const sy = $derived(q?.y || info?.y || st.pm[arg]?.y || "");
+  const ix = $derived(q?.ix || st.ic[st.pm[arg]?.mx] || null);
+  const iy = $derived(q?.iy || st.ic[st.pm[arg]?.my] || null);
   let bad = $state({});
 
   const RANGES = [["1H", 1], ["7H", 7], ["1B", 30], ["3B", 90], ["1T", 365]];
@@ -168,14 +170,14 @@
 {/snippet}
 
 <svelte:window bind:scrollY={sy0} />
-<div class="bkbar" class:sc={sy0 > 46}><a class="bk" href="#beranda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Beranda</a></div>
+<div class="bkbar" class:sc={sy0 > 46}><a class="bk" href="#{from}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>{from === "pool" ? "Pool" : "Beranda"}</a></div>
 <div class="lt"><div class="tt">
   {#if isSol}
     <span class="tk one" aria-hidden="true">{@html IC_SOL}</span><h1 use:marquee>SOL</h1>
   {:else if sx}
     <span class="tk" aria-hidden="true">
-      <i class="tx">{#if q?.ix && !bad.x}<img src={q.ix} alt="" onerror={() => (bad = { ...bad, x: true })} />{:else}{sx.slice(0, 1)}{/if}</i>
-      <i class="ty">{#if q?.iy && !bad.y}<img src={q.iy} alt="" onerror={() => (bad = { ...bad, y: true })} />{:else}{sy.slice(0, 1)}{/if}</i>
+      <i class="tx">{#if ix && !bad.x}<img src={ix} alt="" onerror={() => (bad = { ...bad, x: true })} />{:else}{sx.slice(0, 1)}{/if}</i>
+      <i class="ty">{#if iy && !bad.y}<img src={iy} alt="" onerror={() => (bad = { ...bad, y: true })} />{:else}{sy.slice(0, 1)}{/if}</i>
     </span><h1 use:marquee>{sx}/{sy}</h1>
   {:else}
     <span class="tk sk-box" aria-hidden="true"></span><h1><span class="sk">TOKEN/SOL</span></h1>

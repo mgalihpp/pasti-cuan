@@ -7,14 +7,16 @@
   import Partner from "./components/Partner.svelte";
   import Input from "./components/Input.svelte";
   import Grafik from "./components/Grafik.svelte";
+  import Pool from "./components/Pool.svelte";
   import Sheet from "./components/Sheet.svelte";
   import { st, acc, wallets, haveAll, vrows, partnerCalc, loadData, rebuild, getBal, getDlmm, getPrice, getKurs, refreshData, resetClosed } from "./lib/store.svelte.js";
   import { slug } from "./lib/logic.js";
   import { SPIN, NAV_ICON } from "./lib/icons.js";
   import { buzz } from "./lib/ui.js";
 
-  const TABS = ["beranda", "riwayat", "partner", "input"];
-  const tabOk = (p) => TABS.includes(p) && (p !== "partner" || acc().partner);
+  const TABS = ["beranda", "riwayat", "partner", "pool", "input"];
+  // Partner hanya untuk akun partner; Pool (cari dan analitik pool lain) hanya untuk akun pribadi.
+  const tabOk = (p) => TABS.includes(p) && (p !== "partner" || acc().partner) && (p !== "pool" || !acc().partner);
   // Halaman grafik (bukan tab): #grafik-sol atau #grafik-<alamat pool>.
   const grafikOk = (a) => a === "sol" || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a);
   const parseHash = (h) => {
@@ -49,9 +51,10 @@
     if (pg !== "grafik") return "";
     if (arg === "sol") return "SOL";
     const q = wallets().flatMap((w) => st.S.dl[w.a]?.pools || []).find((p) => p.addr === arg);
-    return q ? q.x + "/" + q.y : "Grafik";
+    const m = q || st.pm[arg];
+    return m ? m.x + "/" + m.y : "Grafik";
   });
-  const cnavTitle = $derived({ beranda: acc().name, riwayat: "Riwayat", partner: "Partner", input: "Input", grafik: grafikTitle }[pg]);
+  const cnavTitle = $derived({ beranda: acc().name, riwayat: "Riwayat", partner: "Partner", input: "Input", pool: "Pool", grafik: grafikTitle }[pg]);
   const have = $derived(haveAll());
   const bad = $derived(!st.S.ok.price && !st.S.ok.rpc && !st.S.ok.dl);
   const warnOn = $derived(st.bootErr || (st.last && bad && st.tried));
@@ -63,8 +66,8 @@
   const skStop = $derived(st.bootErr || noHist);
 
   // Nav kapsul: tab halaman di kapsul, Input jadi tombol bulat terpisah.
-  const NAV_LABEL = { beranda: "Beranda", riwayat: "Riwayat", partner: "Partner" };
-  const navTabs = $derived(acc().partner ? ["beranda", "riwayat", "partner"] : ["beranda", "riwayat"]);
+  const NAV_LABEL = { beranda: "Beranda", riwayat: "Riwayat", partner: "Partner", pool: "Pool" };
+  const navTabs = $derived(acc().partner ? ["beranda", "riwayat", "partner"] : ["beranda", "riwayat", "pool"]);
   const navIdx = $derived(navTabs.indexOf(pg));
 
   let scrolled = $state(false);
@@ -75,13 +78,14 @@
   let ptrTxtHtml = $state(null);
 
   // Ganti halaman: gulung ke atas dan judul tab.
-  // Kembali dari grafik ke Beranda: posisi gulung Beranda dipulihkan.
-  let prevPg = "", berandaY = 0;
+  // Kembali dari grafik ke tab asalnya (Beranda atau Pool): posisi gulung tab itu dipulihkan.
+  let prevPg = "", fromY = 0;
+  let grafikFrom = $state("beranda");
   $effect(() => {
     const p = pg;
     untrack(() => {
-      if (prevPg === "beranda" && p === "grafik") berandaY = scrollY;
-      const y = prevPg === "grafik" && p === "beranda" ? berandaY : 0;
+      if (p === "grafik" && prevPg !== "grafik") { grafikFrom = prevPg === "pool" ? "pool" : "beranda"; fromY = scrollY; }
+      const y = prevPg === "grafik" && p === grafikFrom ? fromY : 0;
       prevPg = p;
       requestAnimationFrame(() => scrollTo(0, y));
     });
@@ -138,7 +142,7 @@
     let y0 = 0, pull = 0, on = false, busy = false;
     const p = ptrEl;
     const reset = () => { on = false; pull = 0; p.classList.remove("pull"); if (!busy) p.style.height = "0"; };
-    const onTs = (e) => { on = !busy && !sheetOpen() && scrollY <= 0 && parseHash(location.hash)[0] === "beranda" && !e.target.closest("svg,input,textarea,select"); y0 = e.touches[0].clientY; pull = 0; };
+    const onTs = (e) => { on = !busy && !sheetOpen() && scrollY <= 0 && parseHash(location.hash)[0] === "beranda" && !e.target.closest("svg,input,textarea,select,.dr,.scrim"); y0 = e.touches[0].clientY; pull = 0; };
     const onTm = (e) => {
       if (!on) return;
       const d = e.touches[0].clientY - y0;
@@ -208,12 +212,16 @@
     <Partner />
   </section>
 
+  <section class="page" class:on={pg === "pool"} id="p-pool">
+    {#if !acc().partner}<div class="lt"><div><h1>Pool</h1></div></div><Pool />{/if}
+  </section>
+
   <section class="page" class:on={pg === "input"} id="p-input">
     <Input />
   </section>
 
   <section class="page" class:on={pg === "grafik"} id="p-grafik">
-    {#if pg === "grafik"}{#key arg}<Grafik {arg} />{/key}{/if}
+    {#if pg === "grafik"}{#key arg}<Grafik {arg} from={grafikFrom} />{/key}{/if}
   </section>
 
   <nav id="nav" class:hid={navHid} aria-label="Navigasi utama">

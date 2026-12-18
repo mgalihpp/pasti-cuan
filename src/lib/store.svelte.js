@@ -28,6 +28,9 @@ export const st = $state({
   cl: { list: null, days: CL_RANGES.some((x) => x[1] === +ls.get("lh_clrange")) ? +ls.get("lh_clrange") : 7, custom: (() => { try { const c = JSON.parse(ls.get("lh_clcustom")); return /^\d{4}-\d\d-\d\d$/.test(c?.a) && /^\d{4}-\d\d-\d\d$/.test(c?.b) ? c : null; } catch (_) { return null; } })(), cut: 0, t: 0, busy: false, err: false }, // riwayat posisi tertutup (getClosed)
   prefill: null, // data koreksi dari Riwayat, dibaca form Input
   txAct: null, // aksi ubah/hapus transaksi dari drawer, dibaca form Input: { type, i }
+  ic: {}, // ikon token per mint (loadIcons)
+  recent: (() => { try { const r = JSON.parse(ls.get("lh_pools_recent")); return Array.isArray(r) ? r : []; } catch (_) { return []; } })(), // pool terakhir dibuka (openPool)
+  pm: {}, // nama token pool yang bukan posisi aktif (alamat -> { x, y }), untuk judul halaman grafik
 });
 
 export const acc = () => ACCS[st.accId];
@@ -491,7 +494,51 @@ export async function getPool(addr) {
     vol24: n(j.volume?.["24h"]), vol1: n(j.volume?.["1h"]), tvl: n(j.tvl), fee24: n(j.fees?.["24h"]), apr: n(j.apr), volAll: n(j.cumulative_metrics?.volume),
   };
   poolCache.set(addr, { at: Date.now(), p });
+  if (p.x) { st.pm[addr] = { x: p.x, y: p.y, mx: j.token_x?.address, my: j.token_y?.address }; loadIcons([j.token_x?.address, j.token_y?.address]); }
   return p;
+}
+
+// ---------- cari pool (command box) ----------
+// Daftar pool dari API data Meteora. Filter TVL minimum membuang pool kosong yang rasio fee-nya meledak.
+export const POOL_LISTS = [
+  ["Ramai", "ramai", { sort_by: "volume_24h:desc", filter_by: "tvl>10000" }],
+  ["Top performa", "top", { sort_by: "fee_tvl_ratio_24h:desc", filter_by: "tvl>10000&&volume_24h>50000" }],
+  ["Terbaru", "baru", { sort_by: "pool_created_at:desc", filter_by: "tvl>5000" }],
+];
+const poolRow = (j) => ({
+  addr: j.address, x: j.token_x?.symbol || "?", y: j.token_y?.symbol || "?", mx: j.token_x?.address, my: j.token_y?.address, bin: j.pool_config?.bin_step,
+  tvl: +j.tvl || 0, vol24: +j.volume?.["24h"] || 0, ftr: +j.fee_tvl_ratio?.["24h"] || 0, at: j.created_at,
+});
+const listCache = new Map();
+// kind = id dari POOL_LISTS, atau teks bebas ("pp sol", "sol-usdc", alamat mint) untuk pencarian.
+export async function findPools(kind) {
+  const c = listCache.get(kind);
+  if (c && Date.now() - c.at < 60000) return c.rows;
+  const preset = POOL_LISTS.find((l) => l[1] === kind);
+  const q = new URLSearchParams({ page_size: "20", ...(preset ? preset[2] : { query: kind, sort_by: "volume_24h:desc" }) });
+  const j = await dget(DATAPI + "pools?" + q);
+  const rows = (j.data || []).filter((p) => !p.is_blacklisted).map(poolRow);
+  listCache.set(kind, { at: Date.now(), rows });
+  loadIcons(rows.flatMap((r) => [r.mx, r.my]));
+  return rows;
+}
+// Ikon token dari API token Jupiter (datapi Meteora tidak punya), satu request untuk semua mint yang belum ada.
+// Hasil masuk st.ic (mint -> url, null = tidak ada) supaya daftar yang sudah tampil ikut terisi.
+export async function loadIcons(mints) {
+  const need = [...new Set(mints)].filter((m) => m && !(m in st.ic));
+  if (!need.length) return;
+  for (const m of need) st.ic[m] = null;
+  try {
+    const j = await jget("https://lite-api.jup.ag/tokens/v2/search?query=" + need.join(","));
+    for (const t of j || []) if (t.icon) st.ic[t.id] = t.icon;
+  } catch (_) { for (const m of need) delete st.ic[m]; }
+}
+// Buka halaman grafik pool dan catat di st.recent (terbaru dulu, maks 5, disimpan di localStorage).
+export function openPool(p) {
+  st.pm[p.addr] = { x: p.x, y: p.y, mx: p.mx, my: p.my };
+  st.recent = [p, ...st.recent.filter((r) => r.addr !== p.addr)].slice(0, 5);
+  ls.set("lh_pools_recent", JSON.stringify(st.recent));
+  location.hash = "#grafik-" + p.addr;
 }
 // Statistik pasar SOL untuk halaman grafik SOL. CoinGecko (gratis, tanpa key) untuk kapitalisasi, volume,
 // harga tertinggi/terendah 24 jam dan ATH; Jupiter (gratis) untuk likuiditas on-chain dan jumlah holder.

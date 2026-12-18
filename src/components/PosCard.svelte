@@ -4,6 +4,7 @@
   import { mask } from "../lib/store.svelte.js";
   import { fmt, cls, pxParts } from "../lib/logic.js";
   import { IC_SOL } from "../lib/icons.js";
+  import { marquee } from "../lib/marquee.js";
 
   let { q, nolink = false } = $props();
 
@@ -118,13 +119,13 @@
       <b class="pair"><span class="sk">TOKEN/SOL</span></b>
     {:else}
       <span class="tk" aria-hidden="true">{@render ico("x", "tx")}{@render ico("y", "ty")}</span>
-      <b class="pair">{q.x}/{q.y}</b>
+      <b class="pair" use:marquee>{q.x}/{q.y}</b>
     {/if}
     {#if has || q.out}<span class="st" class:off={q.out || out}><i></i>{q.out || out ? "Luar range" : "Dalam range"}</span>{:else if pend}<span class="st sk">Dalam range</span>{/if}
     {#if link}<svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>{/if}
   </div>
 
-  <div class="rng num">
+  <div class="rng num" use:marquee>
     {#if has && minP != null}{@render price(minP)} – {@render price(maxP)}<span class="mut">&nbsp;·&nbsp;{nBin} bin&nbsp;·&nbsp;step {step}</span>{:else if pend}<span class="sk">0.0000 – 0.0000 · 00 bin · step 00</span>{:else}&nbsp;{/if}
   </div>
 
@@ -134,9 +135,9 @@
       <div><small>PnL</small><b class="num"><span class="sk">+0.000</span></b><em class="num"><span class="sk">+0.00%</span></em></div>
       <div><small>Fee</small><b class="num"><span class="sk">0.0000</span></b></div>
     {:else}
-      <div><small>Likuiditas</small><b class="num">{@html IC_SOL}{mask(fmt(q.sol, q.sol >= 100 ? 2 : 3))}</b></div>
-      <div><small>PnL</small><b class="num {cls(q.pnl)}">{mask((q.pnl >= 0 ? "+" : "−") + fmt(Math.abs(q.pnl), 3))}</b>{#if pnlPct != null && isFinite(pnlPct)}<em class="num {cls(q.pnl)}">{mask((pnlPct >= 0 ? "+" : "") + fmt(pnlPct, 2) + "%")}</em>{/if}</div>
-      <div><small>Fee</small><b class="num">{@html IC_SOL}{mask(fmt(q.fee, 4))}</b></div>
+      <div><small>Likuiditas</small><b class="num" use:marquee>{@html IC_SOL}{mask(fmt(q.sol, q.sol >= 100 ? 2 : 3))}</b></div>
+      <div><small>PnL</small><b class="num {cls(q.pnl)}" use:marquee>{mask((q.pnl >= 0 ? "+" : "−") + fmt(Math.abs(q.pnl), 3))}</b>{#if pnlPct != null && isFinite(pnlPct)}<em class="num {cls(q.pnl)}">{mask((pnlPct >= 0 ? "+" : "") + fmt(pnlPct, 2) + "%")}</em>{/if}</div>
+      <div><small>Fee</small><b class="num" use:marquee>{@html IC_SOL}{mask(fmt(q.fee, 4))}</b></div>
     {/if}
   </div>
 
@@ -163,9 +164,9 @@
       <div class="tr th"><span>Token</span><span>Jumlah</span><span>Fee</span></div>
       {#each [["x", "tx", tok.x, tok.xs, tok.fx, xShare], ["y", "ty", tok.y, tok.ys, tok.fy, xShare == null ? null : 100 - xShare]] as [k, c, a, as, f, sh]}
         <div class="tr">
-          <span class="tn">{@render ico(k, c)}<span class="tl"><b>{q[k]}</b>{#if sh != null}<small>{fmt(sh, 0)}%</small>{/if}</span></span>
-          <span class="num"><b>{mask(amt(a))}</b>{#if q[k] !== "SOL" && q[k] !== "WSOL" && as > 0}<small>≈ {mask(fmt(as, 3))} SOL</small>{/if}</span>
-          <span class="num">{mask(amt(f))}</span>
+          <span class="tn">{@render ico(k, c)}<span class="tl"><b use:marquee>{q[k]}</b>{#if sh != null}<small use:marquee>{fmt(sh, 0)}%</small>{/if}</span></span>
+          <span class="num"><b use:marquee>{mask(amt(a))}</b>{#if q[k] !== "SOL" && q[k] !== "WSOL" && as > 0}<small use:marquee>≈ {mask(fmt(as, 3))} SOL</small>{/if}</span>
+          <span class="num" use:marquee>{mask(amt(f))}</span>
         </div>
       {/each}
     </div>

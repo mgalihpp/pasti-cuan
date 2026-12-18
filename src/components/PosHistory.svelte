@@ -5,6 +5,7 @@
   import { tick } from "svelte";
   import { st, mask, csgn, setClosedRange, setClosedCustom, closedSpan, shortRange, closedRangeName, CL_RANGES, closedDays, closedSum, closedPending, wibAt } from "../lib/store.svelte.js";
   import { fmt, cls, tgl, wibToday } from "../lib/logic.js";
+  import { marquee } from "../lib/marquee.js";
 
   let bad = $state({}); // ikon token yang gagal dimuat
   let menu = $state(null); // menu filter yang terbuka: "p" (periode) | "c" (tanggal custom) | "g" (kelompok)
@@ -207,8 +208,8 @@
             <a class="pr" href={"https://app.meteora.ag/dlmm/" + x.pool} target="_blank" rel="noopener" aria-label="{x.x}/{x.y}, {sol(x.sol)} SOL">
               <span class="tk" aria-hidden="true">{@render ico(x, "x")}{@render ico(x, "y")}</span>
               <span class="pm">
-                <b>{x.x}/{x.y}</b>
-                <small class="num">{wibAt(x.close).slice(11, 16)} · {dur(x.close - x.open)}</small>
+                <b use:marquee>{x.x}/{x.y}</b>
+                <small class="num" use:marquee>{wibAt(x.close).slice(11, 16)} · {dur(x.close - x.open)}</small>
               </span>
               <span class="pv num">
                 <b class={cls(x.sol)}>{mask(sol(x.sol))}</b>
@@ -220,7 +221,7 @@
           {#each g.sub as r (r.k)}
             <button type="button" class="pr sr" onclick={() => drill(r.k)}>
               <i class="bar {cls(r.sol)}" aria-hidden="true"></i>
-              <span class="pm"><b>{r.t}</b><small class="num">{r.s}</small></span>
+              <span class="pm"><b use:marquee>{r.t}</b><small class="num" use:marquee>{r.s}</small></span>
               <span class="pv num"><b class={cls(r.sol)}>{mask(sol(r.sol, 3))}</b><small>{mask(csgn(r.usd))}</small></span>
               <span class="chev" aria-hidden="true">›</span>
             </button>

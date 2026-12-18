@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { st, wallets, money, compact, curOk, getOhlcv, getPool, getSolStats } from "../lib/store.svelte.js";
   import { fmt, pxParts, pxStr, SOL_POOL } from "../lib/logic.js";
+  import { marquee } from "../lib/marquee.js";
   import { IC_SOL } from "../lib/icons.js";
   import Seg from "./Seg.svelte";
   import PosCard from "./PosCard.svelte";
@@ -168,12 +169,12 @@
 <div class="bkbar" class:sc={sy0 > 46}><a class="bk" href="#beranda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Beranda</a></div>
 <div class="lt"><div class="tt">
   {#if isSol}
-    <span class="tk one" aria-hidden="true">{@html IC_SOL}</span><h1>SOL</h1>
+    <span class="tk one" aria-hidden="true">{@html IC_SOL}</span><h1 use:marquee>SOL</h1>
   {:else if sx}
     <span class="tk" aria-hidden="true">
       <i class="tx">{#if q?.ix && !bad.x}<img src={q.ix} alt="" onerror={() => (bad = { ...bad, x: true })} />{:else}{sx.slice(0, 1)}{/if}</i>
       <i class="ty">{#if q?.iy && !bad.y}<img src={q.iy} alt="" onerror={() => (bad = { ...bad, y: true })} />{:else}{sy.slice(0, 1)}{/if}</i>
-    </span><h1>{sx}/{sy}</h1>
+    </span><h1 use:marquee>{sx}/{sy}</h1>
   {:else}
     <span class="tk sk-box" aria-hidden="true"></span><h1><span class="sk">TOKEN/SOL</span></h1>
   {/if}

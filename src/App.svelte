@@ -62,7 +62,14 @@
   const noHist = $derived(st.loaded && !st.last);
   const skStop = $derived(st.bootErr || noHist);
 
+  // Nav kapsul: tab halaman di kapsul, Input jadi tombol bulat terpisah.
+  const NAV_LABEL = { beranda: "Beranda", riwayat: "Riwayat", partner: "Partner" };
+  const navTabs = $derived(acc().partner ? ["beranda", "riwayat", "partner"] : ["beranda", "riwayat"]);
+  const navIdx = $derived(navTabs.indexOf(pg));
+
   let scrolled = $state(false);
+  // Nav turun saat scroll ke bawah, muncul lagi saat scroll ke atas atau di puncak halaman.
+  let navHid = $state(false);
   let ptrEl = $state(null);
   let ptrTxt = $state("Tarik untuk memperbarui");
   let ptrTxtHtml = $state(null);
@@ -81,7 +88,6 @@
   });
   $effect(() => { document.title = acc().name; });
 
-  // Tab bar: sembunyikan Partner untuk akun pribadi.
   function sheetOpen() { return !!document.getElementById("sheet")?.classList.contains("on"); }
 
   async function switchAcc(id) {
@@ -110,7 +116,15 @@
 
   onMount(() => {
     const onHash = () => { hash = location.hash; };
-    const onScroll = () => { scrolled = scrollY > 46; };
+    let lastY = scrollY;
+    const onScroll = () => {
+      const y = scrollY;
+      scrolled = y > 46;
+      if (y < 10) { navHid = false; lastY = y; return; }
+      if (Math.abs(y - lastY) <= 4) return;
+      navHid = y > lastY;
+      lastY = y;
+    };
     addEventListener("hashchange", onHash);
     addEventListener("scroll", onScroll, { passive: true });
     const onVis = () => { if (!document.hidden) refreshAll(); };
@@ -202,11 +216,14 @@
     {#if pg === "grafik"}{#key arg}<Grafik {arg} />{/key}{/if}
   </section>
 
-  <nav id="nav">
-    <a href="#beranda" class:on={pg === "beranda"}>{@html NAV_ICON.beranda}Beranda</a>
-    <a href="#riwayat" class:on={pg === "riwayat"}>{@html NAV_ICON.riwayat}Riwayat</a>
-    <a href="#partner" class:on={pg === "partner"} class:tg-hid={!acc().partner}>{@html NAV_ICON.partner}Partner</a>
-    <a href="#input" class:on={pg === "input"}>{@html NAV_ICON.input}Input</a>
+  <nav id="nav" class:hid={navHid} aria-label="Navigasi utama">
+    <div class="navp" style="--n:{navTabs.length}">
+      <i class="navb" class:off={navIdx < 0} style="--i:{Math.max(0, navIdx)}"></i>
+      {#each navTabs as t (t)}
+        <a href="#{t}" class:on={pg === t} aria-label={NAV_LABEL[t]} aria-current={pg === t ? "page" : undefined}>{@html NAV_ICON[t]}</a>
+      {/each}
+    </div>
+    <a href="#input" class="navf" class:on={pg === "input"} aria-label="Input" aria-current={pg === "input" ? "page" : undefined}>{@html NAV_ICON.input}</a>
   </nav>
 </div>
 

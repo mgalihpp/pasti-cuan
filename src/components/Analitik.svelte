@@ -162,14 +162,14 @@
   // Alasan simulasi tidak bisa dihitung; null selama masih memuat atau kalau hasilnya ada.
   const simWhy = $derived.by(() => {
     if (sim) return null;
-    if (!(dep > 0)) return "Isi jumlah setoran dulu.";
-    if (histErr) return "Riwayat fee pool gagal dimuat.";
+    if (!(dep > 0)) return "Isi dulu jumlah setorannya ya.";
+    if (histErr) return "Riwayat fee pool gagal dimuat. Coba lagi sebentar.";
     if (!px || !hist || !info || binLiq === undefined) return null;
-    if (!px.length) return "Belum ada riwayat harga untuk pool ini.";
-    if (!info.bin) return "Ukuran bin pool belum diketahui.";
-    if (px.length < 24) return `Pool ini baru punya data harga ${umur(px.length * HR)}. Simulasi butuh minimal 24 jam.`;
-    if (px.length < lama) return `Data harga pool ini baru ${umur(px.length * HR)}, belum cukup untuk posisi ${lama / 24} hari. Pilih lama posisi yang lebih pendek.`;
-    return "Simulasi belum bisa dihitung untuk pool ini.";
+    if (!px.length) return "Pool ini belum punya riwayat harga.";
+    if (!info.bin) return "Ukuran bin pool ini belum ketahuan.";
+    if (px.length < 24) return `Pool ini baru jalan ${umur(px.length * HR)}. Simulasinya butuh data minimal 24 jam, tunggu bentar lagi ya.`;
+    if (px.length < lama) return `Data pool ini baru ${umur(px.length * HR)}, belum cukup buat posisi ${lama / 24} hari. Coba pilih yang lebih pendek.`;
+    return "Simulasinya belum bisa jalan di pool ini.";
   });
   const rp = $derived(info?.bin ? rangePct(nBin, side, info.bin) : null);
   const verdict = $derived(!sim ? null : sim.netDay > 0 && sim.win >= 0.6 ? ["Layak", "var(--pc-success)"] : sim.netDay > 0 ? ["Untung-untungan", "var(--pc-warning)"] : ["Rugi vs hold", "var(--pc-destructive)"]);

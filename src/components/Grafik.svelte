@@ -108,7 +108,9 @@
     const lo = mn - rg * 0.04, hi = mx + rg * 0.04;
     const y = (v) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOT);
     const d = pts.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
-    const area = d + ` L${x(n - 1)} ${H - BOT} L${x(0)} ${H - BOT} Z`;
+    // Garis harga awal rentang jadi batas: di atasnya hijau, di bawahnya merah (seperti grafik PnL).
+    const y0 = y(pts[0]);
+    const fill = d + ` L${x(n - 1)} ${y0} L${x(0)} ${y0} Z`;
     // Batang volume per candle di bawah garis harga (halaman posisi).
     let bars = null;
     if (!isSol) {
@@ -118,7 +120,7 @@
         bars = rows.map((r, i) => (r.vol > 0 ? { x: x(i) - bw / 2, w: bw, h: Math.max(1, (r.vol / vm) * (VB - 10)), up: r.up } : null));
       }
     }
-    return { pts, y, d, area, pmn, pmx, bars };
+    return { pts, y, d, y0, fill, pmn, pmx, bars };
   });
 
   // ----- angka di atas grafik (ikut titik yang disentuh) -----
@@ -129,7 +131,6 @@
   const v0 = $derived(n ? rows[0].v : 0);
   const vc = $derived(n ? rows[cur].v : 0);
   const pct = $derived(v0 ? (vc / v0 - 1) * 100 : 0);
-  // Warna grafik ikut chip: titik yang disentuh dibanding awal rentang.
   const col = $derived(pct >= 0 ? UP : DN);
   const cl = (v) => (v >= 0 ? "up" : "dn");
   const pc = (v) => (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 2) + "%";
@@ -200,15 +201,23 @@
         <text x={PAD + 2} y={ya + 13} fill={BAND} font-size="10.5">{pxStr(band.a)}</text>
       {/if}
       <defs>
-        <linearGradient id="ga-{uid}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={TOP} y2={H - BOT}>
-          <stop offset="0" stop-color={col} stop-opacity=".30" /><stop offset="1" stop-color={col} stop-opacity=".02" />
+        <clipPath id="up-{uid}"><rect x="0" y="0" width={W} height={g.y0} /></clipPath>
+        <clipPath id="dn-{uid}"><rect x="0" y={g.y0} width={W} height={H - g.y0} /></clipPath>
+        <linearGradient id="gu-{uid}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={TOP} y2={g.y0}>
+          <stop offset="0" stop-color={UP} stop-opacity=".30" /><stop offset="1" stop-color={UP} stop-opacity=".03" />
+        </linearGradient>
+        <linearGradient id="gd-{uid}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={H - BOT} y2={g.y0}>
+          <stop offset="0" stop-color={DN} stop-opacity=".30" /><stop offset="1" stop-color={DN} stop-opacity=".03" />
         </linearGradient>
       </defs>
-      <path d={g.area} fill="url(#ga-{uid})" />
+      <path d={g.fill} fill="url(#gu-{uid})" clip-path="url(#up-{uid})" />
+      <path d={g.fill} fill="url(#gd-{uid})" clip-path="url(#dn-{uid})" />
+      <line x1={PAD} x2={W - PAD} y1={g.y0} y2={g.y0} stroke="#48484A" stroke-dasharray="4 4" />
       {#if g.bars}
         {#each g.bars as b, i}{#if b}<rect x={b.x} y={H - BOT + VB - b.h} width={b.w} height={b.h} rx="1" fill={b.up ? UP : DN} opacity={hi == null || hi === i ? 0.55 : 0.25} />{/if}{/each}
       {/if}
-      <path d={g.d} fill="none" stroke={col} stroke-width="2.2" stroke-linejoin="round" />
+      <path d={g.d} fill="none" stroke={UP} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#up-{uid})" />
+      <path d={g.d} fill="none" stroke={DN} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#dn-{uid})" />
       <text x={W - PAD} y={g.y(g.pmx) - 6} fill={AX} font-size="10.5" text-anchor="end">tertinggi {lbl(g.pmx)}</text>
       {#if g.y(g.pmn) + 14 < H - BOT - 2}<text x={W - PAD} y={g.y(g.pmn) + 14} fill={AX} font-size="10.5" text-anchor="end">terendah {lbl(g.pmn)}</text>{/if}
       {#if hi != null}

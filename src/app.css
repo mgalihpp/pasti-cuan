@@ -239,9 +239,9 @@ input[type="checkbox"] { width: auto; }
 .mq-tr, .mq-in { display: inline-block; vertical-align: top; }
 .mq-cp { display: none; }
 .mq { text-overflow: clip !important; text-align: left !important; mask-image: linear-gradient(90deg, transparent, #000 5px, #000 calc(100% - 8px), transparent); }
-.mq .mq-tr { display: inline-block; will-change: transform; animation: mq var(--mq-t) linear infinite; }
+.mq .mq-tr { display: inline-block; will-change: transform; animation: mq-run var(--mq-t) linear infinite; }
 .mq .mq-cp { display: inline; padding-left: var(--mq-g); }
-@keyframes mq { 0%, 25% { transform: translateX(0); } 100% { transform: translateX(var(--mq-x)); } }
+@keyframes mq-run { 0%, 25% { transform: translateX(0); } 100% { transform: translateX(var(--mq-x)); } }
 @media (prefers-reduced-motion: reduce) { .mq .mq-tr { animation: none; } .mq .mq-cp { display: none; } }
 
 /* Partner: hero LAMA (dipertahankan sesuai permintaan, nilai dari index.html sebelum redesign) */

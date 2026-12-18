@@ -20,7 +20,7 @@
   let bad = $state({});
 
   const RANGES = [["1H", 1], ["7H", 7], ["1B", 30], ["3B", 90], ["1T", 365]];
-  const TF = { 1: "5m", 7: "1h", 30: "4h", 90: "12h", 365: "24h" };
+  const TF = { 1: "30m", 7: "2h", 30: "12h", 90: "24h", 365: "24h" };
   const RTXT = { 1: "24 jam terakhir", 7: "7 hari terakhir", 30: "30 hari terakhir", 90: "3 bulan terakhir", 365: "1 tahun terakhir" };
   let range = $state(1);
 
@@ -31,8 +31,7 @@
     const my = ++tok, a = addr, r = range;
     err = false;
     try {
-      let rows = await getOhlcv(a, TF[r], r);
-      if (rows.length < 2 && r === 1) rows = await getOhlcv(a, "30m", r);
+      const rows = await getOhlcv(a, TF[r], r);
       if (my === tok) candles = rows;
     } catch (_) { if (my === tok) { err = !candles; } }
   }

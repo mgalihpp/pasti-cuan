@@ -408,12 +408,17 @@ export async function transaksiPost(pin, body) {
 // ---------- grafik harga (candle pool dari API data Meteora, gratis) ----------
 // tf: 5m 30m 1h 2h 4h 12h 24h. Hasil: [{ t (ms), o, h, l, c }] lama ke baru. Disimpan 60 detik per kunci.
 const ohlcvCache = new Map();
+const TF_SEC = { "5m": 300, "30m": 1800, "1h": 3600, "2h": 7200, "4h": 14400, "12h": 43200, "24h": 86400 };
 export async function getOhlcv(addr, tf, days) {
   const k = addr + tf + days, c = ohlcvCache.get(k);
   if (c && Date.now() - c.at < 60000) return c.rows;
-  const end = Math.floor(Date.now() / 1000), start = end - days * 86400;
-  const j = await jget(DATAPI + "pools/" + addr + "/ohlcv?timeframe=" + tf + "&start_time=" + start + "&end_time=" + end);
-  const rows = (j.data || []).map((x) => ({ t: x.timestamp * 1000, o: +x.open, h: +x.high, l: +x.low, c: +x.close })).filter((x) => x.c > 0).sort((a, b) => a.t - b.t);
+  // API menolak rentang di atas ~100 candle ("time range too large"), jadi dipecah per 90 candle.
+  const step = TF_SEC[tf] * 90, end = Math.floor(Date.now() / 1000), start = end - days * 86400;
+  const parts = [];
+  for (let a = start; a < end; a += step) parts.push(jget(DATAPI + "pools/" + addr + "/ohlcv?timeframe=" + tf + "&start_time=" + a + "&end_time=" + Math.min(a + step, end)));
+  const seen = new Map();
+  for (const j of await Promise.all(parts)) for (const x of j.data || []) seen.set(x.timestamp, x);
+  const rows = [...seen.values()].map((x) => ({ t: x.timestamp * 1000, o: +x.open, h: +x.high, l: +x.low, c: +x.close })).filter((x) => x.c > 0).sort((a, b) => a.t - b.t);
   ohlcvCache.set(k, { at: Date.now(), rows });
   return rows;
 }

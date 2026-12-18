@@ -130,10 +130,12 @@
   const SIDES = [["Seimbang", "mid"], ["Di bawah", "down"], ["Di atas", "up"]];
   const LAMA = [["1 hari", 24], ["3 hari", 72], ["7 hari", 168]];
   const BIN_PRESET = [10, 35, 69];
+  const REBAL = [["Tanpa rebalance", false], ["Rebalance otomatis", true]];
   let simOpen = $state((() => { try { return localStorage.getItem("lh_sim_open") === "1"; } catch (_) { return false; } })());
   const toggleSim = () => { simOpen = !simOpen; try { localStorage.setItem("lh_sim_open", simOpen ? "1" : "0"); } catch (_) {} };
   let side = $state("mid");
   let lama = $state(24);
+  let rebal = $state(false);
   let nb = $state(69);
   const nBin = $derived(Math.max(1, Math.min(1400, Math.round(+nb) || 1)));
   let amt = $state(curOk() ? "15000000" : "1000");
@@ -150,7 +152,7 @@
   // Fee pool per jam yang masuk ke LP (fee protokol dipotong).
   const lpFee = $derived(hist && info ? new Map(hist.map((r) => [r.t, r.fee * (1 - (info.pfee || 0) / 100)])) : null);
   const sim = $derived(px && lpFee && info?.bin && binLiq !== undefined && dep > 0
-    ? simulate({ px, fee: lpFee, bs: info.bin, n: nBin, side, dep, hours: lama, binLiq, tvl: info.tvl })
+    ? simulate({ px, fee: lpFee, bs: info.bin, n: nBin, side, dep, hours: lama, binLiq, tvl: info.tvl, rebal, swapFee: info.swapFee })
     : null);
   const rp = $derived(info?.bin ? rangePct(nBin, side, info.bin) : null);
   const verdict = $derived(!sim ? null : sim.netDay > 0 && sim.win >= 0.6 ? ["Layak", "var(--pc-success)"] : sim.netDay > 0 ? ["Untung-untungan", "var(--pc-warning)"] : ["Rugi vs hold", "var(--pc-destructive)"]);
@@ -257,7 +259,7 @@
       <div class="av" style="color:{verdict ? verdict[1] : 'var(--pc-text-3)'}" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg></div>
       <div style="min-width:0">
         <div class="a">Simulasi LP</div>
-        <div class="b" use:marquee><span class:sk={!verdict} style:color={verdict?.[1]}>{verdict ? verdict[0] : "Memuat simulasi"}</span> · {nBin} bin {SIDES.find((s) => s[1] === side)[0].toLowerCase()}</div>
+        <div class="b" use:marquee><span class:sk={!verdict} style:color={verdict?.[1]}>{verdict ? verdict[0] : "Memuat simulasi"}</span> · {nBin} bin {SIDES.find((s) => s[1] === side)[0].toLowerCase()}{rebal ? " · rebalance" : ""}</div>
       </div>
     </div>
     <div class="r" style="display:flex;align-items:center">
@@ -281,6 +283,7 @@
         <small class="num" class:sk={!rp}>{rp ? (rp[0] < 0 ? "−" : "+") + fmt(Math.abs(rp[0]), 1) + "% s/d " + (rp[1] < 0 ? "−" : "+") + fmt(Math.abs(rp[1]), 1) + "%" : "−00.0% s/d +00.0%"}</small></div>
       <Seg small label="Sisi range" items={SIDES} value={side} onpick={(v) => (side = v)} />
       <Seg small label="Lama posisi" items={LAMA} value={lama} onpick={(v) => (lama = v)} />
+      <Seg small label="Rebalance" items={REBAL} value={rebal} onpick={(v) => (rebal = v)} />
 
       <div class="hd" aria-live="polite">
         <span class="lb">Hasil bersih per hari</span>
@@ -291,10 +294,14 @@
         <div><span>Fee</span><b class="num" class:sk={!sim} use:marquee>{sim ? money(sim.feeDay) : "$00.00"}</b><small use:marquee>per hari</small></div>
         <div><span>Rugi harga vs hold</span><b class="num" class:sk={!sim} use:marquee>{sim ? (sim.ilDay < 0 ? "-" : "+") + money(Math.abs(sim.ilDay)) : "-$00.00"}</b><small use:marquee>per hari</small></div>
         <div><span>Waktu dalam range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.inRange * 100, 0) + "%" : "00%"}</b><small class:sk={!sim} use:marquee>{sim ? (sim.exited >= 0.1 && sim.exitMed ? "biasanya keluar ±" + umur(sim.exitMed * HR) : "jarang keluar") : "keluar ±0 jam"}</small></div>
-        <div><span>Keluar range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.exited * 100, 0) + "%" : "00%"}</b><small class:sk={!sim} use:marquee>{sim ? "↓ " + fmt(sim.down * 100, 0) + "% · ↑ " + fmt(sim.up * 100, 0) + "%" : "↓ 00% · ↑ 00%"}</small></div>
+        {#if rebal}
+          <div><span>Rebalance</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.rbDay, 1) + "× per hari" : "0.0× per hari"}</b><small class:sk={!sim} use:marquee>{sim ? "biaya swap -" + money(sim.costDay) + " per hari" : "biaya swap -$0.00 per hari"}</small></div>
+        {:else}
+          <div><span>Keluar range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.exited * 100, 0) + "%" : "00%"}</b><small class:sk={!sim} use:marquee>{sim ? "↓ " + fmt(sim.down * 100, 0) + "% · ↑ " + fmt(sim.up * 100, 0) + "%" : "↓ 00% · ↑ 00%"}</small></div>
+        {/if}
       </div>
       <p class="chk"><span class:sk={chkWait}>{#if check}Cek model, 24 jam posisimu: perkiraan <b class="num">{money(check.est)}</b>, nyata <b class="num">{money(check.real)}</b>.{:else if chkWait}Cek model, 24 jam posisimu: perkiraan $00.00, nyata $00.00.{:else if hasPos}Cek model ke posisimu belum bisa dihitung.{:else}Punya posisi di pool ini? Perkiraan model akan dibandingkan dengan fee aslinya di sini.{/if}</span></p>
-      <p class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>Simulasi memakai harga dan fee pool per jam selama 30 hari terakhir. {binLiq === null ? "Likuiditas per bin gagal dibaca, jadi porsi fee kamu memakai fee/TVL rata-rata pool." : "Porsi fee kamu mengikuti likuiditas pool di tiap bin saat ini."} Simulasi menganggap posisi berbentuk Spot. Hasil nyata bisa berbeda.</span></p>
+      <p class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>Simulasi memakai harga dan fee pool per jam selama 30 hari terakhir. {binLiq === null ? "Likuiditas per bin gagal dibaca, jadi porsi fee kamu memakai fee/TVL rata-rata pool." : "Porsi fee kamu mengikuti likuiditas pool di tiap bin saat ini."} {rebal ? "Rebalance menutup posisi saat harga keluar range lalu membukanya lagi di harga itu, dengan biaya swap sesuai tarif fee pool. " : ""}Simulasi menganggap posisi berbentuk Spot. Hasil nyata bisa berbeda.</span></p>
     </div>
   {/if}
 </div>

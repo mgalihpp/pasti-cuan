@@ -294,7 +294,7 @@
         <div><span>Keluar range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.exited * 100, 0) + "%" : "00%"}</b><small class:sk={!sim} use:marquee>{sim ? "↓ " + fmt(sim.down * 100, 0) + "% · ↑ " + fmt(sim.up * 100, 0) + "%" : "↓ 00% · ↑ 00%"}</small></div>
       </div>
       <p class="chk"><span class:sk={chkWait}>{#if check}Cek model, 24 jam posisimu: perkiraan <b class="num">{money(check.est)}</b>, nyata <b class="num">{money(check.real)}</b>.{:else if chkWait}Cek model, 24 jam posisimu: perkiraan $00.00, nyata $00.00.{:else if hasPos}Cek model ke posisimu belum bisa dihitung.{:else}Punya posisi di pool ini? Perkiraan model akan dibandingkan dengan fee aslinya di sini.{/if}</span></p>
-      <p class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>{binLiq === null ? "Likuiditas per bin tidak terbaca, jadi porsi fee memakai rata-rata TVL. " : ""}Dihitung dari harga dan fee per jam 30 hari terakhir, likuiditas pool per bin saat ini, bentuk Spot. Bukan jaminan.</span></p>
+      <p class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>Simulasi memakai harga dan fee pool per jam selama 30 hari terakhir. {binLiq === null ? "Likuiditas per bin gagal dibaca, jadi porsi fee kamu memakai fee/TVL rata-rata pool." : "Porsi fee kamu mengikuti likuiditas pool di tiap bin saat ini."} Simulasi menganggap posisi berbentuk Spot. Hasil nyata bisa berbeda.</span></p>
     </div>
   {/if}
 </div>

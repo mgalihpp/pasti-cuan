@@ -61,14 +61,14 @@
   function pick(fn) { hi = null; fn(); }
 
   // ----- geometri grafik -----
-  const W = 420, H = 196, PAD = 6, TOP = 22, BOT = 22;
+  const W = 420, H = 214, PAD = 6, TOP = 22, BOT = 22, LO = 18; // LO: ruang label "terendah"
   const x = (i) => PAD + (i * (W - 2 * PAD)) / Math.max(n - 1, 1);
 
   const series = $derived.by(() => {
     if (!n || mode === "cmp") return null;
     const pts = rows.map(val);
     const mn = Math.min(...pts), mx = Math.max(...pts), rg = mx - mn || 1;
-    const y = (v) => TOP + (1 - (v - mn) / rg) * (H - TOP - BOT);
+    const y = (v) => TOP + (1 - (v - mn) / rg) * (H - TOP - BOT - LO);
     const d = pts.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
     const area = d + ` L${x(n - 1)} ${H - BOT} L${x(0)} ${H - BOT} Z`;
     // Hijau = lagi profit, merah = lagi rugi (PnL total di titik itu).

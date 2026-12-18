@@ -95,7 +95,7 @@
   });
 
   // ----- geometri -----
-  const W = 420, H = 220, PAD = 6, TOP = 22, BOT = 22, VB = 44;
+  const W = 420, H = 238, PAD = 6, TOP = 22, BOT = 22, VB = 44, LO = 18; // LO: ruang label "terendah"
   const UP = "#30D158", DN = "#FF6961", AX = "#8493a8", GRID = "#2C2C2E", BAND = "#409CFF";
   const uid = Math.random().toString(36).slice(2, 8);
   const x = (i) => PAD + (i * (W - 2 * PAD)) / Math.max(n - 1, 1);
@@ -106,7 +106,7 @@
     const all = band ? [...pts, band.a, band.b] : pts;
     const mn = Math.min(...all), mx = Math.max(...all), rg = mx - mn || mx * 0.01 || 1;
     const lo = mn - rg * 0.04, hi = mx + rg * 0.04;
-    const y = (v) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOT);
+    const y = (v) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOT - LO);
     const d = pts.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
     // Garis harga awal rentang jadi batas: di atasnya hijau, di bawahnya merah (seperti grafik PnL).
     const y0 = y(pts[0]);

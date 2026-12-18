@@ -478,7 +478,7 @@
   .presets small { margin-left: auto; font-size: 12px; color: var(--pc-text-2); white-space: nowrap; }
   .res { position: relative; display: flex; flex-direction: column; gap: 14px; }
   .res.off > :not(.why) { visibility: hidden; }
-  .why { position: absolute; inset: 0; display: flex; align-items: center; margin: 0; padding: 12px; border-radius: 10px; background: var(--pc-surface-2); font-size: 14px; line-height: 1.4; color: var(--pc-text-2); }
+  .why { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; text-wrap: balance; margin: 0; padding: 16px 24px; border-radius: 10px; background: var(--pc-surface-2); font-size: 14px; line-height: 1.4; color: var(--pc-text-2); }
   .chk { margin: 0; font-size: 13px; line-height: 1.4; color: var(--pc-text-2); min-height: 2.8em; }
   .chk b { color: var(--pc-text); font-weight: 600; }
   .info { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--pc-surface-2); font-size: 12px; line-height: 1.4; color: var(--pc-text-2); }

@@ -6,6 +6,7 @@
   import Chart from "./Chart.svelte";
   import PosCard from "./PosCard.svelte";
   import PosSummary from "./PosSummary.svelte";
+  import PoolDrawer from "./PoolDrawer.svelte";
 
   const p = $derived(st.S.price);
   const have = $derived(haveAll());
@@ -51,6 +52,11 @@
   <div class="c"><div class="l">PnL total</div><div class="v num {ld ? '' : cls(L.pnlT)}"><span class:sk={ld} style:min-width={ld ? "88px" : null}><Roll value={ld ? "+$00.00" : mask(csgn(L.pnlT))} /></span></div><div class="num sub2" style="font-size:12px;color:var(--pc-text-2);margin-top:4px"><span class:sk={ld} style:min-width={ld ? "80px" : null}>{ld ? "sejak 00 Mmm" : "sejak " + tgl(st.rows[0].d, { day: "numeric", month: "short" })}</span></div></div>
   <div class="c"><div class="l">Posisi DLMM</div><div class="v num"><span class:sk={lv || !have} style:min-width={lv || !have ? "70px" : null}><Roll value={have ? mask(fmt(dlSol(), 3)) : "--"} /></span></div></div>
 </div>
+
+{#if !acc().partner}
+  <h2>Pool</h2>
+  <PoolDrawer />
+{/if}
 
 <h2>Grafik</h2>
 <div class="grp"><div class="pad ck">

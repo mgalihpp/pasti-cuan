@@ -5,6 +5,7 @@
   const sgn = (n) => mask(_sgn(n));
   import { cls, tgl } from "../lib/logic.js";
   import { buzz, editInInput } from "../lib/ui.js";
+  import { marquee } from "../lib/marquee.js";
 
   let listEl = $state(null);
   const list = $derived([...vrows()].reverse());
@@ -68,7 +69,7 @@
       <a class="row" href="#riwayat-{r.d}">
         <div style="min-width:0">
           <div class="a">{r.live ? "● " : ""}{tgl(r.d, { day: "numeric", month: "short" })}{#each [trxOn(r.d) ?? r.dep] as t}{#if t}<span class="tag {t < 0 ? 'out' : 'in'}">{t < 0 ? "tarik" : "setor"} {usd(Math.abs(t))}</span>{/if}{/each}</div>
-          <div class="b">{(r.note || "").slice(0, 60)}</div>
+          <div class="b" use:marquee>{(r.note || "").slice(0, 60)}</div>
         </div>
         <div class="r">
           <div class="num">{usd(r.usd)}</div>

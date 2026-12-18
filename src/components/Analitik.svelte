@@ -5,6 +5,7 @@
   import { fade, fly } from "svelte/transition";
   import { st, getVolHist, getPosStats, money, curOk } from "../lib/store.svelte.js";
   import { fmt } from "../lib/logic.js";
+  import { marquee } from "../lib/marquee.js";
   import Seg from "./Seg.svelte";
 
   let { addr, info = null, hasPos = false } = $props();
@@ -191,10 +192,10 @@
   <div class="grp"><div class="pad me">
     {#if poolFpt && pos.fpt > 0}<p class="lead">Likuiditasmu menghasilkan <b>{fmt(pos.fpt / poolFpt, 1)}×</b> rata-rata pool.</p>{/if}
     <div class="st">
-      <div><span>Fee terkumpul</span><b class="num">{money(pos.fee)}</b><small class="num">{fmt(pos.feeSol, 4)} SOL</small></div>
-      <div><span>Per hari</span><b class="num">{money(pos.fee / Math.max(age / DAY, 1 / 24))}</b><small>selama {umur(age)}</small></div>
-      <div><span>Fee/TVL 24 jam</span><b class="num">{pct(pos.fpt)}</b>{#if poolFpt}<small class="num">pool {pct(poolFpt)}</small>{/if}</div>
-      <div><span>Porsi fee pool</span><b class="num">{share != null ? pct(share * 100) : "--"}</b><small>dari semua LP</small></div>
+      <div><span>Fee terkumpul</span><b class="num" use:marquee>{money(pos.fee)}</b><small class="num" use:marquee>{fmt(pos.feeSol, 4)} SOL</small></div>
+      <div><span>Per hari</span><b class="num" use:marquee>{money(pos.fee / Math.max(age / DAY, 1 / 24))}</b><small use:marquee>selama {umur(age)}</small></div>
+      <div><span>Fee/TVL 24 jam</span><b class="num" use:marquee>{pct(pos.fpt)}</b>{#if poolFpt}<small class="num" use:marquee>pool {pct(poolFpt)}</small>{/if}</div>
+      <div><span>Porsi fee pool</span><b class="num" use:marquee>{share != null ? pct(share * 100) : "--"}</b><small use:marquee>dari semua LP</small></div>
     </div>
   </div></div>
 {/if}

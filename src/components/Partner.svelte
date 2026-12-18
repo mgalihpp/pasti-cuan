@@ -3,6 +3,7 @@
   const usd = (n) => mask(_usd(n));
   const sgn = (n) => mask(_sgn(n));
   import { fmt, cls, slug, COLORS } from "../lib/logic.js";
+  import { marquee } from "../lib/marquee.js";
 
   // Hero total saldo partner memakai desain LAMA (lihat .pt-hero di app.css); bagian lain mengikuti desain baru.
   const pc = $derived(partnerCalc());
@@ -30,7 +31,7 @@
           <div class="av" style="color:{COLORS[i % COLORS.length]}">{p.nama[0]}</div>
           <div style="min-width:0">
             <div class="a">{p.nama}{#if p.keluar}<span class="tag out">keluar</span>{/if}</div>
-            <div class="b num">{mask(fmt(p.nilaiSol, 4))} SOL <span class={cls(profSol(p))}>{profSol(p) >= 0 ? "+" : "-"}{mask(fmt(Math.abs(profSol(p)), 4))}</span></div>
+            <div class="b num" use:marquee>{mask(fmt(p.nilaiSol, 4))} SOL <span class={cls(profSol(p))}>{profSol(p) >= 0 ? "+" : "-"}{mask(fmt(Math.abs(profSol(p)), 4))}</span></div>
           </div>
         </div>
         <div class="r" style="display:flex;align-items:center">
@@ -44,7 +45,7 @@
         <div class="av" style="color:#aeaeb2">{pc.pengelola.nama[0]}</div>
         <div style="min-width:0">
           <div class="a">{pc.pengelola.nama.split(" ")[0]} <span class="tag">pengelola</span></div>
-          <div class="b num">{mask(fmt(pc.pengelola.nilaiSol, 4))} SOL <span class="up">+{mask(fmt(Math.abs(pc.pengelola.nilaiSol), 4))}</span></div>
+          <div class="b num" use:marquee>{mask(fmt(pc.pengelola.nilaiSol, 4))} SOL <span class="up">+{mask(fmt(Math.abs(pc.pengelola.nilaiSol), 4))}</span></div>
         </div>
       </div>
       <div class="r" style="display:flex;align-items:center">

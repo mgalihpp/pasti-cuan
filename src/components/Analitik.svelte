@@ -355,7 +355,7 @@
   <div class="hls">
     <button type="button" class="hl" onclick={() => { cell = null; sheet = true; }}>
       <span class="ht" style="color:{col}">Jam ramai<i aria-hidden="true">›</i></span>
-      <p aria-live="polite">{#if hovH != null}Jam <b>{jam(hovH)}–{jam(hovH + 1)}</b> WIB, sekitar {usd(hl.hours[hovH])} per jam.{:else}Paling ramai jam <b>{jam(hl.pk)}–{jam(hl.pk + 3)}</b> WIB, sekitar {usd(hl.pkV)} per jam.{/if}</p>
+      <p class="sw" aria-live="polite"><span class:off={hovH != null}>Paling ramai jam <b>{jam(hl.pk)}–{jam(hl.pk + 3)}</b> WIB, sekitar {usd(hl.pkV)} per jam.</span>{#if hovH != null}<span>Jam <b>{jam(hovH)}–{jam(hovH + 1)}</b> WIB, sekitar {usd(hl.hours[hovH])} per jam.</span>{/if}</p>
       <svg class="mini" viewBox="0 0 240 44" preserveAspectRatio="none" aria-hidden="true"
         onpointermove={(e) => { if (e.pointerType === "mouse") hovH = idxAt(e, 24); }} onpointerleave={() => (hovH = null)}>
         {#each hl.hours as v, h}
@@ -388,7 +388,7 @@
     {#if hl.dows.some((v) => v > 0)}
       <div class="hl">
         <span class="ht" style="color:{col}">Hari tersibuk</span>
-        <p aria-live="polite">{#if hovD != null}<b>{HARI_L[hovD]}</b> rata-rata {usd(hl.dows[hovD])}{hovD === hl.bd ? ", paling ramai" : ""}.{:else}<b>{HARI_L[hl.bd]}</b> biasanya paling ramai, rata-rata {usd(hl.dows[hl.bd])}.{/if}</p>
+        <p class="sw" aria-live="polite"><span class:off={hovD != null}><b>{HARI_L[hl.bd]}</b> biasanya paling ramai, rata-rata {usd(hl.dows[hl.bd])}.</span>{#if hovD != null}<span><b>{HARI_L[hovD]}</b> rata-rata {usd(hl.dows[hovD])}{hovD === hl.bd ? ", paling ramai" : ""}.</span>{/if}</p>
         <div class="wk" role="presentation" onpointerdown={(e) => (hovD = idxAt(e, 7))} onpointermove={(e) => { if (e.pointerType === "mouse" || e.buttons) hovD = idxAt(e, 7); }}
           onpointerleave={(e) => { if (e.pointerType === "mouse") hovD = null; }}>
           {#each hl.dows as v, d}
@@ -483,6 +483,10 @@
   .ht { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600; }
   .ht i { font-style: normal; font-size: 22px; line-height: 1; color: var(--pc-chevron); }
   .hl p { margin: 0; font-size: 17px; line-height: 1.35; }
+  /* teks default & teks hover ditumpuk di sel yang sama: tinggi kartu = yang terpanjang, jadi hover tidak menggeser layout */
+  .sw { display: grid; }
+  .sw > span { grid-area: 1 / 1; }
+  .sw .off { visibility: hidden; }
   .mini { width: 100%; height: 44px; display: block; }
   .mx, .hx { display: flex; justify-content: space-between; font-size: 11px; color: var(--pc-text-3); margin-top: -4px; font-variant-numeric: tabular-nums; }
   .cb { display: flex; flex-direction: column; gap: 10px; }

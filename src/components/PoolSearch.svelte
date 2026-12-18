@@ -1,5 +1,5 @@
 <script>
-  // Kotak cari pool + hasilnya ("pp sol", "sol usdc", alamat mint, atau alamat pool). Selama kosong,
+  // Kotak cari pool + hasilnya ("sol usdc", "jup", alamat token, atau alamat pool). Selama kosong,
   // yang tampil konten idle dari pemanggil. Dipakai inline di tab Pool dan di drawer Beranda.
   import { tick } from "svelte";
   import { findPools, openPool } from "../lib/store.svelte.js";

@@ -86,6 +86,9 @@ export function decodeBin(b, slot) {
   return { x: uint(b, o, 8), y: uint(b, o + 8, 8), supply: uint(b, o + 32, 16) };
 }
 export const arrIdx = (id) => Math.floor(id / BINS_PER_ARRAY);
+export const BIN_SLOTS = BINS_PER_ARRAY;
+// active_id (i32) di akun LbPair: disc 8 + static params 32 + variable params 32 + bump 1 + bin_step_seed 2 + pair_type 1.
+export const lbPairActive = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength).getInt32(76, true);
 
 // Isi mentah (satuan terkecil token) per bin untuk sekumpulan posisi. get(addr) -> Uint8Array | null.
 export async function rawBins(posAddrs, get) {

@@ -2,7 +2,7 @@
   // Halaman grafik harga: arg = "sol" (harga SOL) atau alamat pool DLMM posisi aktif.
   // Candle dari API data Meteora (gratis). Titik terakhir ikut harga live (Jupiter untuk SOL, harga aktif pool untuk posisi).
   import { onMount } from "svelte";
-  import { st, wallets, money, compact, getOhlcv, getPool } from "../lib/store.svelte.js";
+  import { st, wallets, money, compact, curOk, getOhlcv, getPool, getSolStats } from "../lib/store.svelte.js";
   import { fmt, pxParts, pxStr, SOL_POOL } from "../lib/logic.js";
   import { IC_SOL } from "../lib/icons.js";
   import Seg from "./Seg.svelte";
@@ -39,10 +39,37 @@
   $effect(() => {
     const a = arg;
     info = null; bad = {};
-    if (a !== "sol") getPool(a).then((p) => { if (arg === a) info = p; }).catch(() => {});
+    if (a !== "sol") loadPool(a);
   });
+  function loadPool(a) { getPool(a).then((p) => { if (arg === a) info = p; }).catch(() => {}); }
+  // Statistik pasar (hanya halaman SOL).
+  let stats = $state(null);
+  let statsErr = $state(false);
+  async function loadStats() {
+    try { stats = await getSolStats(); statsErr = false; } catch (_) { statsErr = !stats; }
+  }
+  $effect(() => { if (isSol) loadStats(); });
+  const big = (v) => (curOk() ? compact(v) : "$" + new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(v));
+  const qty = (v) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(v);
+  const statRows = $derived.by(() => {
+    if (!stats) return [];
+    const s = stats;
+    return [
+      ["Kapitalisasi pasar", s.mcap && big(s.mcap), s.rank && "#" + s.rank],
+      ["FDV", s.fdv && big(s.fdv)],
+      ["Volume 24 jam", s.vol && big(s.vol)],
+      ["Tertinggi 24 jam", s.hi && money(s.hi)],
+      ["Terendah 24 jam", s.lo && money(s.lo)],
+      ["ATH", s.ath && money(s.ath), s.athPct != null && pc(s.athPct), s.athPct != null && cl(s.athPct)],
+      ["Suplai beredar", s.circ && qty(s.circ)],
+      ["Total suplai", s.total && qty(s.total)],
+      ["Likuiditas", s.liq && big(s.liq)],
+      ["Holder", s.holders && qty(s.holders)],
+    ].filter((r) => r[1]);
+  });
+
   onMount(() => {
-    const iv = setInterval(() => { if (!document.hidden) load(); }, 60000);
+    const iv = setInterval(() => { if (!document.hidden) { load(); if (isSol) loadStats(); else loadPool(arg); } }, 60000);
     return () => clearInterval(iv);
   });
 
@@ -50,7 +77,7 @@
   const livePx = $derived(isSol ? st.S.price : q?.px ?? info?.px ?? null);
   const rows = $derived.by(() => {
     if (!candles) return [];
-    const r = candles.map((x) => ({ t: x.t, v: x.c }));
+    const r = candles.map((x) => ({ t: x.t, v: x.c, vol: x.vol, up: x.c >= x.o }));
     const now = Date.now();
     if (livePx > 0 && r.length && now - r[r.length - 1].t > 30000) r.push({ t: now, v: livePx, live: true });
     return r;
@@ -66,7 +93,7 @@
   });
 
   // ----- geometri -----
-  const W = 420, H = 220, PAD = 6, TOP = 22, BOT = 22;
+  const W = 420, H = 220, PAD = 6, TOP = 22, BOT = 22, VB = 44;
   const UP = "#30D158", DN = "#FF6961", AX = "#8493a8", GRID = "#2C2C2E", BAND = "#409CFF";
   const uid = Math.random().toString(36).slice(2, 8);
   const x = (i) => PAD + (i * (W - 2 * PAD)) / Math.max(n - 1, 1);
@@ -81,7 +108,16 @@
     const d = pts.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
     const area = d + ` L${x(n - 1)} ${H - BOT} L${x(0)} ${H - BOT} Z`;
     const up = pts[n - 1] >= pts[0];
-    return { pts, y, d, area, pmn, pmx, col: up ? UP : DN };
+    // Batang volume per candle di bawah garis harga (halaman posisi).
+    let bars = null;
+    if (!isSol) {
+      const vm = Math.max(...rows.map((r) => r.vol || 0));
+      if (vm > 0) {
+        const bw = Math.max(1.5, ((W - 2 * PAD) / Math.max(n - 1, 1)) * 0.62);
+        bars = rows.map((r, i) => (r.vol > 0 ? { x: x(i) - bw / 2, w: bw, h: Math.max(1, (r.vol / vm) * (VB - 10)), up: r.up } : null));
+      }
+    }
+    return { pts, y, d, area, pmn, pmx, col: up ? UP : DN, bars };
   });
 
   // ----- angka di atas grafik (ikut titik yang disentuh) -----
@@ -98,7 +134,15 @@
   const lbl = (v) => (isSol ? compact(v) : pxStr(v));
   const when = (t) => new Date(t).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const lab = (t) => (range === 1 ? new Date(t).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short" }));
-  const whenTxt = $derived(hi == null ? RTXT[range] : rows[hi] ? when(rows[hi].t) + (rows[hi].live ? " · live" : "") : "");
+  const usdC = (v) => (curOk() ? compact(v) : "$" + new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v));
+  const whenTxt = $derived(hi == null ? RTXT[range] : rows[hi] ? when(rows[hi].t) + (rows[hi].live ? " · live" : g?.bars && rows[hi].vol != null ? " · vol " + usdC(rows[hi].vol) : "") : "");
+  const HH = $derived(g?.bars ? H + VB : H);
+  const poolRows = $derived(isSol || !info ? [] : [
+    ["Volume 24 jam", info.vol24 != null && usdC(info.vol24)],
+    ["Volume 1 jam", info.vol1 != null && usdC(info.vol1)],
+    ["TVL", info.tvl != null && usdC(info.tvl)],
+    ["Fee 24 jam", info.fee24 != null && usdC(info.fee24), info.apr != null && fmt(info.apr, 2) + "%"],
+  ].filter((r) => r[1]));
 
   function idxAt(ev) {
     const rc = svgEl.getBoundingClientRect();
@@ -139,7 +183,7 @@
       <div class="ck-sub num"><span class="ck-chip {cl(pct)}">{chg}</span><span>{whenTxt}</span></div>
     </div>
 
-    <svg class="ck-svg" role="img" aria-label="Grafik harga {isSol ? 'SOL' : sx + '/' + sy}, {RTXT[range]}" bind:this={svgEl} viewBox="0 0 {W} {H}" style="touch-action:pan-y" onpointerdown={show} onpointermove={show} onpointerleave={onLeave} onpointerup={onUp} onpointercancel={onUp}>
+    <svg class="ck-svg" role="img" aria-label="Grafik harga {isSol ? 'SOL' : sx + '/' + sy}, {RTXT[range]}" bind:this={svgEl} viewBox="0 0 {W} {HH}" style="touch-action:pan-y" onpointerdown={show} onpointermove={show} onpointerleave={onLeave} onpointerup={onUp} onpointercancel={onUp}>
       {#each [g.pmx, (g.pmx + g.pmn) / 2, g.pmn] as v}<line x1={PAD} x2={W - PAD} y1={g.y(v)} y2={g.y(v)} stroke={GRID} stroke-width="1" />{/each}
       {#if band}
         {@const ya = g.y(band.a)}
@@ -156,17 +200,20 @@
         </linearGradient>
       </defs>
       <path d={g.area} fill="url(#ga-{uid})" />
+      {#if g.bars}
+        {#each g.bars as b, i}{#if b}<rect x={b.x} y={H - BOT + VB - b.h} width={b.w} height={b.h} rx="1" fill={b.up ? UP : DN} opacity={hi == null || hi === i ? 0.55 : 0.25} />{/if}{/each}
+      {/if}
       <path d={g.d} fill="none" stroke={g.col} stroke-width="2.2" stroke-linejoin="round" />
       <text x={W - PAD} y={g.y(g.pmx) - 6} fill={AX} font-size="10.5" text-anchor="end">tertinggi {lbl(g.pmx)}</text>
       {#if g.y(g.pmn) + 14 < H - BOT - 2}<text x={W - PAD} y={g.y(g.pmn) + 14} fill={AX} font-size="10.5" text-anchor="end">terendah {lbl(g.pmn)}</text>{/if}
       {#if hi != null}
-        <line x1={x(hi)} x2={x(hi)} y1={TOP - 10} y2={H - BOT} stroke={AX} stroke-dasharray="3 3" />
+        <line x1={x(hi)} x2={x(hi)} y1={TOP - 10} y2={HH - BOT} stroke={AX} stroke-dasharray="3 3" />
       {:else}
         <circle r="9" fill={g.col} opacity=".22" cx={x(cur)} cy={g.y(g.pts[cur])} />
       {/if}
       <circle r="5" fill={g.col} stroke="#000" stroke-width="2" cx={x(cur)} cy={g.y(g.pts[cur])} />
-      <text x={PAD} y={H - 5} fill={AX} font-size="10.5">{lab(rows[0].t)}</text>
-      <text x={W - PAD} y={H - 5} fill={AX} font-size="10.5" text-anchor="end">{lab(rows[n - 1].t)}</text>
+      <text x={PAD} y={HH - 5} fill={AX} font-size="10.5">{lab(rows[0].t)}</text>
+      <text x={W - PAD} y={HH - 5} fill={AX} font-size="10.5" text-anchor="end">{lab(rows[n - 1].t)}</text>
     </svg>
   {:else if err}
     <div class="ck-head"><div class="ck-big num">--</div><div class="ck-sub num"><span>{RTXT[range]}</span></div></div>
@@ -175,8 +222,34 @@
     <div class="ck-head" aria-busy="true"><div class="ck-big num"><span class="sk" style="min-width:170px">0.0000 SOL</span></div><div class="ck-sub num"><span class="sk" style="min-width:210px">+0.00% 24 jam terakhir</span></div></div>
     <div class="sk-box" style="aspect-ratio:{W} / {H}"></div>
   {/if}
-  <Seg small label="Rentang waktu" items={RANGES} value={range} onpick={pick} />
+  {#if isSol}<Seg small label="Rentang waktu" items={RANGES} value={range} onpick={pick} />{/if}
 </div></div>
+
+{#if isSol}
+  <h2>Statistik</h2>
+  {#if statRows.length}
+    <div class="grp">
+      {#each statRows as [k, v, x, xc]}
+        <div class="kv"><span>{k}</span><span class="num">{#if x}<small class="x {xc || ''}">{x}</small>{/if}{v}</span></div>
+      {/each}
+    </div>
+  {:else if statsErr}
+    <div class="grp"><div class="pad fail2"><button class="btn g" type="button" onclick={loadStats}>Coba lagi</button></div></div>
+  {:else}
+    <div class="grp" aria-busy="true">
+      {#each Array(6) as _}<div class="kv"><span class="sk">Kapitalisasi</span><span class="sk">$00.00B</span></div>{/each}
+    </div>
+  {/if}
+{/if}
+
+{#if poolRows.length}
+  <h2>Pool</h2>
+  <div class="grp">
+    {#each poolRows as [k, v, x]}
+      <div class="kv"><span>{k}</span><span class="num">{#if x}<small class="x">{x}</small>{/if}{v}</span></div>
+    {/each}
+  </div>
+{/if}
 
 {#if q}
   <h2>Posisi</h2>
@@ -201,4 +274,9 @@
   .ck-big .u { font-size: 17px; font-weight: 600; color: var(--pc-text-2); letter-spacing: 0; }
   .fail { display: grid; place-items: center; border-radius: 8px; background: var(--pc-surface-2); }
   .fail .btn { width: auto; margin: 0; padding: 10px 18px; }
+  .fail2 { display: grid; place-items: center; }
+  .fail2 .btn { width: auto; margin: 0; padding: 10px 18px; }
+  .kv .x { font-size: 13px; color: var(--pc-text-2); margin-right: 8px; }
+  .kv .x.up { color: var(--pc-success); }
+  .kv .x.dn { color: var(--pc-destructive); }
 </style>

@@ -277,7 +277,7 @@
           <button type="button" aria-label="Tambah bin" onclick={() => (nb = Math.min(1400, nBin + 1))}>+</button>
         </div>
       </div>
-      <div class="chips">{#each BIN_PRESET as b}<button type="button" class:on={nBin === b} onclick={() => (nb = b)}>{b} bin</button>{/each}
+      <div class="presets">{#each BIN_PRESET as b}<button type="button" class:on={nBin === b} onclick={() => (nb = b)}>{b} bin</button>{/each}
         <small class="num" class:sk={!rp}>{rp ? (rp[0] < 0 ? "−" : "+") + fmt(Math.abs(rp[0]), 1) + "% s/d " + (rp[1] < 0 ? "−" : "+") + fmt(Math.abs(rp[1]), 1) + "%" : "−00.0% s/d +00.0%"}</small></div>
       <Seg small label="Sisi range" items={SIDES} value={side} onpick={(v) => (side = v)} />
       <Seg small label="Lama posisi" items={LAMA} value={lama} onpick={(v) => (lama = v)} />
@@ -294,7 +294,7 @@
         <div><span>Keluar range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.exited * 100, 0) + "%" : "00%"}</b><small class:sk={!sim} use:marquee>{sim ? "↓ " + fmt(sim.down * 100, 0) + "% · ↑ " + fmt(sim.up * 100, 0) + "%" : "↓ 00% · ↑ 00%"}</small></div>
       </div>
       <p class="chk"><span class:sk={chkWait}>{#if check}Cek model, 24 jam posisimu: perkiraan <b class="num">{money(check.est)}</b>, nyata <b class="num">{money(check.real)}</b>.{:else if chkWait}Cek model, 24 jam posisimu: perkiraan $00.00, nyata $00.00.{:else if hasPos}Cek model ke posisimu belum bisa dihitung.{:else}Punya posisi di pool ini? Perkiraan model akan dibandingkan dengan fee aslinya di sini.{/if}</span></p>
-      <p class="note">{binLiq === null ? "Likuiditas per bin tidak terbaca, porsi fee memakai rata-rata TVL. " : ""}Dihitung dari harga dan fee per jam 30 hari terakhir, likuiditas pool per bin saat ini, bentuk Spot. Bukan jaminan.</p>
+      <p class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>{binLiq === null ? "Likuiditas per bin tidak terbaca, jadi porsi fee memakai rata-rata TVL. " : ""}Dihitung dari harga dan fee per jam 30 hari terakhir, likuiditas pool per bin saat ini, bentuk Spot. Bukan jaminan.</span></p>
     </div>
   {/if}
 </div>
@@ -439,13 +439,14 @@
   .stp { display: flex; align-items: center; }
   .stp input { width: 3.2em; text-align: center; }
   .stp button { width: 40px; height: 36px; border: 0; border-radius: 8px; background: var(--pc-surface-3); color: var(--pc-text); font-size: 20px; line-height: 1; }
-  .chips { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin-top: -6px; }
-  .chips button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--pc-surface-2); color: var(--pc-text-2); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; }
-  .chips button.on { background: var(--pc-primary-fill); color: #fff; }
-  .chips small { margin-left: auto; font-size: 12px; color: var(--pc-text-2); white-space: nowrap; }
+  .presets { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin-top: -6px; }
+  .presets button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--pc-surface-2); color: var(--pc-text-2); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .presets button.on { background: var(--pc-primary-fill); color: #fff; }
+  .presets small { margin-left: auto; font-size: 12px; color: var(--pc-text-2); white-space: nowrap; }
   .chk { margin: 0; font-size: 13px; line-height: 1.4; color: var(--pc-text-2); min-height: 2.8em; }
   .chk b { color: var(--pc-text); font-weight: 600; }
-  .note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--pc-text-3); }
+  .info { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--pc-surface-2); font-size: 12px; line-height: 1.4; color: var(--pc-text-2); }
+  .info svg { flex: none; width: 15px; height: 15px; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
   /* judul grafik gaya Health: label kecil, angka besar, rentang */
   .hd { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 64px; }

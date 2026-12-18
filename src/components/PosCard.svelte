@@ -72,6 +72,22 @@
   const actPos = $derived(act == null ? null : ((Math.floor((act - a0) / per) + 0.5) / ncol) * 100);
   const tipPos = $derived(actPos == null ? 50 : Math.min(88, Math.max(12, actPos)));
 
+  // Hover/sentuh batang: tooltip pindah ke bin itu (harga, selisih dari bin aktif, isi). Lepas = balik ke bin aktif.
+  let hv = $state(null), barsEl = $state(null), hvT = null;
+  function pick(ev) {
+    if (!barsEl || !ncol) return;
+    clearTimeout(hvT);
+    const rc = barsEl.getBoundingClientRect();
+    hv = Math.max(0, Math.min(ncol - 1, Math.floor(((ev.clientX - rc.left) / rc.width) * ncol)));
+  }
+  const unpick = () => { hv = null; };
+  const onLeave = (ev) => { if (ev.pointerType === "mouse") unpick(); };
+  const onUp = (ev) => { if (ev.pointerType !== "mouse") { clearTimeout(hvT); hvT = setTimeout(unpick, 1800); } };
+  const hc = $derived(hv != null ? cols[hv] ?? null : null);
+  const hPos = $derived(hc ? Math.min(88, Math.max(12, ((hv + 0.5) / ncol) * 100)) : tipPos);
+  const hPx = $derived(hc ? px(hc.s) : q.px);
+  const hAct = $derived(hc && act != null && act >= hc.s && act <= hc.e);
+
   const pctOf = (id) => (act == null ? null : (Math.pow(1 + step / 10000, id - act) - 1) * 100);
   const sg = (v) => (v == null ? "" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0) + "%");
 
@@ -174,11 +190,11 @@
 
   {#if has}
     <div class="ch" role="img" aria-label="Sebaran {nBin} bin, harga pool {out ? (out < 0 ? 'di bawah' : 'di atas') + ' range' : 'di dalam range'}">
-      {#if act != null && q.px != null}
-        <span class="tip num" class:off={out} style="left:{tipPos}%">{@render price(q.px)}</span>
+      {#if act != null && hPx != null}
+        <span class="tip num" class:off={out && !hc} style="left:{hPos}%">{@render price(hPx)}{#if hc}<small>{hAct ? "aktif" : sg(pctOf(hc.s))}{#if hc.v > 0} · {fmt(hc.v, 3)} SOL{/if}</small>{/if}</span>
       {/if}
-      <div class="bars" style="--n:{ncol};--gap:{ncol > 24 ? 1 : ncol > 10 ? 2 : 3}px">
-        {#each cols as c}<span class="cb {c.kind}" style:--ys={c.kind === "mix" ? c.ys + "%" : null} style:height={hOf(c) + "%"}></span>{/each}
+      <div class="bars" bind:this={barsEl} style="--n:{ncol};--gap:{ncol > 24 ? 1 : ncol > 10 ? 2 : 3}px" style:touch-action="pan-y" onpointerdown={pick} onpointermove={pick} onpointerleave={onLeave} onpointerup={onUp} onpointercancel={onUp}>
+        {#each cols as c, i}<span class="cb {c.kind}" class:dim={hv != null && hv !== i} style:--ys={c.kind === "mix" ? c.ys + "%" : null} style:height={hOf(c) + "%"}></span>{/each}
         {#if actPos != null}<b class="mk" class:off={out} style="left:{actPos}%"></b>{/if}
       </div>
     </div>
@@ -221,6 +237,9 @@
   .tip.off { background: var(--pc-warning); }
   .bars { position: relative; height: 84px; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: 100%; align-items: end; gap: var(--gap); border-bottom: 1px solid var(--pc-surface-3); }
   .cb { align-self: end; border-radius: 3px 3px 0 0; background: rgba(255, 255, 255, .04); transition: height .4s var(--pc-ease); }
+  .cb.dim { opacity: .45; }
+  .tip small { margin-left: 6px; font-size: 10.5px; font-weight: 500; color: #555; }
+  .cb { transition: height .4s var(--pc-ease), opacity .12s; }
   .cb.nil { background: var(--pc-surface-3); }
   .cb.base, .lg i.tx { background: var(--tx); }
   .cb.quote, .lg i.ty { background: var(--ty); }

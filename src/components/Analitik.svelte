@@ -159,6 +159,18 @@
   const sim = $derived(px && lpFee && info?.bin && binLiq !== undefined && dep > 0
     ? simulate({ px, fee: lpFee, bs: info.bin, n: nBin, side, dep, hours: lama, binLiq, tvl: info.tvl, rebal, swapFee: info.swapFee })
     : null);
+  // Alasan simulasi tidak bisa dihitung; null selama masih memuat atau kalau hasilnya ada.
+  const simWhy = $derived.by(() => {
+    if (sim) return null;
+    if (!(dep > 0)) return "Isi jumlah setoran dulu.";
+    if (histErr) return "Riwayat fee pool gagal dimuat.";
+    if (!px || !hist || !info || binLiq === undefined) return null;
+    if (!px.length) return "Belum ada riwayat harga untuk pool ini.";
+    if (!info.bin) return "Ukuran bin pool belum diketahui.";
+    if (px.length < 24) return `Pool ini baru punya data harga ${umur(px.length * HR)}. Simulasi butuh minimal 24 jam.`;
+    if (px.length < lama) return `Data harga pool ini baru ${umur(px.length * HR)}, belum cukup untuk posisi ${lama / 24} hari. Pilih lama posisi yang lebih pendek.`;
+    return "Simulasi belum bisa dihitung untuk pool ini.";
+  });
   const rp = $derived(info?.bin ? rangePct(nBin, side, info.bin) : null);
   const verdict = $derived(!sim ? null : sim.netDay > 0 && sim.win >= 0.6 ? ["Layak", "var(--pc-success)"] : sim.netDay > 0 ? ["Untung-untungan", "var(--pc-warning)"] : ["Rugi vs hold", "var(--pc-destructive)"]);
 
@@ -266,11 +278,11 @@
       <div class="av" style="color:{verdict ? verdict[1] : 'var(--pc-text-3)'}" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg></div>
       <div style="min-width:0">
         <div class="a">Simulasi LP</div>
-        <div class="b" use:marquee><span class:sk={!verdict} style:color={verdict?.[1]}>{verdict ? verdict[0] : "Memuat simulasi"}</span> · {nBin} bin {SIDES.find((s) => s[1] === side)[0].toLowerCase()}{rebal ? " · rebalance" : ""}</div>
+        <div class="b" use:marquee><span class:sk={!verdict && !simWhy} style:color={verdict?.[1]}>{verdict ? verdict[0] : simWhy ? "Belum bisa dihitung" : "Memuat simulasi"}</span> · {nBin} bin {SIDES.find((s) => s[1] === side)[0].toLowerCase()}{rebal ? " · rebalance" : ""}</div>
       </div>
     </div>
     <div class="r" style="display:flex;align-items:center">
-      <div><div class="num" class:sk={!sim}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : "+$0.00"}</div><div class="num" style="color:var(--pc-text-2)">per hari</div></div>
+      <div><div class="num" class:sk={!sim && !simWhy}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : simWhy ? "--" : "+$0.00"}</div><div class="num" style="color:var(--pc-text-2)">per hari</div></div>
       <span class="chev" class:open={simOpen} aria-hidden="true">›</span>
     </div>
   </button>
@@ -292,6 +304,9 @@
       <Seg small label="Lama posisi" items={LAMA} value={lama} onpick={(v) => (lama = v)} />
       <Seg small label="Rebalance" items={REBAL} value={rebal} onpick={(v) => (rebal = v)} />
 
+      <!-- Pesan menimpa area hasil yang tetap dirender tersembunyi, supaya tinggi kartu tidak berubah. -->
+      <div class="res" class:off={simWhy}>
+      {#if simWhy}<p class="why" aria-live="polite">{simWhy}</p>{/if}
       <div class="hd" aria-live="polite">
         <span class="lb">Hasil bersih per hari</span>
         <b class="num" class:sk={!sim} style:color={sim ? (sim.netDay >= 0 ? "var(--pc-success)" : "var(--pc-destructive)") : null}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : "+$00.00"}</b>
@@ -306,6 +321,7 @@
         {:else}
           <div><span>Keluar range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.exited * 100, 0) + "%" : "00%"}</b><small class:sk={!sim} use:marquee>{sim ? "↓ " + fmt(sim.down * 100, 0) + "% · ↑ " + fmt(sim.up * 100, 0) + "%" : "↓ 00% · ↑ 00%"}</small></div>
         {/if}
+      </div>
       </div>
       <p class="chk"><span class:sk={chkWait}>{#if check}Di posisimu, simulasi nebak fee 24 jam terakhir <b class="num">{money(check.est)}</b>. Aslinya <b class="num">{money(check.real)}</b>.{:else if chkWait}Di posisimu, simulasi nebak fee 24 jam terakhir $00.00. Aslinya $00.00.{:else if hasPos}Fee asli posisimu belum bisa dibandingin sama simulasi.{:else}Kalau kamu punya posisi di pool ini, fee aslinya bakal dibandingin sama tebakan simulasi di sini.{/if}</span></p>
       <p class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>Simulasi memakai harga dan fee pool per jam selama 30 hari terakhir. {binLiq === null ? "Likuiditas per bin gagal dibaca, jadi porsi fee kamu memakai fee/TVL rata-rata pool." : "Porsi fee kamu mengikuti likuiditas pool di tiap bin saat ini."} {rebal ? "Rebalance menutup posisi saat harga keluar range lalu membukanya lagi di harga itu, dengan biaya swap sesuai tarif fee pool. " : ""}Simulasi menganggap posisi berbentuk Spot. Hasil nyata bisa berbeda.</span></p>
@@ -460,6 +476,9 @@
   .presets button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--pc-surface-2); color: var(--pc-text-2); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; }
   .presets button.on { background: var(--pc-primary-fill); color: #fff; }
   .presets small { margin-left: auto; font-size: 12px; color: var(--pc-text-2); white-space: nowrap; }
+  .res { position: relative; display: flex; flex-direction: column; gap: 14px; }
+  .res.off > :not(.why) { visibility: hidden; }
+  .why { position: absolute; inset: 0; display: flex; align-items: center; margin: 0; padding: 12px; border-radius: 10px; background: var(--pc-surface-2); font-size: 14px; line-height: 1.4; color: var(--pc-text-2); }
   .chk { margin: 0; font-size: 13px; line-height: 1.4; color: var(--pc-text-2); min-height: 2.8em; }
   .chk b { color: var(--pc-text); font-weight: 600; }
   .info { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--pc-surface-2); font-size: 12px; line-height: 1.4; color: var(--pc-text-2); }

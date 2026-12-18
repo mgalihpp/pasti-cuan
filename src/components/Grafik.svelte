@@ -155,6 +155,7 @@
   function onLeave(ev) { if (ev.pointerType === "mouse") hide(); }
   function onUp(ev) { if (ev.pointerType !== "mouse") { clearTimeout(hideT); hideT = setTimeout(hide, 1800); } }
   function pick(v) { hi = null; range = v; }
+  let sy0 = $state(0);
 </script>
 
 {#snippet price(v)}
@@ -162,7 +163,8 @@
   {p.a}{#if p.z}<sub>{p.z}</sub>{p.b}{/if}
 {/snippet}
 
-<a class="bk" href="#beranda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Beranda</a>
+<svelte:window bind:scrollY={sy0} />
+<div class="bkbar" class:sc={sy0 > 46}><a class="bk" href="#beranda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Beranda</a></div>
 <div class="lt"><div class="tt">
   {#if isSol}
     <span class="tk one" aria-hidden="true">{@html IC_SOL}</span><h1>SOL</h1>
@@ -257,7 +259,9 @@
 {/if}
 
 <style>
-  .bk { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 12px 0 8px; margin-top: 4px; color: var(--pc-primary); font-size: 17px; }
+  .bkbar { position: sticky; top: calc(var(--tick) + env(safe-area-inset-top)); z-index: 39; height: 44px; display: flex; align-items: center; background: var(--pc-bg); pointer-events: none; transition: background-color .18s; }
+  .bkbar.sc { background: transparent; }
+  .bk { display: inline-flex; align-items: center; gap: 2px; height: 44px; padding: 0 12px 0 8px; color: var(--pc-primary); font-size: 17px; pointer-events: auto; }
   .bk svg { width: 22px; height: 22px; }
   .lt { padding-top: 0; }
   .tt { display: flex; align-items: center; gap: 10px; min-width: 0; }

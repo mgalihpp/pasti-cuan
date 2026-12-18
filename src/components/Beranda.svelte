@@ -19,6 +19,11 @@
   const lf = $derived(wallets().reduce((t, w) => { const l = st.S.life[w.a]; return l ? { sol: t.sol + l.sol, usd: t.usd + l.usd, n: t.n + l.n } : t; }, { sol: 0, usd: 0, n: 0 }));
   const pls = $derived(wallets().flatMap((w) => st.S.dl[w.a]?.pools || []));
   const pc = $derived(partnerCalc());
+  // Jumlah posisi terakhir diingat per akun, supaya jumlah kartu bayangan sama dengan yang nanti tampil.
+  const nKey = $derived("lh_npos_" + st.accId);
+  const nSk = $derived.by(() => { try { const v = localStorage.getItem(nKey); return v == null ? 1 : Math.min(10, +v || 0); } catch (_) { return 1; } });
+  $effect(() => { if (have) try { localStorage.setItem(nKey, String(pls.length)); } catch (_) {} });
+  const SKQ = { sk: true, sol: 0, pnl: 0, fee: 0 };
 </script>
 
 <div class="hero" aria-busy={ld || lv}>
@@ -52,19 +57,17 @@
   <Chart />
 </div></div>
 
-<h2>Posisi aktif{#if pls.length}<span class="h2n">{pls.length}</span>{/if}</h2>
+<h2>Posisi aktif{#if pls.length}<span class="h2n">{pls.length}</span>{:else if !have && nSk}<span class="h2n sk">{nSk}</span>{/if}</h2>
 {#if pls.length}
   {#each pls as q (q.w + q.addr)}
     <PosCard {q} />
   {/each}
-{:else if !have}
-  <div class="pc-sk" aria-busy="true">
-    <div class="sk-box" style="height:22px;width:60%"></div>
-    <div class="sk-box" style="height:52px;margin-top:12px"></div>
-    <div class="sk-box" style="height:114px;margin-top:10px"></div>
-  </div>
+{:else if !have && nSk}
+  {#each { length: nSk } as _}
+    <PosCard q={SKQ} />
+  {/each}
 {:else}
-  <div class="grp"><div class="kv"><span>Tidak ada posisi terbuka</span></div></div>
+  <div class="grp"><div class="kv"><span class:sk={!have}>Tidak ada posisi terbuka</span></div></div>
 {/if}
 {#if !acc().partner && (lf.n || !have)}
   <div class="grp" style="margin-top:12px">
@@ -85,7 +88,7 @@
     {@const wl = st.S.bal[w.a] == null}
     <div class="kv blk">
       <div style="display:flex;justify-content:space-between"><span style="color:var(--pc-text)">{w.n}</span><span class="num"><span class:sk={wl && !st.hide} style:min-width={wl && !st.hide ? "96px" : null}><Roll value={!wl ? mask(fmt(st.S.bal[w.a], 4)) + " SOL" : "--"} /></span></span></div>
-      <div class="mut num" style="font-size:12px;margin-top:4px">{w.a.slice(0, 6)}…{w.a.slice(-6)} · {#if d}posisi {mask(fmt(d.pos, 4))} + fee {mask(fmt(d.fee, 4))}{#if d.rent} + rent {mask(fmt(d.rent, 4))}{/if}{:else}<span class="sk">posisi 0.0000 + fee 0.0000</span>{/if}{st.S.ws[w.a] ? " · wSOL HawkFi " + mask(fmt(st.S.ws[w.a], 4)) : ""}{st.S.usdc[w.a] ? " · USDC " + mask(fmt(st.S.usdc[w.a], 2)) : ""}</div>
+      <div class="mut num" style="font-size:12px;margin-top:4px">{w.a.slice(0, 6)}…{w.a.slice(-6)} · {#if d}posisi {mask(fmt(d.pos, 4))} + fee {mask(fmt(d.fee, 4))}{" + rent "}{#if d.rent != null}{mask(fmt(d.rent, 4))}{:else}<span class="sk">0.0000</span>{/if}{:else}<span class="sk">posisi 0.0000 + fee 0.0000 + rent 0.0000</span>{/if}{st.S.ws[w.a] ? " · wSOL HawkFi " + mask(fmt(st.S.ws[w.a], 4)) : ""}{st.S.usdc[w.a] ? " · USDC " + mask(fmt(st.S.usdc[w.a], 2)) : ""}</div>
     </div>
   {/each}
   <div class="kv"><span>Total</span><b class="num"><span class:sk={lv} style:min-width={lv ? "96px" : null}><Roll value={have ? mask(fmt(tot, 4)) + " SOL" : "--"} /></span></b></div>

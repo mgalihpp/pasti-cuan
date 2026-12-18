@@ -91,7 +91,11 @@
     return Number(n).toPrecision(4).replace(/0+$/, "");
   }
   let bad = $state({});
-  const link = $derived(q.addr ? "https://app.meteora.ag/dlmm/" + q.addr : null);
+  // sk: kartu bayangan saat daftar posisi belum termuat. pend: data bin/token pool ini belum datang.
+  // Keduanya merender struktur yang sama dengan kartu jadi, supaya tinggi kartu tidak berubah saat data masuk.
+  const sk = $derived(!!q.sk);
+  const pend = $derived(sk || (!!q.addr && !q.done && !has));
+  const link = $derived(q.addr && !sk ? "https://app.meteora.ag/dlmm/" + q.addr : null);
 
   // Harga kecil ditulis gaya Meteora: 0.000811 -> 0.0₃811.
   function pxParts(n) {
@@ -115,25 +119,51 @@
   <span class="px">{p.a}{#if p.z}<sub>{p.z}</sub>{p.b}{/if}</span>
 {/snippet}
 
-<svelte:element this={link ? "a" : "div"} class="pc" href={link} target={link ? "_blank" : null} rel={link ? "noopener" : null} aria-label={link ? q.x + "/" + q.y + ", buka di Meteora" : null}>
+<svelte:element this={link ? "a" : "div"} class="pc" href={link} target={link ? "_blank" : null} rel={link ? "noopener" : null} aria-label={link ? q.x + "/" + q.y + ", buka di Meteora" : null} aria-busy={pend || null}>
   <div class="hd">
-    <span class="tk" aria-hidden="true">{@render ico("x", "tx")}{@render ico("y", "ty")}</span>
-    <b class="pair">{q.x}/{q.y}</b>
-    {#if has || q.out}<span class="st" class:off={q.out || out}><i></i>{q.out || out ? "Luar range" : "Dalam range"}</span>{/if}
+    {#if sk}
+      <span class="tk sk-box" aria-hidden="true"></span>
+      <b class="pair"><span class="sk">TOKEN/SOL</span></b>
+    {:else}
+      <span class="tk" aria-hidden="true">{@render ico("x", "tx")}{@render ico("y", "ty")}</span>
+      <b class="pair">{q.x}/{q.y}</b>
+    {/if}
+    {#if has || q.out}<span class="st" class:off={q.out || out}><i></i>{q.out || out ? "Luar range" : "Dalam range"}</span>{:else if pend}<span class="st sk">Dalam range</span>{/if}
     {#if link}<svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>{/if}
   </div>
 
   <div class="rng num">
-    {#if has && minP != null}{@render price(minP)} – {@render price(maxP)}<span class="mut">&nbsp;·&nbsp;{nBin} bin&nbsp;·&nbsp;step {step}</span>{:else}&nbsp;{/if}
+    {#if has && minP != null}{@render price(minP)} – {@render price(maxP)}<span class="mut">&nbsp;·&nbsp;{nBin} bin&nbsp;·&nbsp;step {step}</span>{:else if pend}<span class="sk">0.0000 – 0.0000 · 00 bin · step 00</span>{:else}&nbsp;{/if}
   </div>
 
   <div class="st3">
-    <div><small>Likuiditas</small><b class="num">{@html IC_SOL}{mask(fmt(q.sol, q.sol >= 100 ? 2 : 3))}</b></div>
-    <div><small>PnL</small><b class="num {cls(q.pnl)}">{mask((q.pnl >= 0 ? "+" : "−") + fmt(Math.abs(q.pnl), 3))}</b>{#if pnlPct != null && isFinite(pnlPct)}<em class="num {cls(q.pnl)}">{mask((pnlPct >= 0 ? "+" : "") + fmt(pnlPct, 2) + "%")}</em>{/if}</div>
-    <div><small>Fee</small><b class="num">{@html IC_SOL}{mask(fmt(q.fee, 4))}</b></div>
+    {#if sk}
+      <div><small>Likuiditas</small><b class="num"><span class="sk">0.000 SOL</span></b></div>
+      <div><small>PnL</small><b class="num"><span class="sk">+0.000</span></b><em class="num"><span class="sk">+0.00%</span></em></div>
+      <div><small>Fee</small><b class="num"><span class="sk">0.0000</span></b></div>
+    {:else}
+      <div><small>Likuiditas</small><b class="num">{@html IC_SOL}{mask(fmt(q.sol, q.sol >= 100 ? 2 : 3))}</b></div>
+      <div><small>PnL</small><b class="num {cls(q.pnl)}">{mask((q.pnl >= 0 ? "+" : "−") + fmt(Math.abs(q.pnl), 3))}</b>{#if pnlPct != null && isFinite(pnlPct)}<em class="num {cls(q.pnl)}">{mask((pnlPct >= 0 ? "+" : "") + fmt(pnlPct, 2) + "%")}</em>{/if}</div>
+      <div><small>Fee</small><b class="num">{@html IC_SOL}{mask(fmt(q.fee, 4))}</b></div>
+    {/if}
   </div>
 
-  {#if tok}
+  {#if pend}
+    <!-- Bayangan komposisi token + grafik bin: markup dan kelas sama dengan versi jadi di bawah. -->
+    <div class="tks" aria-hidden="true">
+      <div class="tb sk-box"></div>
+      <div class="tr th"><span>Token</span><span>Jumlah</span><span>Fee</span></div>
+      {#each [true, false] as two}
+        <div class="tr">
+          <span class="tn"><i class="sk-box"></i><span class="tl"><b><span class="sk">TOKEN</span></b><small><span class="sk">00%</span></small></span></span>
+          <span class="num"><b><span class="sk">0.0000</span></b>{#if two}<small><span class="sk">≈ 0.000 SOL</span></small>{/if}</span>
+          <span class="num"><span class="sk">0.0000</span></span>
+        </div>
+      {/each}
+    </div>
+    <div class="ch" aria-hidden="true"><div class="bars sk-box"></div></div>
+    <div class="ax num" aria-hidden="true"><span class="sk">−00%</span><span class="lg sk">TOKEN SOL</span><span class="sk">+00%</span></div>
+  {:else if tok}
     <div class="tks">
       {#if xShare != null}
         <div class="tb" role="img" aria-label="{q.x} {fmt(xShare, 0)}%, {q.y} {fmt(100 - xShare, 0)}%"><i class="tx" style="width:{xShare}%"></i><i class="ty"></i></div>
@@ -160,8 +190,6 @@
       </div>
     </div>
     <div class="ax num"><span>{sg(pctOf(lo))}</span><span class="lg"><i class="tx"></i>{q.x}<i class="ty"></i>{q.y}</span><span>{sg(pctOf(hi + 1))}</span></div>
-  {:else if q.addr && !q.done}
-    <div class="ph sk-box"></div>
   {/if}
 </svelte:element>
 
@@ -231,5 +259,7 @@
   .tn i { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; font: 700 10px/1 var(--pc-font); font-style: normal; color: #fff; }
   .tn i.tx { background: var(--tx); }
   .tn i.ty { background: linear-gradient(135deg, #9945FF, #14F195); }
-  .ph { height: 114px; margin-top: 10px; }
+  .tk.sk-box { border-radius: 11px; }
+  .st.sk { background: none; }
+  .bars.sk-box { border-bottom-color: transparent; border-radius: 8px; }
 </style>

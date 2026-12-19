@@ -458,8 +458,9 @@ export async function getVolHist(addr, days) {
   volCache.set(k, { at: Date.now(), rows });
   return rows;
 }
-// Posisi terbuka akun di satu pool (semua wallet digabung): fee terkumpul sejak dibuka, nilai, umur,
-// dan fee/TVL 24 jam posisi (dibobot nilai). USD kecuali yang berakhiran Sol. Null kalau tidak ada posisi. Disimpan 60 detik.
+// Posisi terbuka akun di satu pool (semua wallet digabung): fee terkumpul sejak dibuka (sudah diklaim
+// ditambah yang belum diklaim), nilai, umur, dan fee/TVL 24 jam posisi (dibobot nilai).
+// USD kecuali yang berakhiran Sol. Null kalau tidak ada posisi. Disimpan 60 detik.
 const posCache = new Map();
 export async function getPosStats(addr) {
   const ws = wallets().filter((w) => (st.S.dl[w.a]?.pools || []).some((p) => p.addr === addr)).map((w) => w.a);
@@ -470,9 +471,10 @@ export async function getPosStats(addr) {
   if (ps.length) {
     p = { fee: 0, feeSol: 0, val: 0, fpt: 0, open: Infinity, n: ps.length };
     for (const x of ps) {
-      const v = +x.unrealizedPnl?.balances || 0;
-      p.fee += +x.allTimeFees?.total?.usd || 0;
-      p.feeSol += +x.allTimeFees?.total?.sol || 0;
+      const v = +x.unrealizedPnl?.balances || 0, un = x.unrealizedPnl || {};
+      // Fee terkumpul = fee yang sudah diklaim (allTimeFees) + fee yang masih nempel di posisi.
+      p.fee += (+x.allTimeFees?.total?.usd || 0) + (+un.unclaimedFeeTokenX?.usd || 0) + (+un.unclaimedFeeTokenY?.usd || 0);
+      p.feeSol += (+x.allTimeFees?.total?.sol || 0) + (+un.unclaimedFeeTokenX?.amountSol || 0) + (+un.unclaimedFeeTokenY?.amountSol || 0);
       p.val += v;
       p.fpt += (+x.feePerTvl24h || 0) * v;
       p.open = Math.min(p.open, x.createdAt * 1000);

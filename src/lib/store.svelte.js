@@ -491,7 +491,7 @@ export async function getPool(addr) {
   const n = (v) => (v != null && isFinite(+v) ? +v : null);
   const p = {
     x: j.token_x?.symbol, y: j.token_y?.symbol, px: +j.current_price || null, bin: j.pool_config?.bin_step,
-    vol24: n(j.volume?.["24h"]), vol1: n(j.volume?.["1h"]), tvl: n(j.tvl), fee24: n(j.fees?.["24h"]), apr: n(j.apr), volAll: n(j.cumulative_metrics?.volume),
+    vol24: n(j.volume?.["24h"]), vol1: n(j.volume?.["1h"]), tvl: n(j.tvl), fee24: n(j.fees?.["24h"]), apr: n(j.apr), volAll: n(j.cumulative_metrics?.volume), at: n(j.created_at),
     dx: j.token_x?.decimals, dy: j.token_y?.decimals, ux: n(j.token_x?.price), uy: n(j.token_y?.price), pfee: n(j.pool_config?.protocol_fee_pct) || 0,
     // Tarif swap efektif 24 jam (termasuk fee dinamis), cadangannya fee dasar pool.
     swapFee: j.volume?.["24h"] > 0 && j.fees?.["24h"] > 0 ? (j.fees["24h"] / j.volume["24h"]) * 100 : n(j.pool_config?.base_fee_pct) || 0,

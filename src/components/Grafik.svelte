@@ -23,26 +23,33 @@
   const iy = $derived(q?.iy || st.ic[st.pm[arg]?.my] || null);
   let bad = $state({});
 
-  const RANGES = [["1H", 1], ["7H", 7], ["1B", 30], ["3B", 90], ["1T", 365]];
+  const RANGES_SOL = [["1H", 1], ["7H", 7], ["1B", 30], ["3B", 90], ["1T", 365]];
+  // Chart pool: 1 hari, 7 hari, 1 bulan, Semua (0 = sejak pool dibuat, maks 2 tahun).
+  const RANGES_POOL = [["1H", 1], ["7H", 7], ["1B", 30], ["Semua", 0]];
+  const RANGES = $derived(isSol ? RANGES_SOL : RANGES_POOL);
   const TF = { 1: "30m", 7: "2h", 30: "12h", 90: "24h", 365: "24h" };
-  const RTXT = { 1: "24 jam terakhir", 7: "7 hari terakhir", 30: "30 hari terakhir", 90: "3 bulan terakhir", 365: "1 tahun terakhir" };
+  const RTXT = { 1: "24 jam terakhir", 7: "7 hari terakhir", 30: "30 hari terakhir", 90: "3 bulan terakhir", 365: "1 tahun terakhir", 0: "sejak pool dibuat" };
   let range = $state(1);
+  // Rentang "Semua": umur pool dalam hari (cadangan 365 sebelum info pool termuat).
+  const allDays = $derived(Math.min(730, Math.max(2, Math.ceil(info?.at ? (Date.now() - info.at) / 864e5 : 365) + 1)));
+  const spanDays = $derived(range === 0 ? allDays : range);
+  const spanTf = $derived(range === 0 ? (allDays <= 7 ? "2h" : allDays <= 45 ? "12h" : "24h") : TF[range]);
 
   let candles = $state(null);
   let err = $state(false);
   let tok = 0;
   async function load() {
-    const my = ++tok, a = addr, r = range;
+    const my = ++tok, a = addr, d = spanDays, tf = spanTf;
     err = false;
     try {
-      const rows = await getOhlcv(a, TF[r], r);
+      const rows = await getOhlcv(a, tf, d);
       if (my === tok) candles = rows;
     } catch (_) { if (my === tok) { err = !candles; } }
   }
-  $effect(() => { void addr; void range; candles = null; load(); });
+  $effect(() => { void addr; void spanDays; void spanTf; candles = null; load(); });
   $effect(() => {
     const a = arg;
-    info = null; bad = {};
+    info = null; bad = {}; range = 1;
     if (a !== "sol") loadPool(a);
   });
   function loadPool(a) { getPool(a).then((p) => { if (arg === a) info = p; }).catch(() => {}); }
@@ -139,7 +146,7 @@
   const chg = $derived(isSol ? (vc - v0 >= 0 ? "+" : "−") + money(Math.abs(vc - v0)) + " (" + pc(pct) + ")" : pc(pct));
   const lbl = (v) => (isSol ? compact(v) : pxStr(v));
   const when = (t) => new Date(t).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  const lab = (t) => (range === 1 ? new Date(t).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short" }));
+  const lab = (t) => (spanDays <= 1 ? new Date(t).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short" }));
   const usdC = (v) => (curOk() ? compact(v) : "$" + new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v));
   const whenTxt = $derived(hi == null ? RTXT[range] : rows[hi] ? when(rows[hi].t) + (rows[hi].live ? " · live" : g?.bars && rows[hi].vol != null ? " · vol " + usdC(rows[hi].vol) : "") : "");
   const HH = $derived(g?.bars ? H + VB : H);
@@ -238,7 +245,7 @@
     <div class="ck-head" aria-busy="true"><div class="ck-big num"><span class="sk" style="min-width:170px">0.0000 SOL</span></div><div class="ck-sub num"><span class="sk" style="min-width:210px">+0.00% 24 jam terakhir</span></div></div>
     <div class="sk-box" style="aspect-ratio:{W} / {H}"></div>
   {/if}
-  {#if isSol}<Seg small label="Rentang waktu" items={RANGES} value={range} onpick={pick} />{/if}
+  <Seg small label="Rentang waktu" items={RANGES} value={range} onpick={pick} />
 </div></div>
 
 {#if isSol}

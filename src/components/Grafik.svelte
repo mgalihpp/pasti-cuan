@@ -144,7 +144,7 @@
   const cl = (v) => (v >= 0 ? "up" : "dn");
   const pc = (v) => (v >= 0 ? "+" : "−") + fmt(Math.abs(v), 2) + "%";
   const chg = $derived(isSol ? (vc - v0 >= 0 ? "+" : "−") + money(Math.abs(vc - v0)) + " (" + pc(pct) + ")" : pc(pct));
-  const lbl = (v) => (isSol ? compact(v) : pxStr(v));
+  const lbl = (v) => (isSol ? money(v) : pxStr(v));
   const when = (t) => new Date(t).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const lab = (t) => (spanDays <= 1 ? new Date(t).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short" }));
   const usdC = (v) => (curOk() ? compact(v) : "$" + new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v));

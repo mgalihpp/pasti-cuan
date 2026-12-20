@@ -1,5 +1,5 @@
 <script>
-  import { st, haveAll, totalSol, dlSol, vrows, money, curOk, curName, csgn, sgn, usd, partnerCalc, wallets, acc, compact, mask, toggleHide } from "../lib/store.svelte.js";
+  import { st, haveAll, totalSol, dlSol, vrows, money, curOk, curName, csgn, sgn, usd, partnerCalc, wallets, acc, mask, toggleHide } from "../lib/store.svelte.js";
   import Roll from "./Roll.svelte";
   import { fmt, cls, tgl } from "../lib/logic.js";
   import { IC_SOL } from "../lib/icons.js";
@@ -47,7 +47,7 @@
 </div>
 
 <div class="grid">
-  <a class="c" href="#grafik-sol" aria-label="Grafik harga SOL"><div class="l">{@html IC_SOL}Harga SOL<span class="chev" aria-hidden="true">›</span></div><div class="v num"><span class:sk={!p} style:min-width={!p ? "78px" : null}><Roll value={p ? compact(p) : "--"} /></span></div></a>
+  <a class="c" href="#grafik-sol" aria-label="Grafik harga SOL"><div class="l">{@html IC_SOL}Harga SOL<span class="chev" aria-hidden="true">›</span></div><div class="v num"><span class:sk={!p} style:min-width={!p ? "78px" : null}><Roll value={p ? money(p) : "--"} /></span></div></a>
   <div class="c"><div class="l">PnL hari ini</div><div class="v num {ld ? '' : cls(L.pnlD || 0)}"><span class:sk={ld} style:min-width={ld ? "88px" : null}><Roll value={ld ? "+$00.00" : L.pnlD == null ? "--" : mask(csgn(L.pnlD))} /></span></div><div class="num sub2" style="font-size:12px;color:var(--pc-text-2);margin-top:4px"><span class:sk={ld} style:min-width={ld ? "96px" : null}><Roll value={ld ? "laporan 00-00" : L.dep ? "termasuk " + (L.dep < 0 ? "tarik " : "setor ") + mask(usd(Math.abs(L.dep))) : L.live ? "" : "laporan " + L.d.slice(5)} /></span></div></div>
   <div class="c"><div class="l">PnL total</div><div class="v num {ld ? '' : cls(L.pnlT)}"><span class:sk={ld} style:min-width={ld ? "88px" : null}><Roll value={ld ? "+$00.00" : mask(csgn(L.pnlT))} /></span></div><div class="num sub2" style="font-size:12px;color:var(--pc-text-2);margin-top:4px"><span class:sk={ld} style:min-width={ld ? "80px" : null}>{ld ? "sejak 00 Mmm" : "sejak " + tgl(st.rows[0].d, { day: "numeric", month: "short" })}</span></div></div>
   <div class="c"><div class="l">Posisi DLMM</div><div class="v num"><span class:sk={lv || !have} style:min-width={lv || !have ? "70px" : null}><Roll value={have ? mask(fmt(dlSol(), 3)) : "--"} /></span></div></div>

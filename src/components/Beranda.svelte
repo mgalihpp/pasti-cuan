@@ -74,7 +74,7 @@
       <small>PnL total</small>
       <b class="num {ld ? '' : cls(L.pnlT)}"><span class:sk={ld}><Roll value={ld ? "+$00.00" : mask(csgn(L.pnlT))} /></span></b>
       <em class="num {ld ? '' : cls(L.pnlT)}">{ld ? "" : (pct >= 0 ? "+" : "") + fmt(pct, 1) + "%"}</em>
-      <Spark v={V.slice(-30).map((r) => r.pnlT)} w={120} h={20} />
+      <Spark v={V.slice(-30).map((r) => r.pnlT)} w={120} h={20} tone={L.pnlT != null ? L.pnlT >= 0 : null} />
     </div>
     <a class="t" href={q0 ? "#grafik-" + q0.addr : null}>
       <small>Posisi aktif{#if pls.length}<span class="n">{pls.length}</span>{/if}{#if q0}<span class="chev" aria-hidden="true">›</span>{/if}</small>

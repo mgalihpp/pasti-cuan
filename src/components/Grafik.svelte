@@ -9,6 +9,7 @@
   import Seg from "./Seg.svelte";
   import PosCard from "./PosCard.svelte";
   import Analitik from "./Analitik.svelte";
+  import ExtremaMarkers from "./ExtremaMarkers.svelte";
 
   let { arg, from = "beranda" } = $props();
 
@@ -227,8 +228,7 @@
       {/if}
       <path d={g.d} fill="none" stroke={UP} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#up-{uid})" />
       <path d={g.d} fill="none" stroke={DN} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#dn-{uid})" />
-      <text x={W - PAD} y={g.y(g.pmx) - 6} fill={AX} font-size="10.5" text-anchor="end">tertinggi {lbl(g.pmx)}</text>
-      {#if g.y(g.pmn) + 14 < H - BOT - 2}<text x={W - PAD} y={g.y(g.pmn) + 14} fill={AX} font-size="10.5" text-anchor="end">terendah {lbl(g.pmn)}</text>{/if}
+      <ExtremaMarkers high={lbl(g.pmx)} low={lbl(g.pmn)} highX={x(g.pts.indexOf(g.pmx))} highY={g.y(g.pmx)} lowX={x(g.pts.indexOf(g.pmn))} lowY={g.y(g.pmn)} width={W} bottom={H - BOT} />
       {#if hi != null}
         <line x1={x(hi)} x2={x(hi)} y1={TOP - 10} y2={HH - BOT} stroke={AX} stroke-dasharray="3 3" />
       {:else}

@@ -1,12 +1,11 @@
 <script>
   // Beranda ringkas: saldo di tengah (ketuk = sembunyikan), PnL hari ini sebagai chip, lalu grid kotak
-  // 2 kolom dengan grafik mini dan grafik lengkap di bawahnya. Layar lebar: grafik di kiri, kotak di kanan.
+  // 2 kolom dengan grafik mini dan grafik lengkap di bawahnya.
   import { st, haveAll, totalSol, dlSol, vrows, money, curOk, csgn, mask, toggleHide, wallets, acc, usd, partnerCalc, closedDays, closedPending, closedSpan, closedRangeName } from "../lib/store.svelte.js";
   import { fmt, cls } from "../lib/logic.js";
   import { IC_SOL } from "../lib/icons.js";
   import Roll from "./Roll.svelte";
   import Chart from "./Chart.svelte";
-  import PoolDrawer from "./PoolDrawer.svelte";
   import Spark from "./Spark.svelte";
 
   const p = $derived(st.S.price);
@@ -52,7 +51,7 @@
   });
 </script>
 
-<div class="bf bw-on">
+<div class="bf">
   <div class="hx" aria-busy={ld || lv}>
     <button type="button" class="tg" aria-label={st.hide ? "Tampilkan saldo" : "Sembunyikan saldo"} onclick={toggleHide}>
       <span class="big num"><span class:sk={lv} style:min-width={lv ? "190px" : null}><Roll value={st.hide ? "•••• SOL" : have ? fmt(tot, 4) + " SOL" : "-- SOL"} /></span></span>
@@ -64,7 +63,6 @@
     </div>
   </div>
 
-  {#if !acc().partner}<div class="ps"><PoolDrawer /></div>{/if}
 
   <div class="gd">
     <a class="t" href="#grafik-sol">
@@ -125,8 +123,6 @@
   .cp { padding: 1px 7px; border-radius: 6px; }
   .cp.up { background: rgba(48, 209, 88, .16); }
   .cp.dn { background: rgba(255, 105, 97, .16); }
-  .ps { margin-bottom: 8px; }
-  .ps :global(.trig) { margin-bottom: 0; }
   .gd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 0 16px; }
   .t { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px; border-radius: 16px; background: var(--pc-surface-1); color: inherit; transition: background .15s; }
   a.t:active { background: var(--pc-surface-2); }
@@ -157,8 +153,4 @@
   .avs i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 11px/1 var(--pc-font); font-style: normal; background: var(--pc-surface-3); box-shadow: 0 0 0 2px var(--pc-surface-1); }
   .avs i + i { margin-left: -6px; }
   .ch { grid-column: 1 / -1; padding: 10px 12px; gap: 8px; }
-  @media (min-width: 900px) {
-    .gd { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; }
-    .ch { grid-column: 1 / span 2; grid-row: 1 / span 2; order: -1; }
-  }
 </style>

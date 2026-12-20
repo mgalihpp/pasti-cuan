@@ -2,6 +2,7 @@
   import { onMount, untrack } from "svelte";
   import Ticker from "./components/Ticker.svelte";
   import Avatar from "./components/Avatar.svelte";
+  import PoolDrawer from "./components/PoolDrawer.svelte";
   import Beranda from "./components/Beranda.svelte";
   import Riwayat from "./components/Riwayat.svelte";
   import Partner from "./components/Partner.svelte";
@@ -203,6 +204,7 @@
 <div id="app" class:sk-stop={skStop}>
   <Ticker />
   <div class="cnav" class:on={scrolled}><div>{cnavTitle}</div></div>
+  {#if pg === "beranda" && !acc().partner}<PoolDrawer icon {scrolled} />{/if}
   <Avatar onSwitch={switchAcc} {scrolled} />
 
   <div class="warnb" class:on={warnOn}>{warnText}</div>

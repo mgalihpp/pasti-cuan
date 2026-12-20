@@ -5,6 +5,7 @@
   import { fmt, cls, pxParts } from "../lib/logic.js";
   import { IC_SOL } from "../lib/icons.js";
   import { marquee } from "../lib/marquee.js";
+  import { positionBins } from "../lib/positionBins.js";
 
   let { q, nolink = false } = $props();
 
@@ -22,54 +23,13 @@
   const minP = $derived(has ? (px(lo) ?? Math.min(...bins.map((b) => b.minP))) : null);
   const maxP = $derived(has ? (px(hi) ?? Math.max(...bins.map((b) => b.maxP))) : null);
 
-  // Bin yang benar-benar terisi (gabungan semua posisi di pool ini).
-  const filled = $derived.by(() => { const s = new Set(); for (const b of bins) for (let i = b.lo; i <= b.hi; i++) s.add(i); return s; });
-
-  // Sumbu: range posisi; kalau harga di luar range, sumbu melebar sampai harga + sedikit ruang.
-  const pad = $derived(out ? Math.max(2, Math.round(nBin * 0.12)) : 0);
-  const a0 = $derived(Math.min(lo, act ?? lo) - (out < 0 ? pad : 0));
-  const a1 = $derived(Math.max(hi, act ?? hi) + (out > 0 ? pad : 0));
-  // Terlalu banyak bin: kelompokkan supaya batang tetap terbaca di layar HP (maks ~36 batang).
-  const per = $derived(Math.max(1, Math.ceil((a1 - a0 + 1) / 36)));
-  // Isi tiap bin (dalam nilai SOL). Bin di bawah harga hanya berisi SOL, di atas harga hanya token X,
-  // bin aktif berisi keduanya. API tidak memberi isi per bin, jadi total tiap token dibagi rata
-  // ke bin di sisinya (bentuk Spot); bin aktif ikut berubah saat SOL/token X di posisi habis.
-  const share = $derived.by(() => {
-    const t = q.tok;
-    if (!t || act == null) return null;
-    let nY = 0, nX = 0;
-    for (const i of filled) { if (i <= act) nY++; if (i >= act) nX++; }
-    return { y: nY ? t.ys / nY : 0, x: nX ? t.xs / nX : 0 };
-  });
-  const cols = $derived.by(() => {
-    const r = [];
-    for (let s = a0; s <= a1; s += per) {
-      const e = Math.min(a1, s + per - 1);
-      let f = 0, yv = 0, xv = 0;
-      for (let i = s; i <= e; i++) {
-        if (!filled.has(i)) continue;
-        f++;
-        if (q.lq) { const v = q.lq[i]; if (v) { yv += v.y; xv += v.x; } }
-        else if (share) { if (i <= act) yv += share.y; if (i >= act) xv += share.x; }
-      }
-      // kind: base = token X, quote = SOL, mix = berisi keduanya; ys = porsi SOL (%) untuk kolom mix.
-      let kind = !f ? "" : act == null ? "base" : e < act ? "quote" : s > act ? "base" : "mix", ys = 50;
-      // Data on-chain: warna mengikuti isi sebenarnya (bin bisa saja kosong salah satu sisi).
-      if (q.lq && f) kind = xv > 0 && yv > 0 ? "mix" : yv > 0 ? "quote" : xv > 0 ? "base" : "nil";
-      if (kind === "mix" && (share || q.lq)) {
-        const tot = yv + xv;
-        if (tot <= 0) ys = 50;
-        else { ys = (yv / tot) * 100; if (ys < 0.5) kind = "base"; else if (ys > 99.5) kind = "quote"; }
-      }
-      r.push({ s, e, kind, ys, v: xv + yv });
-    }
-    return r;
-  });
+  const distribution = $derived(positionBins(q));
+  const cols = $derived(distribution?.cols || []);
+  const a0 = $derived(distribution?.a0 ?? lo);
   const ncol = $derived(cols.length);
   // Tinggi batang: proporsional isi (nilai SOL) kalau ada data per bin; kalau tidak, rata.
-  const vmax = $derived(q.lq ? Math.max(0, ...cols.map((c) => c.v)) : 0);
-  const hOf = (c) => (!vmax || !c.kind ? 100 : c.kind === "nil" ? 4 : Math.max(8, (c.v / vmax) * 100));
-  const actPos = $derived(act == null ? null : ((Math.floor((act - a0) / per) + 0.5) / ncol) * 100);
+  const hOf = (c) => distribution?.height(c) ?? 100;
+  const actPos = $derived(distribution?.active ?? null);
   const tipPos = $derived(actPos == null ? 50 : Math.min(88, Math.max(12, actPos)));
 
   // Hover/sentuh batang: tooltip pindah ke bin itu (harga, selisih dari bin aktif, isi). Lepas = balik ke bin aktif.

@@ -30,11 +30,14 @@
     const timer = setInterval(() => { if (!document.hidden) loadSolDay(); }, 60000);
     return () => { active = false; clearInterval(timer); };
   });
-  const solDay = $derived.by(() => {
-    const points = solCandles.map((r) => r.c);
-    if (p > 0 && solCandles.length && Date.now() - solCandles[solCandles.length - 1].t > 30000) points.push(p);
+  const solPoints = $derived.by(() => {
+    const points = solCandles.map((r) => ({ t: r.t, v: r.c }));
+    if (p > 0 && solCandles.length && Date.now() - solCandles[solCandles.length - 1].t > 30000) points.push({ t: Date.now(), v: p });
     return points;
   });
+  const solDay = $derived(solPoints.map((r) => r.v));
+  const timeLabel = (t) => new Date(t).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const dayLabel = (d) => new Date(d + "T12:00:00+07:00").toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric" });
   const pct = $derived(L.usd - L.pnlT ? (L.pnlT / (L.usd - L.pnlT)) * 100 : 0);
   const pctD = $derived(L.pnlD != null && L.usd - L.pnlD ? (L.pnlD / (L.usd - L.pnlD)) * 100 : null);
   const pls = $derived(wallets().flatMap((w) => st.S.dl[w.a]?.pools || []));
@@ -85,16 +88,16 @@
 
 
   <div class="gd">
-    <a class="t" href="#grafik-sol">
-      <small>{@html IC_SOL}Harga SOL<span class="chev" aria-hidden="true">›</span></small>
+    <div class="t sol-card">
+      <small><a class="sol-link" href="#grafik-sol">{@html IC_SOL}Harga SOL<span class="chev" aria-hidden="true">›</span></a></small>
       <b class="num"><span class:sk={!p}><Roll value={p ? money(p) : "--"} /></span></b>
-      <Spark v={solDay} w={120} h={30} split />
-    </a>
+      <Spark v={solDay} w={120} h={30} split labels={solPoints.map((r) => timeLabel(r.t))} format={money} label="Harga SOL 24 jam" />
+    </div>
     <div class="t">
       <small>PnL total</small>
       <b class="num {ld ? '' : cls(L.pnlT)}"><span class:sk={ld}><Roll value={ld ? "+$00.00" : mask(csgn(L.pnlT))} /></span></b>
       <em class="num {ld ? '' : cls(L.pnlT)}">{ld ? "" : (pct >= 0 ? "+" : "") + fmt(pct, 1) + "%"}</em>
-      <Spark v={V.map((r) => r.pnlT)} w={120} h={20} tone={L.pnlT != null ? L.pnlT >= 0 : null} />
+      <Spark v={V.map((r) => r.pnlT)} w={120} h={20} tone={L.pnlT != null ? L.pnlT >= 0 : null} labels={V.map((r) => dayLabel(r.d))} format={csgn} label="PnL total sepanjang riwayat" />
     </div>
     <a class="t" href={q0 ? "#grafik-" + q0.addr : null}>
       <small>Posisi aktif{#if pls.length}<span class="n">{pls.length}</span>{/if}{#if q0}<span class="chev" aria-hidden="true">›</span>{/if}</small>
@@ -148,6 +151,10 @@
   a.t:active { background: var(--pc-surface-2); }
   .t small { display: flex; align-items: center; font-size: 12px; color: var(--pc-text-2); white-space: nowrap; }
   .t small :global(svg.ic) { width: 12px; height: 12px; margin-right: 4px; }
+  .sol-card { position: relative; }
+  .sol-link { display: flex; align-items: center; width: 100%; }
+  .sol-link::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+  .t > :global(.inspect) { z-index: 2; }
   .t small .chev { margin-left: auto; font-size: 15px; line-height: 12px; }
   .t small .n { margin-left: 5px; padding: 0 6px; border-radius: 99px; background: var(--pc-surface-2); font-size: 11px; line-height: 16px; }
   .t b { font-size: 19px; line-height: 24px; height: 24px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }

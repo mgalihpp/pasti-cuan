@@ -9,6 +9,6 @@
   const up = $derived(tone != null ? tone : v.length > 1 && v[v.length - 1] >= v[0]);
 </script>
 
-{#if d}<svg class="spk" width={w} height={h} viewBox="0 0 {w} {h}" aria-hidden="true"><path d={d} fill="none" stroke={up ? "#30D158" : "#FF6961"} stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" /></svg>{:else}<span class="sk" style:min-width="{w}px" style:height="{h}px">&nbsp;</span>{/if}
+{#if d}<svg class="spk" width={w} height={h} viewBox="0 0 {w} {h}" aria-hidden="true"><path d={d} fill="none" stroke={up ? "#30D158" : "#FF6961"} stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" /></svg>{:else}<span class="spk" aria-hidden="true"><span class="sk-box" style="display:block;aspect-ratio:{w} / {h}"></span></span>{/if}
 
 <style>.spk { width: auto; flex: none; display: block; }</style>

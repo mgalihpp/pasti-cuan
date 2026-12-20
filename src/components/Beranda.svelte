@@ -54,7 +54,7 @@
 <div class="bf">
   <div class="hx" aria-busy={ld || lv}>
     <button type="button" class="tg" aria-label={st.hide ? "Tampilkan saldo" : "Sembunyikan saldo"} onclick={toggleHide}>
-      <span class="big num"><span class:sk={lv} style:min-width={lv ? "190px" : null}><Roll value={st.hide ? "•••• SOL" : have ? fmt(tot, 4) + " SOL" : "-- SOL"} /></span></span>
+      <span class="big num"><span class:sk={lv} style:min-width={lv ? "240px" : null}><Roll value={st.hide ? "•••• SOL" : have ? fmt(tot, 4) + " SOL" : "-- SOL"} /></span></span>
     </button>
     <div class="sub num"><span class:sk={lv || (!st.hide && !p)} style:min-width={lv || (!st.hide && !p) ? "110px" : null}><Roll value={st.hide ? "≈ ••••" : have && p ? "≈ " + money(tot * p) : "≈ " + (curOk() ? "Rp --" : "$--")} /></span></div>
     <div class="chips num">
@@ -130,9 +130,9 @@
   .t small :global(svg.ic) { width: 12px; height: 12px; margin-right: 4px; }
   .t small .chev { margin-left: auto; font-size: 15px; line-height: 12px; }
   .t small .n { margin-left: 5px; padding: 0 6px; border-radius: 99px; background: var(--pc-surface-2); font-size: 11px; line-height: 16px; }
-  .t b { font-size: 19px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .t b { font-size: 19px; line-height: 24px; height: 24px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
   .t b :global(svg.ic) { width: 13px; height: 13px; margin-right: 4px; vertical-align: 0; }
-  .t em { font-style: normal; font-size: 12px; color: var(--pc-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
+  .t em { font-style: normal; font-size: 12px; line-height: 16px; min-height: 16px; color: var(--pc-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
   .t > :global(.spk) { margin-top: auto; padding-top: 6px; width: 100%; height: auto; }
   .st { width: 7px; height: 7px; border-radius: 50%; background: var(--pc-success); margin-right: 5px; flex: none; }
   .st.off { background: var(--pc-warning); }
@@ -147,9 +147,9 @@
   .mbr i.nil { height: 3px; background: var(--pc-surface-3); }
   .wl { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; margin-top: 4px; }
   .wl span { color: var(--pc-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wl b { font-size: 13px; font-weight: 600; margin: 0; }
-  .wd { font-size: 10.5px; color: var(--pc-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .avs { margin-top: auto; padding-top: 8px; display: flex; }
+  .wl b { font-size: 13px; line-height: 18px; height: auto; font-weight: 600; margin: 0; }
+  .wd { font-size: 10.5px; line-height: 14px; min-height: 14px; color: var(--pc-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .avs { margin-top: auto; padding-top: 8px; display: flex; min-height: 32px; box-sizing: border-box; }
   .avs i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 11px/1 var(--pc-font); font-style: normal; background: var(--pc-surface-3); box-shadow: 0 0 0 2px var(--pc-surface-1); }
   .avs i + i { margin-left: -6px; }
   .ch { grid-column: 1 / -1; padding: 10px 12px; gap: 8px; }

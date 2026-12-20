@@ -159,7 +159,7 @@
 {/if}
 
 {#if n && head}
-  <div class="ck-head" class:lt={lite}>
+  <div class="ck-head" class:compact-head={lite} class:compare-head={head.cmp}>
     {#if head.cmp}
       <div class="ck-big two num">
         <span><i style="background:{CU}"></i>{curName()} <span class={cl(head.a)}>{pc(head.a)}</span></span>
@@ -213,17 +213,22 @@
 
   {#if lite}<Pills label="Rentang waktu" items={RANGES} value={range} onpick={(v) => pick(() => (range = v))} />{:else}<Seg small label="Rentang waktu" items={RANGES} value={range} onpick={(v) => pick(() => (range = v))} />{/if}
 {:else}
-  <div class="ck-head" class:lt={lite} aria-busy="true"><div class="ck-big num"><span class="sk" style:min-width={lite ? "96px" : "170px"}>$000.00</span></div><div class="ck-sub num"><span class="sk" style:min-width={lite ? "150px" : "210px"}>+$00.00 (+00.0%)</span></div></div>
+  <div class="ck-head" class:compact-head={lite} aria-busy="true"><div class="ck-big num"><span class="sk" style:min-width={lite ? "96px" : "170px"}>$000.00</span></div><div class="ck-sub num"><span class="sk" style:min-width={lite ? "150px" : "210px"}>+$00.00 (+00.0%)</span></div></div>
   <div class="sk-box" style="aspect-ratio:{W} / {H}"></div>
   {#if lite}<Pills disabled label="Rentang waktu" items={RANGES} value={range} onpick={() => {}} />{:else}<Seg small disabled label="Rentang waktu" items={RANGES} value={0} onpick={() => {}} />{/if}
 {/if}
 
 <style>
-  .ck-lt { display: flex; justify-content: space-between; gap: 8px; }
+  .ck-lt { display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; min-height: 36px; }
+  .ck-lt :global(.pl button) { padding: 0 6px; font-size: 12px; }
   .ck-lt > :global(.pl:first-child) { flex: 0 1 auto; }
   .ck-lt > :global(.pl:last-child) { flex: 0 0 auto; }
-  .ck-head.lt { padding: 0; min-height: 0; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
-  .ck-head.lt :global(.ck-big) { font-size: 20px; line-height: 26px; letter-spacing: -.3px; }
-  .ck-head.lt :global(.ck-big.two) { font-size: 15px; gap: 10px; }
-  .ck-head.lt :global(.ck-sub) { flex-wrap: nowrap; white-space: nowrap; font-size: 12px; }
+  .ck-head.compact-head { padding: 0; min-height: 56px; flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; }
+  .ck-head.compact-head :global(.ck-big) { font-size: 20px; line-height: 26px; letter-spacing: -.3px; }
+  .ck-head.compact-head :global(.ck-big.two) { font-size: 15px; gap: 10px; }
+  .ck-head.compact-head :global(.ck-sub) { font-size: 12px; }
+  .ck-head.compact-head.compare-head :global(.ck-big.two) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ck-head.compact-head.compare-head :global(.ck-big.two > span) { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 5px; }
+  .ck-head.compact-head.compare-head :global(.ck-big.two i) { margin: 0; }
+  .ck-head.compact-head.compare-head :global(.ck-sub) { justify-content: space-between; }
 </style>

@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { st, haveAll, totalSol, dlSol, vrows, money, curOk, csgn, mask, toggleHide, wallets, acc, usd, partnerCalc, closedDays, closedPending, closedSpan, closedRangeName, getOhlcv } from "../lib/store.svelte.js";
   import { fmt, cls, SOL_POOL } from "../lib/logic.js";
+  import { positionBins } from "../lib/positionBins.js";
   import { IC_SOL } from "../lib/icons.js";
   import Roll from "./Roll.svelte";
   import Chart from "./Chart.svelte";
@@ -63,15 +64,7 @@
   const rn = $derived(bars.reduce((t, x) => t + x.n, 0));
   const vmax = $derived(Math.max(1e-9, ...bars.map((x) => Math.abs(x.sol))));
 
-  // Bin posisi pertama (mini).
-  const mb = $derived.by(() => {
-    const q = q0;
-    if (!q?.bins?.length) return null;
-    const lo = Math.min(...q.bins.map((b) => b.lo)), hi = Math.max(...q.bins.map((b) => b.hi));
-    const n = Math.min(24, hi - lo + 1), per = Math.ceil((hi - lo + 1) / n), r = [];
-    for (let s = lo; s <= hi; s += per) { const e = s + per - 1; r.push(q.act == null ? "x" : e < q.act ? "y" : s > q.act ? "x" : "m"); }
-    return r;
-  });
+  const mb = $derived(positionBins(q0));
 </script>
 
 <div class="bf">
@@ -103,7 +96,10 @@
       <small>Posisi aktif{#if pls.length}<span class="n">{pls.length}</span>{/if}{#if q0}<span class="chev" aria-hidden="true">›</span>{/if}</small>
       <b class="num"><span class:sk={!have}>{@html IC_SOL}{have ? mask(fmt(dlSol(), 3)) : "--"}</span></b>
       <em class="num">{#if q0}<span class="st" class:off={q0.out}></span>{q0.x}/{q0.y}&nbsp;<span class={cls(pnlPos)}>{mask((pnlPos >= 0 ? "+" : "−") + fmt(Math.abs(pnlPos), 3))}</span>{:else if have}0{/if}</em>
-      {#if mb}<span class="bn" style:--n={mb.length}>{#each mb as k}<i class={k}></i>{/each}</span>{/if}
+      {#if mb}<span class="bn" style:--n={mb.cols.length} aria-hidden="true">
+        {#each mb.cols as c}<i class={c.kind} style:--ys={c.ys + "%"} style:height={mb.height(c) + "%"}></i>{/each}
+        {#if mb.active != null}<b class="bin-active" class:off={mb.out} style:left={mb.active + "%"}></b>{/if}
+      </span>{/if}
     </a>
     <a class="t" href="#beranda-posisi">
       <small>Riwayat posisi<span class="chev" aria-hidden="true">›</span></small>
@@ -163,10 +159,14 @@
   .t > :global(.spk) { margin-top: auto; padding-top: 6px; width: 100%; height: auto; }
   .st { width: 7px; height: 7px; border-radius: 50%; background: var(--pc-success); margin-right: 5px; flex: none; }
   .st.off { background: var(--pc-warning); }
-  .bn { margin-top: auto; padding-top: 8px; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2px; height: 30px; }
-  .bn i { border-radius: 2px; background: #46A9D6; }
-  .bn i.x { background: #6A4FE8; }
-  .bn i.m { background: linear-gradient(180deg, #46A9D6 0 45%, #6A4FE8 45%); }
+  .bn { position: relative; margin-top: auto; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-template-rows: 100%; align-items: end; gap: 2px; height: 24px; }
+  .bn i { border-radius: 2px 2px 0 0; background: rgba(255, 255, 255, .04); }
+  .bn i.base { background: #6A4FE8; }
+  .bn i.quote { background: #46A9D6; }
+  .bn i.mix { background: linear-gradient(180deg, #46A9D6 0 var(--ys), #6A4FE8 var(--ys) 100%); }
+  .bn i.nil { background: var(--pc-surface-3); }
+  .bin-active { position: absolute; top: -2px; bottom: 0; width: 1px; background: white; }
+  .bin-active.off { background: var(--pc-warning); }
   .mbr { margin-top: auto; padding-top: 8px; height: 30px; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 3px; align-items: end; box-sizing: content-box; }
   .mbr i { display: block; border-radius: 2px; }
   .mbr i.up { background: var(--pc-success); }

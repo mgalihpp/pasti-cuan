@@ -213,9 +213,9 @@
 
   {#if lite}<Pills label="Rentang waktu" items={RANGES} value={range} onpick={(v) => pick(() => (range = v))} />{:else}<Seg small label="Rentang waktu" items={RANGES} value={range} onpick={(v) => pick(() => (range = v))} />{/if}
 {:else}
-  <div class="ck-head" aria-busy="true"><div class="ck-big num"><span class="sk" style="min-width:170px">$000.00</span></div><div class="ck-sub num"><span class="sk" style="min-width:210px">+$00.00 (+00.0%)</span></div></div>
+  <div class="ck-head" class:lt={lite} aria-busy="true"><div class="ck-big num"><span class="sk" style:min-width={lite ? "96px" : "170px"}>$000.00</span></div><div class="ck-sub num"><span class="sk" style:min-width={lite ? "150px" : "210px"}>+$00.00 (+00.0%)</span></div></div>
   <div class="sk-box" style="aspect-ratio:{W} / {H}"></div>
-  <Seg small disabled label="Rentang waktu" items={RANGES} value={0} onpick={() => {}} />
+  {#if lite}<Pills disabled label="Rentang waktu" items={RANGES} value={range} onpick={() => {}} />{:else}<Seg small disabled label="Rentang waktu" items={RANGES} value={0} onpick={() => {}} />{/if}
 {/if}
 
 <style>

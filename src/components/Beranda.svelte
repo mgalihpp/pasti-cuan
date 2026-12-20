@@ -15,6 +15,13 @@
   const lv = $derived(!st.hide && !have);
   const V = $derived(vrows());
   const L = $derived(V[V.length - 1] ?? { usd: 0, pnlT: 0, pnlD: null, dep: 0, d: "0000-00-00" });
+  // Harga SOL: sampel 24 jam terakhir, ditutup dengan harga live bila tersedia.
+  const solDay = $derived.by(() => {
+    const now = Date.now();
+    const points = st.intra.filter((r) => r.t >= now - 864e5 && r.t <= now && r.price > 0).map((r) => r.price);
+    if (p > 0) points.push(p);
+    return points;
+  });
   const pct = $derived(L.usd - L.pnlT ? (L.pnlT / (L.usd - L.pnlT)) * 100 : 0);
   const pctD = $derived(L.pnlD != null && L.usd - L.pnlD ? (L.pnlD / (L.usd - L.pnlD)) * 100 : null);
   const pls = $derived(wallets().flatMap((w) => st.S.dl[w.a]?.pools || []));
@@ -68,13 +75,13 @@
     <a class="t" href="#grafik-sol">
       <small>{@html IC_SOL}Harga SOL<span class="chev" aria-hidden="true">›</span></small>
       <b class="num"><span class:sk={!p}><Roll value={p ? money(p) : "--"} /></span></b>
-      <Spark v={V.slice(-30).map((r) => r.price)} w={120} h={30} />
+      <Spark v={solDay} w={120} h={30} />
     </a>
     <div class="t">
       <small>PnL total</small>
       <b class="num {ld ? '' : cls(L.pnlT)}"><span class:sk={ld}><Roll value={ld ? "+$00.00" : mask(csgn(L.pnlT))} /></span></b>
       <em class="num {ld ? '' : cls(L.pnlT)}">{ld ? "" : (pct >= 0 ? "+" : "") + fmt(pct, 1) + "%"}</em>
-      <Spark v={V.slice(-30).map((r) => r.pnlT)} w={120} h={20} tone={L.pnlT != null ? L.pnlT >= 0 : null} />
+      <Spark v={V.map((r) => r.pnlT)} w={120} h={20} tone={L.pnlT != null ? L.pnlT >= 0 : null} />
     </div>
     <a class="t" href={q0 ? "#grafik-" + q0.addr : null}>
       <small>Posisi aktif{#if pls.length}<span class="n">{pls.length}</span>{/if}{#if q0}<span class="chev" aria-hidden="true">›</span>{/if}</small>

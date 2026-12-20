@@ -270,3 +270,10 @@ input[type="checkbox"] { width: auto; }
 @media (prefers-reduced-motion: reduce) { .sk::before, .sk-box { animation: none; } }
 .c .sub2 { min-height: 16px; }
 .pl-ph { min-height: 16px; }
+
+/* Beranda lebar: di layar >= 900px kolom Beranda melebar (grafik kiri, kotak kanan). */
+@media (min-width: 900px) {
+  #app:has(#p-beranda.on .bw-on) { max-width: 1000px; }
+  #app:has(#p-beranda.on .bw-on) .avbtn { right: max(16px, calc(50vw - 484px)); }
+  #app:has(#p-beranda.on .bw-on) .updl { right: max(13px, calc(50vw - 487px)); }
+}

@@ -6,6 +6,10 @@
   import { fmt } from "../lib/logic.js";
   import Seg from "./Seg.svelte";
 
+  // h: tinggi area grafik (viewBox), lebih kecil untuk tata letak ringkas.
+  let { h = 214, lite = false } = $props();
+  import Pills from "./Pills.svelte";
+
   // Pilihan: jenis (Saldo | PnL | Banding) + satuan (uang | SOL) -> mode usd | pnlT | pnlS | sol | cmp
   let kind = $state("saldo");
   let unit = $state("usd");
@@ -61,7 +65,8 @@
   function pick(fn) { hi = null; fn(); }
 
   // ----- geometri grafik -----
-  const W = 420, H = 214, PAD = 6, TOP = 22, BOT = 22, LO = 18; // LO: ruang label "terendah"
+  // svelte-ignore state_referenced_locally
+  const W = 420, H = h, PAD = 6, TOP = 22, BOT = 22, LO = 18; // LO: ruang label "terendah"
   const x = (i) => PAD + (i * (W - 2 * PAD)) / Math.max(n - 1, 1);
 
   const series = $derived.by(() => {
@@ -141,13 +146,20 @@
   function onUp(ev) { if (ev.pointerType !== "mouse") { clearTimeout(hideT); hideT = setTimeout(hide, 1800); } }
 </script>
 
+{#if lite}
+<div class="ck-lt">
+  <Pills label="Jenis grafik" items={[["Saldo", "saldo"], ["PnL", "pnl"], ["Banding", "cmp"]]} value={kind} onpick={(v) => pick(() => (kind = v))} />
+  <Pills label="Satuan" items={[[curOk() ? "Rp" : "$", "usd"], ["SOL", "sol"]]} value={unit} disabled={kind === "cmp"} onpick={(v) => pick(() => (unit = v))} />
+</div>
+{:else}
 <div class="ck-row">
   <Seg label="Jenis grafik" items={[["Saldo", "saldo"], ["PnL", "pnl"], ["Banding", "cmp"]]} value={kind} onpick={(v) => pick(() => (kind = v))} />
   <Seg label="Satuan" items={[[curOk() ? "Rp" : "$", "usd"], ["SOL", "sol"]]} value={unit} disabled={kind === "cmp"} onpick={(v) => pick(() => (unit = v))} />
 </div>
+{/if}
 
 {#if n && head}
-  <div class="ck-head">
+  <div class="ck-head" class:lt={lite}>
     {#if head.cmp}
       <div class="ck-big two num">
         <span><i style="background:{CU}"></i>{curName()} <span class={cl(head.a)}>{pc(head.a)}</span></span>
@@ -199,9 +211,19 @@
     <text x={W - PAD} y={H - 5} fill={AX} font-size="10.5" text-anchor="end">{lab(rows[n - 1])}</text>
   </svg>
 
-  <Seg small label="Rentang waktu" items={RANGES} value={range} onpick={(v) => pick(() => (range = v))} />
+  {#if lite}<Pills label="Rentang waktu" items={RANGES} value={range} onpick={(v) => pick(() => (range = v))} />{:else}<Seg small label="Rentang waktu" items={RANGES} value={range} onpick={(v) => pick(() => (range = v))} />{/if}
 {:else}
   <div class="ck-head" aria-busy="true"><div class="ck-big num"><span class="sk" style="min-width:170px">$000.00</span></div><div class="ck-sub num"><span class="sk" style="min-width:210px">+$00.00 (+00.0%)</span></div></div>
   <div class="sk-box" style="aspect-ratio:{W} / {H}"></div>
   <Seg small disabled label="Rentang waktu" items={RANGES} value={0} onpick={() => {}} />
 {/if}
+
+<style>
+  .ck-lt { display: flex; justify-content: space-between; gap: 8px; }
+  .ck-lt > :global(.pl:first-child) { flex: 0 1 auto; }
+  .ck-lt > :global(.pl:last-child) { flex: 0 0 auto; }
+  .ck-head.lt { padding: 0; min-height: 0; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+  .ck-head.lt :global(.ck-big) { font-size: 20px; line-height: 26px; letter-spacing: -.3px; }
+  .ck-head.lt :global(.ck-big.two) { font-size: 15px; gap: 10px; }
+  .ck-head.lt :global(.ck-sub) { flex-wrap: nowrap; white-space: nowrap; font-size: 12px; }
+</style>

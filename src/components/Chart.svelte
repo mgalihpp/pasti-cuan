@@ -9,6 +9,7 @@
   // h: tinggi area grafik (viewBox), lebih kecil untuk tata letak ringkas.
   let { h = 214, lite = false } = $props();
   import Pills from "./Pills.svelte";
+  import ExtremaMarkers from "./ExtremaMarkers.svelte";
 
   // Pilihan: jenis (Saldo | PnL | Banding) + satuan (uang | SOL) -> mode usd | pnlT | pnlS | sol | cmp
   let kind = $state("saldo");
@@ -198,8 +199,7 @@
       {#if series.zero}<line x1={PAD} x2={W - PAD} y1={series.y0} y2={series.y0} stroke="#48484A" stroke-dasharray="4 4" />{/if}
       <path d={series.d} fill="none" stroke={UP} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#up-{uid})" />
       <path d={series.d} fill="none" stroke={DN} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#dn-{uid})" />
-      <text x={W - PAD} y={series.y(series.mx) - 6} fill={AX} font-size="10.5" text-anchor="end">tertinggi {series.lbl(series.mx)}</text>
-      {#if series.y(series.mn) + 14 < H - BOT - 2}<text x={W - PAD} y={series.y(series.mn) + 14} fill={AX} font-size="10.5" text-anchor="end">terendah {series.lbl(series.mn)}</text>{/if}
+      <ExtremaMarkers high={series.lbl(series.mx)} low={series.lbl(series.mn)} highX={x(series.pts.indexOf(series.mx))} highY={series.y(series.mx)} lowX={x(series.pts.indexOf(series.mn))} lowY={series.y(series.mn)} width={W} bottom={H - BOT} />
       {#if hi != null}
         <line x1={x(hi)} x2={x(hi)} y1={TOP - 10} y2={H - BOT} stroke={AX} stroke-dasharray="3 3" />
       {:else}
@@ -220,9 +220,9 @@
 
 <style>
   .ck-lt { display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; min-height: 36px; }
-  .ck-lt :global(.pl button) { padding: 0 6px; font-size: 12px; }
-  .ck-lt > :global(.pl:first-child) { flex: 0 1 auto; }
-  .ck-lt > :global(.pl:last-child) { flex: 0 0 auto; }
+  .ck-lt :global(.pl button) { padding: 0 clamp(6px, 2vw, 12px); min-height: 40px; font-size: 13px; }
+  .ck-lt > :global(.pl:first-child) { flex: 1 1 0; min-width: 0; }
+  .ck-lt > :global(.pl:last-child) { flex: 0 0 clamp(88px, 25%, 112px); }
   .ck-head.compact-head { padding: 0; min-height: 56px; flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; }
   .ck-head.compact-head :global(.ck-big) { font-size: 20px; line-height: 26px; letter-spacing: -.3px; }
   .ck-head.compact-head :global(.ck-big.two) { font-size: 15px; gap: 10px; }

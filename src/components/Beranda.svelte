@@ -88,7 +88,7 @@
     <a class="t" href="#grafik-sol">
       <small>{@html IC_SOL}Harga SOL<span class="chev" aria-hidden="true">›</span></small>
       <b class="num"><span class:sk={!p}><Roll value={p ? money(p) : "--"} /></span></b>
-      <Spark v={solDay} w={120} h={30} />
+      <Spark v={solDay} w={120} h={30} split />
     </a>
     <div class="t">
       <small>PnL total</small>

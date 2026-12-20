@@ -120,14 +120,24 @@
 
   onMount(() => {
     const onHash = () => { hash = location.hash; };
-    let lastY = scrollY;
+    // Nav baru ganti arah setelah 24px gulir searah, sekali per frame, dan pantulan di ujung atas/bawah halaman diabaikan,
+    // supaya nav tidak bolak-balik muncul-turun saat jari sedikit berbalik arah.
+    let lastY = scrollY, run = 0, raf = 0;
     const onScroll = () => {
-      const y = scrollY;
-      scrolled = y > 46;
-      if (y < 10) { navHid = false; lastY = y; return; }
-      if (Math.abs(y - lastY) <= 4) return;
-      navHid = y > lastY;
-      lastY = y;
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const max = document.documentElement.scrollHeight - innerHeight;
+        const y = Math.min(Math.max(scrollY, 0), Math.max(max, 0));
+        scrolled = y > 46;
+        if (y < 10) { navHid = false; lastY = y; run = 0; return; }
+        const d = y - lastY;
+        lastY = y;
+        if (!d) return;
+        run = (d > 0) === (run > 0) ? run + d : d;
+        if (run > 24) navHid = true;
+        else if (run < -24) navHid = false;
+      });
     };
     addEventListener("hashchange", onHash);
     addEventListener("scroll", onScroll, { passive: true });
@@ -177,6 +187,7 @@
     return () => {
       removeEventListener("hashchange", onHash);
       removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVis);
       removeEventListener("pageshow", onPageShow);
       removeEventListener("online", refreshAll);

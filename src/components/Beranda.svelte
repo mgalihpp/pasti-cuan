@@ -1,8 +1,9 @@
 <script>
   // Beranda ringkas: saldo di tengah (ketuk = sembunyikan), PnL hari ini sebagai chip, lalu grid kotak
   // 2 kolom dengan grafik mini dan grafik lengkap di bawahnya.
-  import { st, haveAll, totalSol, dlSol, vrows, money, curOk, csgn, mask, toggleHide, wallets, acc, usd, partnerCalc, closedDays, closedPending, closedSpan, closedRangeName } from "../lib/store.svelte.js";
-  import { fmt, cls } from "../lib/logic.js";
+  import { onMount } from "svelte";
+  import { st, haveAll, totalSol, dlSol, vrows, money, curOk, csgn, mask, toggleHide, wallets, acc, usd, partnerCalc, closedDays, closedPending, closedSpan, closedRangeName, getOhlcv } from "../lib/store.svelte.js";
+  import { fmt, cls, SOL_POOL } from "../lib/logic.js";
   import { IC_SOL } from "../lib/icons.js";
   import Roll from "./Roll.svelte";
   import Chart from "./Chart.svelte";
@@ -15,11 +16,23 @@
   const lv = $derived(!st.hide && !have);
   const V = $derived(vrows());
   const L = $derived(V[V.length - 1] ?? { usd: 0, pnlT: 0, pnlD: null, dep: 0, d: "0000-00-00" });
-  // Harga SOL: sampel 24 jam terakhir, ditutup dengan harga live bila tersedia.
+  // Sumber dan titik live mengikuti grafik SOL pada rentang 1H.
+  let solCandles = $state([]);
+  onMount(() => {
+    let active = true;
+    async function loadSolDay() {
+      try {
+        const rows = await getOhlcv(SOL_POOL, "30m", 1);
+        if (active) solCandles = rows;
+      } catch (_) {}
+    }
+    loadSolDay();
+    const timer = setInterval(() => { if (!document.hidden) loadSolDay(); }, 60000);
+    return () => { active = false; clearInterval(timer); };
+  });
   const solDay = $derived.by(() => {
-    const now = Date.now();
-    const points = st.intra.filter((r) => r.t >= now - 864e5 && r.t <= now && r.price > 0).map((r) => r.price);
-    if (p > 0) points.push(p);
+    const points = solCandles.map((r) => r.c);
+    if (p > 0 && solCandles.length && Date.now() - solCandles[solCandles.length - 1].t > 30000) points.push(p);
     return points;
   });
   const pct = $derived(L.usd - L.pnlT ? (L.pnlT / (L.usd - L.pnlT)) * 100 : 0);

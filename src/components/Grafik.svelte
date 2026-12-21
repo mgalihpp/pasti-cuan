@@ -150,7 +150,8 @@
   const lab = (t) => (spanDays <= 1 ? new Date(t).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short" }));
   const usdC = (v) => (curOk() ? compact(v) : "$" + new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v));
   const whenTxt = $derived(hi == null ? RTXT[range] : rows[hi] ? when(rows[hi].t) + (rows[hi].live ? " · live" : g?.bars && rows[hi].vol != null ? " · vol " + usdC(rows[hi].vol) : "") : "");
-  const HH = $derived(g?.bars ? H + VB : H);
+  // Pertahankan ruang volume sejak loading agar tinggi grafik pool tetap sama.
+  const HH = $derived(isSol ? H : H + VB);
   const poolRows = $derived(isSol || !info ? [] : [
     ["Volume 24 jam", info.vol24 != null && usdC(info.vol24)],
     ["Volume 1 jam", info.vol1 != null && usdC(info.vol1)],
@@ -240,10 +241,10 @@
     </svg>
   {:else if err}
     <div class="ck-head"><div class="ck-big num">--</div><div class="ck-sub num"><span>{RTXT[range]}</span></div></div>
-    <div class="fail" style="aspect-ratio:{W} / {H}"><button class="btn g" type="button" onclick={load}>Coba lagi</button></div>
+    <div class="fail" style="aspect-ratio:{W} / {HH}"><button class="btn g" type="button" onclick={load}>Coba lagi</button></div>
   {:else}
     <div class="ck-head" aria-busy="true"><div class="ck-big num"><span class="sk" style="min-width:170px">0.0000 SOL</span></div><div class="ck-sub num"><span class="sk" style="min-width:210px">+0.00% 24 jam terakhir</span></div></div>
-    <div class="sk-box" style="aspect-ratio:{W} / {H}"></div>
+    <div class="sk-box" style="aspect-ratio:{W} / {HH}"></div>
   {/if}
   <Seg small label="Rentang waktu" items={RANGES} value={range} onpick={pick} />
 </div></div>

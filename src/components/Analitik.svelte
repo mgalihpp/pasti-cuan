@@ -270,7 +270,7 @@
     <i class="ra" style="color:{verdict ? verdict[1] : 'var(--pc-text-3)'}" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg></i>
     <span class="m">
       <b>Simulasi LP</b>
-      <small use:marquee><span class:sk={!verdict && !simWhy} style:color={verdict?.[1]}>{verdict ? verdict[0] : simWhy ? "Belum bisa dihitung" : "Memuat simulasi"}</span> · {SHAPES.find((s) => s[1] === shape)[0]} {nBin} bin {SIDES.find((s) => s[1] === side)[0].toLowerCase()}{rebal ? " · rebalance" : ""}</small>
+      <small><span class:sk={!verdict && !simWhy} style:color={verdict?.[1]}>{verdict ? verdict[0] : simWhy ? "Belum bisa dihitung" : "Memuat simulasi"}</span> · {nBin} bin</small>
     </span>
     <span class="v num"><span class="rk-pill {sim ? (sim.netDay >= 0 ? 'up' : 'dn') : ''}" class:sk={!sim && !simWhy}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : simWhy ? "--" : "+$0.00"}</span><small>per hari</small></span>
     <span class="chev" class:open={simOpen} aria-hidden="true">›</span>
@@ -289,10 +289,10 @@
       </div>
       <div class="presets">{#each BIN_PRESET as b}<button type="button" class:on={nBin === b} onclick={() => (nb = b)}>{b} bin</button>{/each}
         <small class="num" class:sk={!rp}>{rp ? (rp[0] < 0 ? "−" : "+") + fmt(Math.abs(rp[0]), 1) + "% s/d " + (rp[1] < 0 ? "−" : "+") + fmt(Math.abs(rp[1]), 1) + "%" : "−00.0% s/d +00.0%"}</small></div>
-      <div class="pw"><Pills label="Bentuk" items={SHAPES} value={shape} onpick={(v) => (shape = v)} /></div>
-      <div class="pw"><Pills label="Sisi range" items={SIDES} value={side} onpick={(v) => (side = v)} /></div>
-      <div class="pw"><Pills label="Lama posisi" items={LAMA} value={lama} onpick={(v) => (lama = v)} /></div>
-      <div class="pw"><Pills label="Rebalance" items={REBAL} value={rebal} onpick={(v) => (rebal = v)} /></div>
+      <Pills label="Bentuk" items={SHAPES} value={shape} onpick={(v) => (shape = v)} />
+      <Pills label="Sisi range" items={SIDES} value={side} onpick={(v) => (side = v)} />
+      <Pills label="Lama posisi" items={LAMA} value={lama} onpick={(v) => (lama = v)} />
+      <Pills label="Rebalance" items={REBAL} value={rebal} onpick={(v) => (rebal = v)} />
 
       <!-- Pesan menimpa area hasil yang tetap dirender tersembunyi, supaya tinggi kartu tidak berubah. -->
       <div class="res" class:off={simWhy}>
@@ -300,21 +300,21 @@
       <div class="hd" aria-live="polite">
         <span class="lb">Hasil bersih per hari</span>
         <b class="num" class:sk={!sim} style:color={sim ? (sim.netDay >= 0 ? "var(--pc-success)" : "var(--pc-destructive)") : null}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : "+$00.00"}</b>
-        <span class="dt" class:sk={!sim}>{sim ? "untung di " + fmt(sim.win * 100, 0) + "% dari " + sim.n + " percobaan · " + (dep ? (sim.netDay >= 0 ? "+" : "") + pct((sim.netDay / dep) * 36500) : "0%") + " per tahun" : "untung di 00% dari 000 percobaan · +00% per tahun"}</span>
+        <span class="dt" class:sk={!sim}>{sim ? "untung " + fmt(sim.win * 100, 0) + "% dari " + sim.n + " percobaan · " + (sim.netDay >= 0 ? "+" : "") + fmt((sim.netDay / dep) * 36500, 0) + "%/tahun" : "untung 00% dari 000 percobaan · +00%/tahun"}</span>
       </div>
       <div class="st">
-        <div><span>Fee</span><b class="num" class:sk={!sim} use:marquee>{sim ? money(sim.feeDay) : "$00.00"}</b><small use:marquee>per hari</small></div>
-        <div><span>Rugi harga vs hold</span><b class="num" class:sk={!sim} use:marquee>{sim ? (sim.ilDay < 0 ? "-" : "+") + money(Math.abs(sim.ilDay)) : "-$00.00"}</b><small use:marquee>per hari</small></div>
-        <div><span>Waktu dalam range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.inRange * 100, 0) + "%" : "00%"}</b><small class:sk={!sim} use:marquee>{sim ? (sim.exited >= 0.1 && sim.exitMed ? "biasanya keluar ±" + umur(sim.exitMed * HR) : "jarang keluar") : "keluar ±0 jam"}</small></div>
+        <div><span>Fee</span><b class="num" class:sk={!sim} use:marquee>{sim ? money(sim.feeDay) : "$00.00"}</b><small>per hari</small></div>
+        <div><span>Rugi harga vs hold</span><b class="num" class:sk={!sim} use:marquee>{sim ? (sim.ilDay < 0 ? "-" : "+") + money(Math.abs(sim.ilDay)) : "-$00.00"}</b><small>per hari</small></div>
+        <div><span>Waktu dalam range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.inRange * 100, 0) + "%" : "00%"}</b><small class:sk={!sim}>{sim ? (sim.exited >= 0.1 && sim.exitMed ? "keluar ±" + umur(sim.exitMed * HR) : "jarang keluar") : "keluar ±0 jam"}</small></div>
         {#if rebal}
-          <div><span>Rebalance</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.rbDay, 1) + "× per hari" : "0.0× per hari"}</b><small class:sk={!sim} use:marquee>{sim ? "biaya swap -" + money(sim.costDay) + " per hari" : "biaya swap -$0.00 per hari"}</small></div>
+          <div><span>Rebalance per hari</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.rbDay, 1) + "×" : "0.0×"}</b><small class:sk={!sim}>{sim ? "biaya swap -" + money(sim.costDay) : "biaya swap -$0.00"}</small></div>
         {:else}
-          <div><span>Keluar range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.exited * 100, 0) + "%" : "00%"}</b><small class:sk={!sim} use:marquee>{sim ? "↓ " + fmt(sim.down * 100, 0) + "% · ↑ " + fmt(sim.up * 100, 0) + "%" : "↓ 00% · ↑ 00%"}</small></div>
+          <div><span>Keluar range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.exited * 100, 0) + "%" : "00%"}</b><small class:sk={!sim}>{sim ? "↓ " + fmt(sim.down * 100, 0) + "% · ↑ " + fmt(sim.up * 100, 0) + "%" : "↓ 00% · ↑ 00%"}</small></div>
         {/if}
       </div>
       </div>
       <p class="chk"><span class:sk={chkWait}>{#if check}Di posisimu, simulasi nebak fee 24 jam terakhir <b class="num">{money(check.est)}</b>. Aslinya <b class="num">{money(check.real)}</b>.{:else if chkWait}Di posisimu, simulasi nebak fee 24 jam terakhir $00.00. Aslinya $00.00.{:else if hasPos}Fee asli posisimu belum bisa dibandingin sama simulasi.{:else}Kalau kamu punya posisi di pool ini, fee aslinya bakal dibandingin sama tebakan simulasi di sini.{/if}</span></p>
-      <p class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>Simulasi memakai harga{sim && !liq ? " dan fee pool" : ", fee, dan likuiditas pool"} per jam selama 30 hari terakhir. {rebal ? "Rebalance menutup posisi saat harga keluar range lalu membukanya lagi di harga itu, dengan biaya swap sesuai tarif fee pool. " : ""}Hasil nyata bisa berbeda.</span></p>
+      <p class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>Simulasi memakai harga{sim && !liq ? " dan fee pool" : ", fee, dan likuiditas pool"} per jam selama 30 hari terakhir. Hasil nyata bisa berbeda.</span></p>
     </div>
   {/if}
 </div>
@@ -460,7 +460,6 @@
   .sim { overflow: hidden; }
   .sr { width: 100%; border: 0; font: inherit; color: var(--pc-text); text-align: left; -webkit-tap-highlight-color: transparent; }
   .sr .ra svg { display: block; }
-  .pw { padding: 2px; border-radius: 99px; background: var(--pc-surface-2); }
   .sim .st > div { padding: 10px 12px; border-radius: 12px; background: var(--pc-surface-2); }
   .sim .st { gap: 8px; }
   .sim .st b { font-size: 19px; }
@@ -494,7 +493,7 @@
   .hd { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 64px; }
   .hd .lb { font-size: 12px; color: var(--pc-text-2); }
   .hd b { font-size: 30px; line-height: 36px; height: 36px; margin: 0; overflow: visible; font-weight: 700; letter-spacing: -.6px; }
-  .hd .dt { font-size: 13px; color: var(--pc-text-2); }
+  .hd .dt { white-space: nowrap; font-size: 13px; color: var(--pc-text-2); }
   .plot { width: 100%; }
   .plot svg { display: block; cursor: crosshair; user-select: none; -webkit-user-select: none; }
   .plot :global(.ax) { font-size: 11px; fill: var(--pc-text-3); font-variant-numeric: tabular-nums; }

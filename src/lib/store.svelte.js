@@ -449,7 +449,7 @@ export async function getOhlcv(addr, tf, days) {
   ohlcvCache.set(k, { at: Date.now(), rows });
   return rows;
 }
-// Volume dan fee pool per jam (USD), untuk analitik halaman posisi. Hasil: [{ t (ms), vol, fee }] lama ke baru. Disimpan 5 menit.
+// Volume dan fee pool per jam (USD), untuk analitik halaman posisi. `fees` dari API sudah bersih dari bagian protokol (protocol_fees terpisah). Hasil: [{ t (ms), vol, fee }] lama ke baru. Disimpan 5 menit.
 const volCache = new Map();
 export async function getVolHist(addr, days) {
   const k = addr + days, c = volCache.get(k);
@@ -494,9 +494,9 @@ export async function getPool(addr) {
   const p = {
     x: j.token_x?.symbol, y: j.token_y?.symbol, px: +j.current_price || null, bin: j.pool_config?.bin_step,
     vol24: n(j.volume?.["24h"]), vol1: n(j.volume?.["1h"]), tvl: n(j.tvl), fee24: n(j.fees?.["24h"]), apr: n(j.apr), volAll: n(j.cumulative_metrics?.volume), at: n(j.created_at),
-    dx: j.token_x?.decimals, dy: j.token_y?.decimals, ux: n(j.token_x?.price), uy: n(j.token_y?.price), pfee: n(j.pool_config?.protocol_fee_pct) || 0,
-    // Tarif swap efektif 24 jam (termasuk fee dinamis), cadangannya fee dasar pool.
-    swapFee: j.volume?.["24h"] > 0 && j.fees?.["24h"] > 0 ? (j.fees["24h"] / j.volume["24h"]) * 100 : n(j.pool_config?.base_fee_pct) || 0,
+    dx: j.token_x?.decimals, dy: j.token_y?.decimals, ux: n(j.token_x?.price), uy: n(j.token_y?.price),
+    // Tarif swap efektif 24 jam (termasuk fee dinamis dan bagian protokol), cadangannya fee dasar pool.
+    swapFee: j.volume?.["24h"] > 0 && j.fees?.["24h"] > 0 ? ((j.fees["24h"] + (j.protocol_fees?.["24h"] || 0)) / j.volume["24h"]) * 100 : n(j.pool_config?.base_fee_pct) || 0,
   };
   poolCache.set(addr, { at: Date.now(), p });
   if (p.x) { st.pm[addr] = { x: p.x, y: p.y, mx: j.token_x?.address, my: j.token_y?.address }; loadIcons([j.token_x?.address, j.token_y?.address]); }

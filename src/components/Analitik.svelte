@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
   import { fade, fly, slide } from "svelte/transition";
   import { st, getVolHist, getPosStats, getOhlcv, getBinLiq, money, curOk } from "../lib/store.svelte.js";
-  import { simulate, rangePct } from "../lib/sim.js";
+  import { simulate, liqSeries, rangePct } from "../lib/sim.js";
   import { fmt } from "../lib/logic.js";
   import { marquee } from "../lib/marquee.js";
   import Pills from "./Pills.svelte";
@@ -131,14 +131,16 @@
   const selWhen = $derived(!sb ? "" : range === 1 ? tglK(dkey(sb.t), { weekday: "short", day: "numeric", month: "short" }) + ", " + jam(hourOf(sb.t)) + "–" + jam(hourOf(sb.t) + 1) + (sb.now ? " (berjalan)" : "") :tglK(sb.k, { weekday: "long", day: "numeric", month: "short" }) + (sb.now ? " (berjalan)" : ""));
 
   // ----- simulasi -----
-  // Posisi Spot n bin dibuka di tiap jam 30 hari terakhir lalu dibiarkan beberapa hari (lib/sim.js).
+  // Posisi n bin (Spot, Curve atau Bid-Ask) dibuka di tiap jam 30 hari terakhir lalu dibiarkan beberapa hari (lib/sim.js).
   const SIDES = [["Seimbang", "mid"], ["Di bawah", "down"], ["Di atas", "up"]];
+  const SHAPES = [["Spot", "spot"], ["Curve", "curve"], ["Bid-Ask", "bidask"]];
   const LAMA = [["1 hari", 24], ["3 hari", 72], ["7 hari", 168]];
   const BIN_PRESET = [10, 35, 69];
   const REBAL = [["Tanpa rebalance", false], ["Rebalance otomatis", true]];
   let simOpen = $state((() => { try { return localStorage.getItem("lh_sim_open") === "1"; } catch (_) { return false; } })());
   const toggleSim = () => { simOpen = !simOpen; try { localStorage.setItem("lh_sim_open", simOpen ? "1" : "0"); } catch (_) {} };
   let side = $state("mid");
+  let shape = $state("spot");
   let lama = $state(24);
   let rebal = $state(false);
   let nb = $state(69);
@@ -154,10 +156,13 @@
   }
   $effect(() => { void addr; binLiq = undefined; loadLiq(); });
 
-  // Fee pool per jam yang masuk ke LP (fee protokol dipotong).
-  const lpFee = $derived(hist && info ? new Map(hist.map((r) => [r.t, r.fee * (1 - (info.pfee || 0) / 100)])) : null);
+  // Fee pool per jam yang masuk ke LP (dari API sudah tanpa bagian protokol) dan likuiditas per bin tiap jam.
+  const lpFee = $derived(hist ? new Map(hist.map((r) => [r.t, r.fee])) : null);
+  const liq = $derived(px?.length && hist && info?.bin && binLiq !== undefined
+    ? liqSeries({ px, vol: new Map(hist.map((r) => [r.t, r.vol])), bs: info.bin, binLiq })
+    : null);
   const sim = $derived(px && lpFee && info?.bin && binLiq !== undefined && dep > 0
-    ? simulate({ px, fee: lpFee, bs: info.bin, n: nBin, side, dep, hours: lama, binLiq, tvl: info.tvl, rebal, swapFee: info.swapFee })
+    ? simulate({ px, fee: lpFee, bs: info.bin, n: nBin, side, shape, dep, hours: lama, liq, binLiq, tvl: info.tvl, rebal, swapFee: info.swapFee })
     : null);
   // Alasan simulasi tidak bisa dihitung; null selama masih memuat atau kalau hasilnya ada.
   const simWhy = $derived.by(() => {
@@ -176,15 +181,16 @@
 
   // Cek model ke posisi asli: perkiraan fee 24 jam terakhir posisimu dibanding fee/TVL 24 jam yang tercatat.
   const check = $derived.by(() => {
-    if (!pos?.val || !(pos.fpt > 0) || !bins?.length || !lpFee || !(binLiq > 0)) return null;
-    const nb = bins.reduce((s, b) => s + (b.hi - b.lo + 1), 0);
+    if (!pos?.val || !(pos.fpt > 0) || !bins?.length || !lpFee || !px?.length || !(binLiq > 0)) return null;
+    const v = pos.val / bins.reduce((s, b) => s + (b.hi - b.lo + 1), 0);
     const cut = Date.now() - DAY;
-    let f = 0; for (const [t, v] of lpFee) if (t >= cut) f += v;
-    const est = f * Math.min(1, pos.val / nb / binLiq), real = (pos.fpt / 100) * pos.val;
+    let est = 0;
+    px.forEach((x, i) => { if (x.t >= cut) est += (lpFee.get(x.t) || 0) * Math.min(1, v / (liq ? liq[i] : binLiq)); });
+    const real = (pos.fpt / 100) * pos.val;
     return { est, real };
   });
   // Posisi termuat belakangan setelah reload: baris cek tetap dirender (skeleton) supaya tinggi kartu tidak berubah.
-  const chkWait = $derived(!check && (!hasPos ? !st.S.ok.dl : binLiq === undefined || !pos || !bins?.length || !hist));
+  const chkWait = $derived(!check && (!hasPos ? !st.S.ok.dl : binLiq === undefined || !pos || !bins?.length || !hist || !px));
 
   // ----- sorotan -----
   const hl = $derived.by(() => {
@@ -264,7 +270,7 @@
     <i class="ra" style="color:{verdict ? verdict[1] : 'var(--pc-text-3)'}" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg></i>
     <span class="m">
       <b>Simulasi LP</b>
-      <small use:marquee><span class:sk={!verdict && !simWhy} style:color={verdict?.[1]}>{verdict ? verdict[0] : simWhy ? "Belum bisa dihitung" : "Memuat simulasi"}</span> · {nBin} bin {SIDES.find((s) => s[1] === side)[0].toLowerCase()}{rebal ? " · rebalance" : ""}</small>
+      <small use:marquee><span class:sk={!verdict && !simWhy} style:color={verdict?.[1]}>{verdict ? verdict[0] : simWhy ? "Belum bisa dihitung" : "Memuat simulasi"}</span> · {SHAPES.find((s) => s[1] === shape)[0]} {nBin} bin {SIDES.find((s) => s[1] === side)[0].toLowerCase()}{rebal ? " · rebalance" : ""}</small>
     </span>
     <span class="v num"><span class="rk-pill {sim ? (sim.netDay >= 0 ? 'up' : 'dn') : ''}" class:sk={!sim && !simWhy}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : simWhy ? "--" : "+$0.00"}</span><small>per hari</small></span>
     <span class="chev" class:open={simOpen} aria-hidden="true">›</span>
@@ -283,6 +289,7 @@
       </div>
       <div class="presets">{#each BIN_PRESET as b}<button type="button" class:on={nBin === b} onclick={() => (nb = b)}>{b} bin</button>{/each}
         <small class="num" class:sk={!rp}>{rp ? (rp[0] < 0 ? "−" : "+") + fmt(Math.abs(rp[0]), 1) + "% s/d " + (rp[1] < 0 ? "−" : "+") + fmt(Math.abs(rp[1]), 1) + "%" : "−00.0% s/d +00.0%"}</small></div>
+      <div class="pw"><Pills label="Bentuk" items={SHAPES} value={shape} onpick={(v) => (shape = v)} /></div>
       <div class="pw"><Pills label="Sisi range" items={SIDES} value={side} onpick={(v) => (side = v)} /></div>
       <div class="pw"><Pills label="Lama posisi" items={LAMA} value={lama} onpick={(v) => (lama = v)} /></div>
       <div class="pw"><Pills label="Rebalance" items={REBAL} value={rebal} onpick={(v) => (rebal = v)} /></div>
@@ -307,7 +314,7 @@
       </div>
       </div>
       <p class="chk"><span class:sk={chkWait}>{#if check}Di posisimu, simulasi nebak fee 24 jam terakhir <b class="num">{money(check.est)}</b>. Aslinya <b class="num">{money(check.real)}</b>.{:else if chkWait}Di posisimu, simulasi nebak fee 24 jam terakhir $00.00. Aslinya $00.00.{:else if hasPos}Fee asli posisimu belum bisa dibandingin sama simulasi.{:else}Kalau kamu punya posisi di pool ini, fee aslinya bakal dibandingin sama tebakan simulasi di sini.{/if}</span></p>
-      <p class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>Simulasi memakai harga dan fee pool per jam selama 30 hari terakhir. {binLiq === null ? "Likuiditas per bin gagal dibaca, jadi porsi fee kamu memakai fee/TVL rata-rata pool." : "Porsi fee kamu mengikuti likuiditas pool di tiap bin saat ini."} {rebal ? "Rebalance menutup posisi saat harga keluar range lalu membukanya lagi di harga itu, dengan biaya swap sesuai tarif fee pool. " : ""}Simulasi menganggap posisi berbentuk Spot. Hasil nyata bisa berbeda.</span></p>
+      <p class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>Simulasi memakai harga{sim && !liq ? " dan fee pool" : ", fee, dan likuiditas pool"} per jam selama 30 hari terakhir. {rebal ? "Rebalance menutup posisi saat harga keluar range lalu membukanya lagi di harga itu, dengan biaya swap sesuai tarif fee pool. " : ""}Hasil nyata bisa berbeda.</span></p>
     </div>
   {/if}
 </div>

@@ -320,3 +320,4 @@ button.rk-r { width: 100%; border: 0; font: inherit; text-align: left; }
 .rk-tag.sk::before { inset: 0; }
 .rk-t em.up { color: var(--pc-success); }
 .rk-t em.dn { color: var(--pc-destructive); }
+.rk-big > span { display: inline-block; vertical-align: top; height: 46px; }

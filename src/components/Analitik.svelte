@@ -7,7 +7,7 @@
   import { simulate, rangePct } from "../lib/sim.js";
   import { fmt } from "../lib/logic.js";
   import { marquee } from "../lib/marquee.js";
-  import Seg from "./Seg.svelte";
+  import Pills from "./Pills.svelte";
 
   let { addr, info = null, hasPos = false, bins = null } = $props();
 
@@ -258,33 +258,16 @@
   </div>
 {/snippet}
 
-{#if hasPos && pos}
-  <div class="rk-sec"><span>Posisi kamu</span></div>
-  <div class="grp"><div class="pad me">
-    {#if poolFpt && pos.fpt > 0}<p class="lead">Likuiditasmu menghasilkan <b>{fmt(pos.fpt / poolFpt, 1)}×</b> rata-rata pool.</p>{/if}
-    <div class="st">
-      <div><span>Fee terkumpul</span><b class="num" use:marquee>{money(pos.fee)}</b><small class="num" use:marquee>{fmt(pos.feeSol, 4)} SOL</small></div>
-      <div><span>Per hari</span><b class="num" use:marquee>{money(pos.fee / Math.max(age / DAY, 1 / 24))}</b><small use:marquee>selama {umur(age)}</small></div>
-      <div><span>Fee/TVL 24 jam</span><b class="num" use:marquee>{pct(pos.fpt)}</b>{#if poolFpt}<small class="num" use:marquee>pool {pct(poolFpt)}</small>{/if}</div>
-      <div><span>Porsi fee pool</span><b class="num" use:marquee>{share != null ? pct(share * 100) : "--"}</b><small use:marquee>dari semua LP</small></div>
-    </div>
-  </div></div>
-{/if}
-
 <div class="rk-sec"><span>Simulasi</span></div>
-<div class="grp sim">
-  <button type="button" class="row sr" onclick={toggleSim} aria-expanded={simOpen} aria-controls="sim-body">
-    <div class="rl">
-      <div class="av" style="color:{verdict ? verdict[1] : 'var(--pc-text-3)'}" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg></div>
-      <div style="min-width:0">
-        <div class="a">Simulasi LP</div>
-        <div class="b" use:marquee><span class:sk={!verdict && !simWhy} style:color={verdict?.[1]}>{verdict ? verdict[0] : simWhy ? "Belum bisa dihitung" : "Memuat simulasi"}</span> · {nBin} bin {SIDES.find((s) => s[1] === side)[0].toLowerCase()}{rebal ? " · rebalance" : ""}</div>
-      </div>
-    </div>
-    <div class="r" style="display:flex;align-items:center">
-      <div><div class="num" class:sk={!sim && !simWhy}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : simWhy ? "--" : "+$0.00"}</div><div class="num" style="color:var(--pc-text-2)">per hari</div></div>
-      <span class="chev" class:open={simOpen} aria-hidden="true">›</span>
-    </div>
+<div class="rk-ls sim">
+  <button type="button" class="rk-r sr" onclick={toggleSim} aria-expanded={simOpen} aria-controls="sim-body">
+    <i class="ra" style="color:{verdict ? verdict[1] : 'var(--pc-text-3)'}" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg></i>
+    <span class="m">
+      <b>Simulasi LP</b>
+      <small use:marquee><span class:sk={!verdict && !simWhy} style:color={verdict?.[1]}>{verdict ? verdict[0] : simWhy ? "Belum bisa dihitung" : "Memuat simulasi"}</span> · {nBin} bin {SIDES.find((s) => s[1] === side)[0].toLowerCase()}{rebal ? " · rebalance" : ""}</small>
+    </span>
+    <span class="v num"><span class="rk-pill {sim ? (sim.netDay >= 0 ? 'up' : 'dn') : ''}" class:sk={!sim && !simWhy}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : simWhy ? "--" : "+$0.00"}</span><small>per hari</small></span>
+    <span class="chev" class:open={simOpen} aria-hidden="true">›</span>
   </button>
   {#if simOpen}
     <div class="pad sb" id="sim-body" transition:slide={{ duration: 260 }}>
@@ -300,9 +283,9 @@
       </div>
       <div class="presets">{#each BIN_PRESET as b}<button type="button" class:on={nBin === b} onclick={() => (nb = b)}>{b} bin</button>{/each}
         <small class="num" class:sk={!rp}>{rp ? (rp[0] < 0 ? "−" : "+") + fmt(Math.abs(rp[0]), 1) + "% s/d " + (rp[1] < 0 ? "−" : "+") + fmt(Math.abs(rp[1]), 1) + "%" : "−00.0% s/d +00.0%"}</small></div>
-      <Seg small label="Sisi range" items={SIDES} value={side} onpick={(v) => (side = v)} />
-      <Seg small label="Lama posisi" items={LAMA} value={lama} onpick={(v) => (lama = v)} />
-      <Seg small label="Rebalance" items={REBAL} value={rebal} onpick={(v) => (rebal = v)} />
+      <div class="pw"><Pills label="Sisi range" items={SIDES} value={side} onpick={(v) => (side = v)} /></div>
+      <div class="pw"><Pills label="Lama posisi" items={LAMA} value={lama} onpick={(v) => (lama = v)} /></div>
+      <div class="pw"><Pills label="Rebalance" items={REBAL} value={rebal} onpick={(v) => (rebal = v)} /></div>
 
       <!-- Pesan menimpa area hasil yang tetap dirender tersembunyi, supaya tinggi kartu tidak berubah. -->
       <div class="res" class:off={simWhy}>
@@ -330,9 +313,8 @@
 </div>
 
 <div class="rk-sec"><span>Aktivitas pool</span></div>
-<div class="grp"><div class="pad ck">
-  <Seg small label="Rentang" items={RANGES} value={range} onpick={(v) => { sel = null; range = v; }} />
-  <Seg small label="Metrik" items={MET} value={met} onpick={(v) => { sel = null; metPick = v; }} />
+<div class="rk-gd"><div class="rk-t full ck">
+  <Pills label="Metrik" items={MET} value={met} onpick={(v) => { sel = null; metPick = v; }} />
 
   {#if geo}
     <div class="hd" aria-live="polite">
@@ -364,14 +346,16 @@
     <div class="hd" aria-busy="true"><span class="lb sk">Total volume</span><b class="sk">$000.0K</b><span class="dt sk">12 Des – 18 Des</span></div>
     <div class="sk-box" style="height:{CH + XB}px"></div>
   {/if}
+  <Pills label="Rentang" items={RANGES} value={range} onpick={(v) => { sel = null; range = v; }} />
 </div></div>
 
 {#if hl}
   <div class="rk-sec"><span>Sorotan</span></div>
-  <div class="hls">
-    <button type="button" class="hl" onclick={() => { cell = null; sheet = true; }}>
-      <span class="ht" style="color:{col}">Jam ramai<i aria-hidden="true">›</i></span>
-      <p class="sw" aria-live="polite"><span class:off={hovH != null}>Paling ramai jam <b>{jam(hl.pk)}–{jam(hl.pk + 3)}</b> WIB, sekitar {usd(hl.pkV)} per jam.</span>{#if hovH != null}<span>Jam <b>{jam(hovH)}–{jam(hovH + 1)}</b> WIB, sekitar {usd(hl.hours[hovH])} per jam.</span>{/if}</p>
+  <div class="rk-gd">
+    <button type="button" class="rk-t full" onclick={() => { cell = null; sheet = true; }}>
+      <small>Jam ramai<span class="chev" aria-hidden="true">›</span></small>
+      <b class="num">{hovH != null ? jam(hovH) + "–" + jam(hovH + 1) : jam(hl.pk) + "–" + jam(hl.pk + 3)} WIB</b>
+      <em class="num">±{usd(hovH != null ? hl.hours[hovH] : hl.pkV)} per jam</em>
       <svg class="mini" viewBox="0 0 240 44" preserveAspectRatio="none" aria-hidden="true"
         onpointermove={(e) => { if (e.pointerType === "mouse") hovH = idxAt(e, 24); }} onpointerleave={() => (hovH = null)}>
         {#each hl.hours as v, h}
@@ -385,26 +369,29 @@
 
     {#if hl.usual > 0 && hl.nowH > 0}
       {@const c = chg(hl.today, hl.usual)}
-      <div class="hl">
-        <span class="ht" style="color:{col}">Hari ini</span>
-        <p>Sampai jam {jam(hl.nowH)}, <b>{Math.abs(c) < 5 ? "sama seperti biasanya" : fmt(Math.abs(c), 0) + "% " + (c > 0 ? "di atas" : "di bawah") + " biasanya"}</b>.</p>
+      <div class="rk-t">
+        <small>Hari ini</small>
+        <b class="num {Math.abs(c) < 5 ? '' : c > 0 ? 'up' : 'dn'}">{Math.abs(c) < 5 ? "Normal" : (c > 0 ? "+" : "−") + fmt(Math.abs(c), 0) + "%"}</b>
+        <em class="num">s/d jam {jam(hl.nowH)}</em>
         {@render cmpBars([["Hari ini", hl.today, col], ["Biasanya", hl.usual, "#636366"]])}
       </div>
     {/if}
 
     {#if hl.w0 > 0}
       {@const c = chg(hl.w1, hl.w0)}
-      <div class="hl">
-        <span class="ht" style="color:{col}">Tren mingguan</span>
-        <p>7 hari terakhir <b>{Math.abs(c) < 5 ? "stabil" : (c > 0 ? "naik " : "turun ") + fmt(Math.abs(c), 0) + "%"}</b> dibanding minggu sebelumnya.</p>
-        {@render cmpBars([["7 hari terakhir", hl.w1, col], ["Minggu sebelumnya", hl.w0, "#636366"]])}
+      <div class="rk-t">
+        <small>Tren mingguan</small>
+        <b class="num {Math.abs(c) < 5 ? '' : c > 0 ? 'up' : 'dn'}">{Math.abs(c) < 5 ? "Stabil" : (c > 0 ? "+" : "−") + fmt(Math.abs(c), 0) + "%"}</b>
+        <em>vs minggu lalu</em>
+        {@render cmpBars([["7 hari", hl.w1, col], ["Sebelumnya", hl.w0, "#636366"]])}
       </div>
     {/if}
 
     {#if hl.dows.some((v) => v > 0)}
-      <div class="hl">
-        <span class="ht" style="color:{col}">Hari tersibuk</span>
-        <p class="sw" aria-live="polite"><span class:off={hovD != null}><b>{HARI_L[hl.bd]}</b> biasanya paling ramai, rata-rata {usd(hl.dows[hl.bd])}.</span>{#if hovD != null}<span><b>{HARI_L[hovD]}</b> rata-rata {usd(hl.dows[hovD])}{hovD === hl.bd ? ", paling ramai" : ""}.</span>{/if}</p>
+      <div class="rk-t full">
+        <small>Hari tersibuk</small>
+        <b>{HARI_L[hovD ?? hl.bd]}</b>
+        <em class="num">rata-rata {usd(hl.dows[hovD ?? hl.bd])}</em>
         <div class="wk" role="presentation" onpointerdown={(e) => (hovD = idxAt(e, 7))} onpointermove={(e) => { if (e.pointerType === "mouse" || e.buttons) hovD = idxAt(e, 7); }}
           onpointerleave={(e) => { if (e.pointerType === "mouse") hovD = null; }}>
           {#each hl.dows as v, d}
@@ -413,6 +400,17 @@
         </div>
       </div>
     {/if}
+  </div>
+{/if}
+
+<!-- Statistik posisi di bawah: datanya datang belakangan, jadi tidak menggeser bagian di atasnya. -->
+{#if hasPos}
+  <div class="rk-sec"><span>Posisi kamu</span><b class="num {pos && poolFpt && pos.fpt > 0 ? (pos.fpt >= poolFpt ? 'up' : 'dn') : ''}"><span class:sk={!pos}>{pos && poolFpt && pos.fpt > 0 ? fmt(pos.fpt / poolFpt, 1) + "× pool" : pos ? "" : "0.0× pool"}</span></b></div>
+  <div class="rk-gd" aria-busy={!pos}>
+    <div class="rk-t"><small>Fee terkumpul</small><b class="num"><span class:sk={!pos}>{pos ? money(pos.fee) : "$00.00"}</span></b><em class="num"><span class:sk={!pos}>{pos ? fmt(pos.feeSol, 4) : "0.0000"} SOL</span></em></div>
+    <div class="rk-t"><small>Per hari</small><b class="num"><span class:sk={!pos}>{pos ? money(pos.fee / Math.max(age / DAY, 1 / 24)) : "$00.00"}</span></b><em><span class:sk={!pos}>selama {pos ? umur(age) : "0 hari"}</span></em></div>
+    <div class="rk-t"><small>Fee/TVL 24 jam</small><b class="num"><span class:sk={!pos}>{pos ? pct(pos.fpt) : "0.00%"}</span></b><em class="num">{pos && poolFpt ? "pool " + pct(poolFpt) : "\u00a0"}</em></div>
+    <div class="rk-t"><small>Porsi fee pool</small><b class="num"><span class:sk={!pos}>{pos && share != null ? pct(share * 100) : pos ? "--" : "0.00%"}</span></b><em>dari semua LP</em></div>
   </div>
 {/if}
 
@@ -445,10 +443,6 @@
 {/if}
 
 <style>
-  /* posisi kamu */
-  .me { display: flex; flex-direction: column; gap: 14px; }
-  .lead { margin: 0; font-size: 15px; line-height: 1.35; }
-  .lead b { color: var(--pc-success); }
   .st { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
   .st div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .st span { font-size: 13px; color: var(--pc-text-2); }
@@ -458,7 +452,11 @@
   /* simulasi */
   .sim { overflow: hidden; }
   .sr { width: 100%; border: 0; font: inherit; color: var(--pc-text); text-align: left; -webkit-tap-highlight-color: transparent; }
-  .sr .av svg { display: block; }
+  .sr .ra svg { display: block; }
+  .pw { padding: 2px; border-radius: 99px; background: var(--pc-surface-2); }
+  .sim .st > div { padding: 10px 12px; border-radius: 12px; background: var(--pc-surface-2); }
+  .sim .st { gap: 8px; }
+  .sim .st b { font-size: 19px; }
   .chev { display: inline-block; transition: transform .25s var(--pc-ease); }
   .chev.open { transform: rotate(90deg); }
   .sb { display: flex; flex-direction: column; gap: 14px; box-shadow: inset 0 .5px 0 var(--pc-separator); }
@@ -485,9 +483,10 @@
   .info svg { flex: none; width: 15px; height: 15px; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
   /* judul grafik gaya Health: label kecil, angka besar, rentang */
+  .ck { gap: 10px; padding: 10px 12px; }
   .hd { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 64px; }
-  .hd .lb { font-size: 12px; font-weight: 600; color: var(--pc-text-2); text-transform: uppercase; letter-spacing: .4px; }
-  .hd b { font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.6px; }
+  .hd .lb { font-size: 12px; color: var(--pc-text-2); }
+  .hd b { font-size: 30px; line-height: 36px; height: 36px; margin: 0; overflow: visible; font-weight: 700; letter-spacing: -.6px; }
   .hd .dt { font-size: 13px; color: var(--pc-text-2); }
   .plot { width: 100%; }
   .plot svg { display: block; cursor: crosshair; user-select: none; -webkit-user-select: none; }
@@ -496,24 +495,15 @@
   .fail .btn { width: auto; margin: 0; padding: 10px 18px; }
 
   /* sorotan */
-  .hls { display: flex; flex-direction: column; gap: 10px; margin: 0 16px; }
-  .hl { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; border-radius: 14px; background: var(--pc-surface-1); border: 0; text-align: left; color: var(--pc-text); font: inherit; width: 100%; }
-  button.hl:active { background: var(--pc-surface-2); }
-  .ht { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600; }
-  .ht i { font-style: normal; font-size: 22px; line-height: 1; color: var(--pc-chevron); }
-  .hl p { margin: 0; font-size: 17px; line-height: 1.35; }
-  /* teks default & teks hover ditumpuk di sel yang sama: tinggi kartu = yang terpanjang, jadi hover tidak menggeser layout */
-  .sw { display: grid; }
-  .sw > span { grid-area: 1 / 1; }
-  .sw .off { visibility: hidden; }
-  .mini { width: 100%; height: 44px; display: block; }
-  .mx, .hx { display: flex; justify-content: space-between; font-size: 11px; color: var(--pc-text-3); margin-top: -4px; font-variant-numeric: tabular-nums; }
-  .cb { display: flex; flex-direction: column; gap: 10px; }
-  .cb div { display: grid; grid-template-columns: 1fr auto; row-gap: 4px; }
-  .cb span { font-size: 13px; color: var(--pc-text-2); }
-  .cb b { font-size: 15px; font-weight: 600; }
-  .cb i { grid-column: 1 / -1; height: 8px; border-radius: 4px; }
-  .wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; }
+  button.rk-t { border: 0; text-align: left; font: inherit; width: 100%; }
+  .mini { width: 100%; height: 44px; display: block; margin-top: 8px; }
+  .mx, .hx { display: flex; justify-content: space-between; font-size: 11px; color: var(--pc-text-3); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .cb { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 8px; }
+  .cb div { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 3px; column-gap: 6px; }
+  .cb span { font-size: 11px; line-height: 14px; color: var(--pc-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cb b { font-size: 12px; line-height: 14px; height: auto; margin: 0; font-weight: 600; }
+  .cb i { grid-column: 1 / -1; height: 6px; border-radius: 3px; }
+  .wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; margin-top: 8px; }
   .wk div { display: flex; flex-direction: column; align-items: center; gap: 5px; }
   .wk i { width: 100%; max-width: 26px; border-radius: 4px; }
   .wk span { font-size: 11px; color: var(--pc-text-3); }

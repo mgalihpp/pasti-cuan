@@ -1,12 +1,13 @@
 <script>
   import { onMount } from "svelte";
-  import { st, vrows, partnerCalc, partnerHist, money, usd as _usd, sgn as _sgn, sSgn as _sSgn, profSol, mask, trxOn } from "../lib/store.svelte.js";
+  import { st, vrows, partnerCalc, partnerHist, money, usd as _usd, sgn as _sgn, sSgn as _sSgn, profSol, pnlSol, mask, trxOn } from "../lib/store.svelte.js";
   const usd = (n) => mask(_usd(n));
   const sgn = (n) => mask(_sgn(n));
   const sSgn = (n) => mask(_sSgn(n));
   import { fmt, cls, slug, tgl } from "../lib/logic.js";
   import { buzz, editInInput } from "../lib/ui.js";
   import PosHistory from "./PosHistory.svelte";
+  import Spark from "./Spark.svelte";
 
   // Dipakai App: kind = "posisi" | "riwayat" | "partner" | "tx" | null; arg = tanggal, slug partner, atau indeks transaksi; base = tab asal.
   let { kind, arg, base } = $props();
@@ -114,19 +115,15 @@
     {#if shown.kind === "posisi"}
       <PosHistory />
     {:else if shown.kind === "riwayat" && r}
-      <div class="hero">
-        <div class="lbl">{r.live ? "Live, belum final" : "Laporan harian"}</div>
-        <div class="big num">{usd(r.usd)}</div>
-        <div class="sub num">{mask(fmt(r.sol, 4))} SOL @ {money(r.price)}</div>
-        <span class="chg {cls(r.pnlD || 0)}">Hari ini {r.pnlD == null ? "--" : sgn(r.pnlD)}</span>
+      <div class="rk-hero">
+        <span class="rk-big num">{usd(r.usd)}</span>
+        <div class="rk-sub num">{mask(fmt(r.sol, 4))} SOL @ {money(r.price)}</div>
+        <div class="rk-chips num">{#if r.live}<span class="rk-cp"><i class="rk-ld"></i></span>{/if}{#if r.pnlD != null}<span class="rk-cp {cls(r.pnlD)}">{sgn(r.pnlD)}</span>{/if}</div>
       </div>
-      <div class="grp">
-        <div class="kv"><span>PnL total</span><span class="num"><b class={cls(r.pnlT)}>{sgn(r.pnlT)}</b></span></div>
-        {#if trxOn(r.d) ?? r.dep}<div class="kv"><span>Setor / tarik hari ini</span><span class="num">{sgn(trxOn(r.d) ?? r.dep)}</span></div>{/if}
-        {#if r.dep && trxOn(r.d) != null && Math.abs(r.dep - trxOn(r.d)) > 1e-9}<div class="kv"><span>Dihitung di PnL hari ini</span><span class="num">{sgn(r.dep)}</span></div>{/if}
-        {#if r.note}
-          <div class="kv blk"><span style="color:var(--pc-text-2)">Catatan</span><div style="margin-top:6px;line-height:1.5;font-size:14px;word-break:break-word">{mask(r.note)}</div></div>
-        {/if}
+      <div class="rk-gd">
+        <div class="rk-t"><small>PnL total</small><b class="num {cls(r.pnlT)}">{sgn(r.pnlT)}</b><em class="num {cls(pnlSol(r))}">{sSgn(pnlSol(r))}</em></div>
+        <div class="rk-t"><small>Setor / tarik</small><b class="num">{(trxOn(r.d) ?? r.dep) ? sgn(trxOn(r.d) ?? r.dep) : "$0.00"}</b><em class="num">{r.dep && trxOn(r.d) != null && Math.abs(r.dep - trxOn(r.d)) > 1e-9 ? "di PnL " + sgn(r.dep) : "\u00a0"}</em></div>
+        {#if r.note}<div class="rk-t full"><small>Catatan</small><p class="nt">{mask(r.note)}</p></div>{/if}
       </div>
       <div class="pn">
         {#if rs[idxR - 1]}<a href="#riwayat-{rs[idxR - 1].d}">‹ {tgl(rs[idxR - 1].d, { day: "numeric", month: "short" })}</a>{:else}<span style="flex:1"></span>{/if}
@@ -134,94 +131,95 @@
       </div>
       <div style="margin:14px 16px 0"><button class="btn g" type="button" onclick={() => editInInput(r)}>Koreksi di Input</button></div>
     {:else if shown.kind === "tx" && tx}
-      <div class="hero">
-        <div class="lbl">{tx.nama} · {tx.tipe}</div>
-        <div class="big num">{sgn(tx.usd)}</div>
-        <div class="sub num">harga {money(tx.harga)} · saldo {mask(fmt(tx.saldo, 4))} SOL</div>
+      <div class="rk-hero">
+        <span class="rk-big num {tx.usd < 0 ? 'dn' : 'up'}">{sgn(tx.usd)}</span>
+        <div class="rk-sub">{tx.nama}</div>
+        <div class="rk-chips"><span class="rk-cp {tx.usd < 0 ? 'dn' : 'up'}">{tx.tipe}</span></div>
       </div>
-      {#if tx.catatan}
-        <div class="grp">
-          <div class="kv blk"><span style="color:var(--pc-text-2)">Catatan</span><div style="margin-top:6px;line-height:1.5;font-size:14px;word-break:break-word">{tx.catatan}</div></div>
-        </div>
-      {/if}
+      <div class="rk-gd">
+        <div class="rk-t"><small>Harga SOL</small><b class="num">{money(tx.harga)}</b></div>
+        <div class="rk-t"><small>Saldo sebelum</small><b class="num">{mask(fmt(tx.saldo, 4))} SOL</b></div>
+        {#if tx.catatan}<div class="rk-t full"><small>Catatan</small><p class="nt">{tx.catatan}</p></div>{/if}
+      </div>
       <div style="margin:14px 16px 0;display:grid;gap:10px">
         <button class="btn" type="button" onclick={() => txAction("edit")}>Ubah transaksi</button>
         <button class="btn g" style="color:var(--pc-destructive)" type="button" onclick={() => txAction("delete")}>Hapus transaksi</button>
       </div>
     {:else if shown.kind === "partner" && g}
-      <div class="hero">
-        <div class="lbl">Nilai sekarang</div>
-        <div class="big num">{usd(g.nilaiUsd)}</div>
-        <div class="sub num">{mask(fmt(g.nilaiSol, 4))} SOL</div>
+      <div class="rk-hero">
+        <span class="rk-big num">{usd(g.nilaiUsd)}</span>
+        <div class="rk-sub num">{mask(fmt(g.nilaiSol, 4))} SOL</div>
+        <div class="rk-chips num"><span class="rk-cp {cls(g.pnlUsd)}">{sgn(g.pnlUsd)}</span></div>
       </div>
-      <div class="grp">
-        <div class="kv"><span>Porsi dari total profit</span><span class="num">{fmt(g.porsiLaba * 100, 1)}%</span></div>
-        <div class="kv"><span>Sumber</span><span class="num">Bagian profit + sisa unit</span></div>
+      <div class="rk-gd">
+        <div class="rk-t"><small>Porsi dari total profit</small><b class="num">{fmt(g.porsiLaba * 100, 1)}%</b><em>Bagian profit + sisa unit</em></div>
+        <div class="rk-t"><small>PnL<span class="n">{ph.length} hari</span></small><b class="num {cls(g.pnlUsd)}">{sgn(g.pnlUsd)}</b><Spark v={[...ph].reverse().map((h) => h.pnlUsd)} w={120} h={20} tone={g.pnlUsd >= 0} /></div>
       </div>
-      <h2>Riwayat profit/loss</h2>
-      <div class="grp">
+      <div class="rk-sec"><span>Riwayat profit/loss<span class="n">{ph.length}</span></span>{#if ph[0]}<b class="num {cls(ph[0].pnlUsd)}">{sgn(ph[0].pnlUsd)}</b>{/if}</div>
+      <div class="rk-ls">
         {#each phAll ? ph : ph.slice(0, 10) as h (h.d)}
-          <div class="kv blk">
-            <div style="display:flex;justify-content:space-between;gap:10px">
-              <span style="color:var(--pc-text)">{h.live ? "● " : ""}{tgl(h.d, { day: "numeric", month: "short" })}{#each h.tx as t}<span class="tag {t.usd < 0 ? 'out' : 'in'}">{t.usd < 0 ? "tarik" : "setor"}</span>{/each}{#if h.out}<span class="tag out">keluar</span>{/if}</span>
-              <b class="num {cls(h.dUsd)}">{sgn(h.dUsd)}</b>
-            </div>
-            <div class="mut num" style="font-size:12.5px;margin-top:5px;display:flex;justify-content:space-between;gap:10px">
-              <span>Total {sgn(h.pnlUsd)} · {sSgn(h.pnlSol)}</span>
-              <span class={cls(h.dSol)}>{sSgn(h.dSol)}</span>
-            </div>
+          <div class="rk-r">
+            <span class="m">
+              <b>{#if h.live}<i class="rk-ld"></i>{/if}{tgl(h.d, { weekday: "short", day: "numeric", month: "short" })}{#each h.tx as t}<span class="rk-tag {t.usd < 0 ? 'out' : 'in'}">{t.usd < 0 ? "tarik" : "setor"}</span>{/each}{#if h.out}<span class="rk-tag out">keluar</span>{/if}</b>
+              <small class="num">Total {sgn(h.pnlUsd)} · {sSgn(h.pnlSol)}</small>
+            </span>
+            <span class="v num"><span class="rk-pill {cls(h.dUsd)}">{sgn(h.dUsd)}</span><small class={cls(h.dSol)}>{sSgn(h.dSol)}</small></span>
           </div>
         {:else}
-          <div class="kv"><span>Belum ada data</span></div>
+          <div class="rk-r"><span class="m"><small>Belum ada data</small></span></div>
         {/each}
       </div>
       {#if ph.length > 10 && !phAll}<div style="margin:10px 16px 0"><button class="btn g" type="button" onclick={() => (phAll = true)}>Tampilkan semua ({ph.length} hari)</button></div>{/if}
     {:else if shown.kind === "partner" && pg}
-      <div class="hero">
-        <div class="lbl">{pg.keluar ? "Sudah keluar" : "Nilai sekarang"}</div>
-        <div class="big num">{usd(pg.nilaiUsd)}</div>
-        <div class="sub num">{mask(fmt(pg.nilaiSol, 4))} SOL</div>
-        <span class="chg {cls(pg.pnlUsd)}">PnL {sgn(pg.pnlUsd)}</span>
+      <div class="rk-hero">
+        <span class="rk-big num">{usd(pg.nilaiUsd)}</span>
+        <div class="rk-sub num">{mask(fmt(pg.nilaiSol, 4))} SOL</div>
+        <div class="rk-chips num">{#if pg.keluar}<span class="rk-cp dn">keluar</span>{/if}<span class="rk-cp {cls(pg.pnlUsd)}">{sgn(pg.pnlUsd)}</span></div>
       </div>
-      <div class="grp">
-        <div class="kv"><span>Setoran bersih</span><span class="num">{usd(pg.setorBersih)}</span></div>
-        <div class="kv"><span>Unit dimiliki</span><span class="num">{fmt(pg.unit, 4)}</span></div>
-        <div class="kv"><span>Modal bersih</span><span class="num">{mask(fmt(pg.modalSol, 4))} SOL</span></div>
-        <div class="kv"><span>Nilai (SOL)</span><span class="num">{mask(fmt(pg.nilaiSol, 4))} SOL</span></div>
-        <div class="kv"><span>Profit (SOL)</span><span class="num"><span class={cls(profSol(pg))}>{sSgn(profSol(pg))}</span></span></div>
-        <div class="kv"><span>Porsi modal aktif</span><span class="num">{fmt(pg.porsiModal * 100, 1)}%</span></div>
+      <div class="rk-gd">
+        <div class="rk-t"><small>Setoran bersih</small><b class="num">{usd(pg.setorBersih)}</b></div>
+        <div class="rk-t"><small>Profit (SOL)</small><b class="num {cls(profSol(pg))}">{sSgn(profSol(pg))}</b></div>
+        <div class="rk-t"><small>Modal bersih</small><b class="num">{mask(fmt(pg.modalSol, 4))} SOL</b></div>
+        <div class="rk-t"><small>Nilai (SOL)</small><b class="num">{mask(fmt(pg.nilaiSol, 4))} SOL</b></div>
+        <div class="rk-t"><small>Unit dimiliki</small><b class="num">{fmt(pg.unit, 4)}</b></div>
+        <div class="rk-t"><small>Porsi modal aktif</small><b class="num">{fmt(pg.porsiModal * 100, 1)}%</b></div>
+        <div class="rk-t full"><small>PnL<span class="n">{ph.length} hari</span></small><b class="num {cls(pg.pnlUsd)}">{sgn(pg.pnlUsd)}</b><Spark v={[...ph].reverse().map((h) => h.pnlUsd)} w={320} h={36} tone={pg.pnlUsd >= 0} /></div>
       </div>
-      <h2>Riwayat profit/loss</h2>
-      <div class="grp">
+      <div class="rk-sec"><span>Riwayat profit/loss<span class="n">{ph.length}</span></span>{#if ph[0]}<b class="num {cls(ph[0].pnlUsd)}">{sgn(ph[0].pnlUsd)}</b>{/if}</div>
+      <div class="rk-ls">
         {#each phAll ? ph : ph.slice(0, 10) as h (h.d)}
-          <div class="kv blk">
-            <div style="display:flex;justify-content:space-between;gap:10px">
-              <span style="color:var(--pc-text)">{h.live ? "● " : ""}{tgl(h.d, { day: "numeric", month: "short" })}{#each h.tx as t}<span class="tag {t.usd < 0 ? 'out' : 'in'}">{t.usd < 0 ? "tarik" : "setor"}</span>{/each}{#if h.out}<span class="tag out">keluar</span>{/if}</span>
-              <b class="num {cls(h.dUsd)}">{sgn(h.dUsd)}</b>
-            </div>
-            <div class="mut num" style="font-size:12.5px;margin-top:5px;display:flex;justify-content:space-between;gap:10px">
-              <span>Total {sgn(h.pnlUsd)} · {sSgn(h.pnlSol)}</span>
-              <span class={cls(h.dSol)}>{sSgn(h.dSol)}</span>
-            </div>
+          <div class="rk-r">
+            <span class="m">
+              <b>{#if h.live}<i class="rk-ld"></i>{/if}{tgl(h.d, { weekday: "short", day: "numeric", month: "short" })}{#each h.tx as t}<span class="rk-tag {t.usd < 0 ? 'out' : 'in'}">{t.usd < 0 ? "tarik" : "setor"}</span>{/each}{#if h.out}<span class="rk-tag out">keluar</span>{/if}</b>
+              <small class="num">Total {sgn(h.pnlUsd)} · {sSgn(h.pnlSol)}</small>
+            </span>
+            <span class="v num"><span class="rk-pill {cls(h.dUsd)}">{sgn(h.dUsd)}</span><small class={cls(h.dSol)}>{sSgn(h.dSol)}</small></span>
           </div>
         {:else}
-          <div class="kv"><span>Belum ada data</span></div>
+          <div class="rk-r"><span class="m"><small>Belum ada data</small></span></div>
         {/each}
       </div>
       {#if ph.length > 10 && !phAll}<div style="margin:10px 16px 0"><button class="btn g" type="button" onclick={() => (phAll = true)}>Tampilkan semua ({ph.length} hari)</button></div>{/if}
-      <h2>Transaksi</h2>
-      <div class="grp">
+      <div class="rk-sec"><span>Transaksi<span class="n">{pg.tx.length}</span></span><b class="num">{usd(pg.setorBersih)}</b></div>
+      <div class="rk-ls">
         {#each pg.tx as t}
-          <div class="kv blk">
-            <div style="display:flex;justify-content:space-between">
-              <span style="color:var(--pc-text)">{tgl(t.d, { day: "numeric", month: "short" })}<span class="tag {t.usd < 0 ? 'out' : 'in'}">{t.tipe}</span></span>
-              <b class="num {t.usd < 0 ? 'dn' : 'up'}">{sgn(t.usd)}</b>
-            </div>
-            <div class="mut num" style="font-size:12.5px;margin-top:5px">{mask(fmt(t.sol, 4))} SOL · NAV {fmt(t.nav, 4)} · {fmt(t.unit, 4)} unit</div>
-            {#if t.catatan}<div style="font-size:12.5px;margin-top:6px;color:var(--pc-warning);line-height:1.45">{t.catatan}</div>{/if}
+          <div class="rk-r">
+            <span class="m">
+              <b>{tgl(t.d, { day: "numeric", month: "short" })}<span class="rk-tag {t.usd < 0 ? 'out' : 'in'}">{t.tipe}</span></b>
+              <small class="num">{mask(fmt(t.sol, 4))} SOL · NAV {fmt(t.nav, 4)} · {fmt(t.unit, 4)} unit</small>
+              {#if t.catatan}<small class="wn">{t.catatan}</small>{/if}
+            </span>
+            <span class="v num"><span class="rk-pill {t.usd < 0 ? 'dn' : 'up'}">{sgn(t.usd)}</span></span>
           </div>
         {/each}
       </div>
     {/if}
   </div>
 </div>
+
+<style>
+  .nt { margin: 4px 0 0; font-size: 14px; line-height: 1.5; word-break: break-word; white-space: normal; }
+  .rk-r .m small.wn { white-space: normal; color: var(--pc-warning); line-height: 1.45; }
+  :global(#shBody) .rk-hero { padding-top: 10px; }
+  :global(#shBody) .pn, :global(#shBody) .rk-sec { margin-top: 16px; }
+</style>

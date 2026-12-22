@@ -6,7 +6,7 @@
   import { fmt, pxParts, pxStr, SOL_POOL } from "../lib/logic.js";
   import { marquee } from "../lib/marquee.js";
   import { IC_SOL } from "../lib/icons.js";
-  import Seg from "./Seg.svelte";
+  import Pills from "./Pills.svelte";
   import PosCard from "./PosCard.svelte";
   import Analitik from "./Analitik.svelte";
   import ExtremaMarkers from "./ExtremaMarkers.svelte";
@@ -152,12 +152,13 @@
   const whenTxt = $derived(hi == null ? RTXT[range] : rows[hi] ? when(rows[hi].t) + (rows[hi].live ? " · live" : g?.bars && rows[hi].vol != null ? " · vol " + usdC(rows[hi].vol) : "") : "");
   // Pertahankan ruang volume sejak loading agar tinggi grafik pool tetap sama.
   const HH = $derived(isSol ? H : H + VB);
-  const poolRows = $derived(isSol || !info ? [] : [
+  // Empat kotak selalu dirender (kerangka selama info pool belum datang) supaya halaman tidak bergeser.
+  const poolRows = $derived(isSol ? [] : !info ? [["Volume 24 jam", "$0.0M"], ["Volume 1 jam", "$000K"], ["TVL", "$000K"], ["Fee 24 jam", "$0.0K"]] : [
     ["Volume 24 jam", info.vol24 != null && usdC(info.vol24)],
     ["Volume 1 jam", info.vol1 != null && usdC(info.vol1)],
     ["TVL", info.tvl != null && usdC(info.tvl)],
     ["Fee 24 jam", info.fee24 != null && usdC(info.fee24), info.apr != null && fmt(info.apr, 2) + "%"],
-  ].filter((r) => r[1]));
+  ]);
 
   function idxAt(ev) {
     const rc = svgEl.getBoundingClientRect();
@@ -193,12 +194,24 @@
   {/if}
 </div></div>
 
-<div class="grp"><div class="pad ck">
+<div class="rk-hero" aria-busy={!g && !err}>
   {#if g}
-    <div class="ck-head">
-      <div class="ck-big num">{#if isSol}{money(vc)}{:else}{@render price(vc)}<span class="u">&nbsp;{sy}</span>{/if}</div>
-      <div class="ck-sub num"><span class="ck-chip {cl(pct)}">{chg}</span><span>{whenTxt}</span></div>
-    </div>
+    <span class="rk-big num">{#if isSol}{money(vc)}{:else}{@render price(vc)}<span class="u">&nbsp;{sy}</span>{/if}</span>
+    <div class="rk-sub num">{whenTxt}</div>
+    <div class="rk-chips num"><span class="rk-cp {cl(pct)}">{chg}</span></div>
+  {:else if err}
+    <span class="rk-big num">--</span>
+    <div class="rk-sub num">{RTXT[range]}</div>
+    <div class="rk-chips num"></div>
+  {:else}
+    <span class="rk-big num"><span class="sk" style="min-width:200px">0.0000 SOL</span></span>
+    <div class="rk-sub num"><span class="sk" style="min-width:140px">24 jam terakhir</span></div>
+    <div class="rk-chips num"><span class="sk" style="min-width:110px">+0.00%</span></div>
+  {/if}
+</div>
+
+<div class="rk-gd"><div class="rk-t full ch">
+  {#if g}
 
     <svg class="ck-svg" role="img" aria-label="Grafik harga {isSol ? 'SOL' : sx + '/' + sy}, {RTXT[range]}" bind:this={svgEl} viewBox="0 0 {W} {HH}" style="touch-action:pan-y" onpointerdown={show} onpointermove={show} onpointerleave={onLeave} onpointerup={onUp} onpointercancel={onUp}>
       {#each [g.pmx, (g.pmx + g.pmn) / 2, g.pmn] as v}<line x1={PAD} x2={W - PAD} y1={g.y(v)} y2={g.y(v)} stroke={GRID} stroke-width="1" />{/each}
@@ -240,37 +253,35 @@
       <text x={W - PAD} y={HH - 5} fill={AX} font-size="10.5" text-anchor="end">{lab(rows[n - 1].t)}</text>
     </svg>
   {:else if err}
-    <div class="ck-head"><div class="ck-big num">--</div><div class="ck-sub num"><span>{RTXT[range]}</span></div></div>
     <div class="fail" style="aspect-ratio:{W} / {HH}"><button class="btn g" type="button" onclick={load}>Coba lagi</button></div>
   {:else}
-    <div class="ck-head" aria-busy="true"><div class="ck-big num"><span class="sk" style="min-width:170px">0.0000 SOL</span></div><div class="ck-sub num"><span class="sk" style="min-width:210px">+0.00% 24 jam terakhir</span></div></div>
     <div class="sk-box" style="aspect-ratio:{W} / {HH}"></div>
   {/if}
-  <Seg small label="Rentang waktu" items={RANGES} value={range} onpick={pick} />
+  <Pills label="Rentang waktu" items={RANGES} value={range} onpick={pick} />
 </div></div>
 
 {#if isSol}
-  <h2>Statistik</h2>
+  <div class="rk-sec"><span>Statistik</span></div>
   {#if statRows.length}
-    <div class="grp">
+    <div class="rk-gd">
       {#each statRows as [k, v, x, xc]}
-        <div class="kv"><span>{k}</span><span class="num">{#if x}<small class="x {xc || ''}">{x}</small>{/if}{v}</span></div>
+        <div class="rk-t"><small>{k}</small><b class="num">{v}</b><em class="num {xc || ''}">{x || "\u00a0"}</em></div>
       {/each}
     </div>
   {:else if statsErr}
     <div class="grp"><div class="pad fail2"><button class="btn g" type="button" onclick={loadStats}>Coba lagi</button></div></div>
   {:else}
-    <div class="grp" aria-busy="true">
-      {#each Array(6) as _}<div class="kv"><span class="sk">Kapitalisasi</span><span class="sk">$00.00B</span></div>{/each}
+    <div class="rk-gd" aria-busy="true">
+      {#each Array(10) as _}<div class="rk-t"><small><span class="sk">Kapitalisasi</span></small><b class="num"><span class="sk">$00.00B</span></b><em>&nbsp;</em></div>{/each}
     </div>
   {/if}
 {/if}
 
-{#if poolRows.length}
-  <h2>Pool</h2>
-  <div class="grp">
+{#if !isSol}
+  <div class="rk-sec"><span>Pool</span></div>
+  <div class="rk-gd" aria-busy={!info}>
     {#each poolRows as [k, v, x]}
-      <div class="kv"><span>{k}</span><span class="num">{#if x}<small class="x">{x}</small>{/if}{v}</span></div>
+      <div class="rk-t"><small>{k}</small><b class="num"><span class:sk={!info}>{v || "--"}</span></b><em class="num">{x || "\u00a0"}</em></div>
     {/each}
   </div>
 {/if}
@@ -278,7 +289,7 @@
 {#if !isSol}<Analitik {addr} {info} hasPos={!!q} bins={q?.bins} />{/if}
 
 {#if q}
-  <h2>Posisi</h2>
+  <div class="rk-sec"><span>Posisi</span></div>
   <PosCard {q} nolink />
 {/if}
 
@@ -298,13 +309,13 @@
   .tk .tx { left: 0; z-index: 1; background: #6A4FE8; }
   .tk .ty { left: 18px; background: linear-gradient(135deg, #9945FF, #14F195); }
   .tk img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .ck-big sub { font-size: .6em; vertical-align: -.25em; line-height: 0; margin: 0 1px; }
-  .ck-big .u { font-size: 17px; font-weight: 600; color: var(--pc-text-2); letter-spacing: 0; }
+  .rk-big :global(sub) { font-size: .6em; vertical-align: -.25em; line-height: 0; margin: 0 1px; }
+  .rk-big .u { font-size: 17px; font-weight: 600; color: var(--pc-text-2); letter-spacing: 0; }
+  .ch { gap: 8px; padding: 10px 12px; }
   .fail { display: grid; place-items: center; border-radius: 8px; background: var(--pc-surface-2); }
   .fail .btn { width: auto; margin: 0; padding: 10px 18px; }
   .fail2 { display: grid; place-items: center; }
   .fail2 .btn { width: auto; margin: 0; padding: 10px 18px; }
-  .kv .x { font-size: 13px; color: var(--pc-text-2); margin-right: 8px; }
-  .kv .x.up { color: var(--pc-success); }
-  .kv .x.dn { color: var(--pc-destructive); }
+  .rk-t em.up { color: var(--pc-success); }
+  .rk-t em.dn { color: var(--pc-destructive); }
 </style>

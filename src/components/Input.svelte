@@ -6,6 +6,7 @@
   import { fmt, tgl, wibToday } from "../lib/logic.js";
   import { SPIN } from "../lib/icons.js";
   import { buzz } from "../lib/ui.js";
+  import Pills from "./Pills.svelte";
 
   let seg = $state("trx");
 
@@ -32,6 +33,7 @@
   const names = $derived(st.T ? [...new Set(st.T.rows.map((r) => r.nama))] : []);
   const partner = $derived(acc().partner);
   const tList = $derived(st.T ? st.T.rows.map((r, i) => ({ r, i })).filter((x) => x.r.tipe !== "Awal").reverse() : []);
+  const tNet = $derived(tList.reduce((t, x) => t + x.r.usd, 0));
 
   const tNamaVal = () => (!acc().partner ? "Saya" : tNama === "__baru" ? tBaru.trim() : tNama);
   const tSigned = () => { const v = Number(tUsd) || 0; return tTipe === "Tambah" ? Math.abs(v) : -Math.abs(v); };
@@ -209,57 +211,36 @@
 </script>
 
 <div class="lt"><div><h1>Input</h1></div></div>
-<div style="margin:12px 16px 0">
-  <div class="seg">
-    <button type="button" class:on={seg === "trx"} onclick={() => (seg = "trx")}>Setor / Tarik</button>
-    <button type="button" class:on={seg === "kor"} onclick={() => (seg = "kor")}>Koreksi harian</button>
-  </div>
-</div>
+<div class="sw"><Pills label="Jenis input" items={[["Setor / Tarik", "trx"], ["Koreksi harian", "kor"]]} value={seg} onpick={(v) => (seg = v)} /></div>
 
 {#if seg === "trx"}
-  <div>
-    <div class="grp pad">
-      {#if partner}
-        <label style="margin-top:0" for="tNama">Partner</label>
+  <div class="fm">
+    {#if partner}
+      <label class="fd full"><small>Partner</small>
         <select id="tNama" bind:value={tNama} onchange={onNamaChange}>
           {#each names as n}<option value={n}>{n}</option>{/each}
           <option value="__baru">Partner baru...</option>
         </select>
-        {#if tNama === "__baru"}
-          <input placeholder="Nama partner baru" bind:value={tBaru} style="margin-top:8px" />
-        {/if}
+      </label>
+      {#if tNama === "__baru"}
+        <label class="fd full"><small>Nama partner baru</small><input bind:value={tBaru} /></label>
       {/if}
+    {/if}
 
-      <p class="flabel">Jenis</p>
-      <div class="seg" style="margin-bottom:0">
-        <button type="button" class:on={tTipe === "Tambah"} onclick={() => setTipe("Tambah")}>Setor</button>
-        <button type="button" class:on={tTipe === "Tarik"} onclick={() => setTipe("Tarik")}>Tarik</button>
-        {#if partner}<button type="button" class:on={tTipe === "Tarik semua"} onclick={() => setTipe("Tarik semua")}>Tarik semua</button>{/if}
-      </div>
+    <div class="full pw"><Pills label="Jenis" items={partner ? [["Setor", "Tambah"], ["Tarik", "Tarik"], ["Tarik semua", "Tarik semua"]] : [["Setor", "Tambah"], ["Tarik", "Tarik"]]} value={tTipe} onpick={setTipe} /></div>
 
-      <label for="tUsd">Jumlah (USD)</label>
-      <input id="tUsd" type="number" inputmode="decimal" step="any" placeholder="0" bind:value={tUsd} readonly={uRO} oninput={onUsdInput} />
+    <label class="fd"><small>Jumlah (USD)</small><input id="tUsd" type="number" inputmode="decimal" step="any" placeholder="0" bind:value={tUsd} readonly={uRO} oninput={onUsdInput} /></label>
+    <label class="fd"><small>SOL masuk/keluar</small><input id="tSol" type="number" inputmode="decimal" step="any" placeholder="Harga pasar" bind:value={tSol} oninput={onSolInput} /></label>
+    <label class="fd"><small>Harga SOL</small><input id="tP" type="number" inputmode="decimal" step="any" bind:value={tP} oninput={() => (tTouched = true)} /></label>
+    <label class="fd"><small>Saldo sebelum (SOL)</small><input id="tS" type="number" inputmode="decimal" step="any" bind:value={tS} oninput={() => (tTouched = true)} /></label>
+    <label class="fd"><small>Tanggal</small><input id="tD" type="date" bind:value={tD} oninput={() => (tDTouched = true)} /></label>
+    <label class="fd"><small>PIN</small><input id="tPin" type="password" inputmode="numeric" autocomplete="off" bind:value={tPin} /></label>
+    <label class="fd full"><small>Catatan</small><input id="tN" bind:value={tN} /></label>
 
-      <label for="tSol">SOL masuk/keluar (opsional)</label>
-      <input id="tSol" type="number" inputmode="decimal" step="any" placeholder="Kosong = pakai harga pasar" bind:value={tSol} oninput={onSolInput} />
+    <label class="ck full"><span>Dana sudah masuk/keluar di wallet</span><input type="checkbox" bind:checked={tRef} onchange={onRefChange} /></label>
+    <label class="ck full"><span>Ingat PIN di perangkat ini</span><input type="checkbox" bind:checked={tMem} /></label>
 
-      <label for="tD">Tanggal</label>
-      <input id="tD" type="date" bind:value={tD} oninput={() => (tDTouched = true)} />
-
-      <div style="display:flex;gap:10px">
-        <div style="flex:1"><label for="tP">Harga SOL</label><input id="tP" type="number" inputmode="decimal" step="any" bind:value={tP} oninput={() => (tTouched = true)} /></div>
-        <div style="flex:1"><label for="tS">Saldo sebelum (SOL)</label><input id="tS" type="number" inputmode="decimal" step="any" bind:value={tS} oninput={() => (tTouched = true)} /></div>
-      </div>
-
-      <label style="display:flex;gap:8px;align-items:center;margin:12px 0 0;color:var(--pc-text)"><input type="checkbox" bind:checked={tRef} onchange={onRefChange} /> Dana sudah masuk/keluar di wallet</label>
-
-      <label for="tN">Catatan (opsional)</label>
-      <input id="tN" bind:value={tN} />
-
-      <label for="tPin">PIN</label>
-      <input id="tPin" type="password" inputmode="numeric" autocomplete="off" bind:value={tPin} />
-      <label style="display:flex;gap:8px;align-items:center;margin:10px 0 0"><input type="checkbox" bind:checked={tMem} /> Ingat PIN di perangkat ini</label>
-
+    <div class="full">
       <button class="btn" type="button" class:loading={tSaving} onclick={save} disabled={tSaving}>
         {#if tSaving}{@html SPIN}Menyimpan...{:else}{tEdit ? "Simpan perubahan" : "Simpan transaksi"}{/if}
       </button>
@@ -270,50 +251,46 @@
         {#if tMsg.kind === "load"}{@html SPIN}{/if}{tMsg.text}
       </div>
     </div>
+  </div>
 
-    <h2>Transaksi tercatat</h2>
-    <div class="grp">
-      {#each tList as x (x.i)}
-        <div class="kv blk" role="button" tabindex="0" style="cursor:pointer" onclick={() => (location.hash = "#input-" + x.i)} onkeydown={(e) => { if (e.key === "Enter") location.hash = "#input-" + x.i; }}>
-          <div style="display:flex;justify-content:space-between;gap:10px">
-            <span style="color:var(--pc-text)">{tgl(x.r.d, { day: "numeric", month: "short" })} · {x.r.nama}<span class="tag {x.r.usd < 0 ? 'out' : 'in'}">{x.r.tipe}</span></span>
-            <span style="display:flex;align-items:center">
-              <b class="num {x.r.usd < 0 ? 'dn' : 'up'}">{sgn(x.r.usd)}</b>
-              <span class="chev">›</span>
-            </span>
-          </div>
-          <div class="mut num" style="font-size:12px;margin-top:5px">harga {money(x.r.harga)} · saldo {mask(mask(fmt(x.r.saldo, 4)))} SOL</div>
-        </div>
+  <div class="rk-sec"><span>Transaksi tercatat<span class="n" class:sk={!st.T}>{st.T ? tList.length : 0}</span></span><b class="num {tList.length ? (tNet < 0 ? 'dn' : 'up') : ''}"><span class:sk={!st.T}>{st.T ? sgn(tNet) : "+$000.00"}</span></b></div>
+  <div class="rk-ls">
+    {#each tList as x (x.i)}
+      <div class="rk-r" role="button" tabindex="0" style="cursor:pointer" onclick={() => (location.hash = "#input-" + x.i)} onkeydown={(e) => { if (e.key === "Enter") location.hash = "#input-" + x.i; }}>
+        <span class="m">
+          <b>{tgl(x.r.d, { day: "numeric", month: "short" })} · {x.r.nama}<span class="rk-tag {x.r.usd < 0 ? 'out' : 'in'}">{x.r.tipe}</span></b>
+          <small class="num">{money(x.r.harga)} · {mask(fmt(x.r.saldo, 4))} SOL</small>
+        </span>
+        <span class="v num"><span class="rk-pill {x.r.usd < 0 ? 'dn' : 'up'}">{sgn(x.r.usd)}</span></span>
+        <span class="chev">›</span>
+      </div>
+    {:else}
+      {#if st.T}
+        <div class="rk-r"><span class="m"><small>Belum ada</small></span></div>
       {:else}
-        {#if st.T}
-          <div class="kv"><span>Belum ada</span></div>
-        {:else}
-          {#each [0, 1, 2] as i (i)}
-            <div class="kv blk" aria-busy="true">
-              <div style="display:flex;justify-content:space-between;gap:10px"><span><span class="sk">00 Mmm · Nama</span></span><b class="num"><span class="sk">+$000.00</span></b></div>
-              <div class="mut num" style="font-size:12px;margin-top:5px"><span class="sk">harga $000.00 · saldo 00.0000 SOL</span></div>
-            </div>
-          {/each}
-        {/if}
-      {/each}
-    </div>
+        {#each [0, 1, 2] as i (i)}
+          <div class="rk-r" aria-busy="true">
+            <span class="m"><b><span class="sk">00 Mmm · Nama</span></b><small class="num"><span class="sk">$000.00 · 00.0000 SOL</span></small></span>
+            <span class="v num"><span class="rk-pill sk">+$000.00</span></span>
+            <span class="chev">›</span>
+          </div>
+        {/each}
+      {/if}
+    {/each}
   </div>
 {:else}
-  <div>
-    <div class="grp pad" style="margin-top:12px">
-      <label style="margin-top:0" for="iD">Tanggal</label>
-      <input id="iD" type="date" bind:value={iD} />
-      <label for="iS">Saldo / net worth (SOL)</label>
-      <input id="iS" type="number" inputmode="decimal" step="any" bind:value={iS} />
-      <label for="iP">Harga SOL (USD)</label>
-      <input id="iP" type="number" inputmode="decimal" step="any" bind:value={iP} />
-      <label for="iDep">Setoran (+) / penarikan (-) hari ini, USD</label>
-      <input id="iDep" type="number" inputmode="decimal" step="any" placeholder="0" bind:value={iDep} />
-      <label for="iN">Catatan</label>
-      <textarea id="iN" rows="2" bind:value={iN}></textarea>
-      <button class="btn g" type="button" onclick={fillLive}>Isi dari data live</button>
-      <label for="iPin">PIN</label>
-      <input id="iPin" type="password" inputmode="numeric" autocomplete="off" bind:value={iPin} />
+  <div class="fm">
+    <label class="fd"><small>Tanggal</small><input id="iD" type="date" bind:value={iD} /></label>
+    <label class="fd"><small>Setor (+) / tarik (−) USD</small><input id="iDep" type="number" inputmode="decimal" step="any" placeholder="0" bind:value={iDep} /></label>
+    <label class="fd"><small>Saldo (SOL)</small><input id="iS" type="number" inputmode="decimal" step="any" bind:value={iS} /></label>
+    <label class="fd"><small>Harga SOL (USD)</small><input id="iP" type="number" inputmode="decimal" step="any" bind:value={iP} /></label>
+    <label class="fd full"><small>Catatan</small><textarea id="iN" rows="2" bind:value={iN}></textarea></label>
+    <label class="fd full"><small>PIN</small><input id="iPin" type="password" inputmode="numeric" autocomplete="off" bind:value={iPin} /></label>
+    <div class="full">
+      <div class="two">
+        <button class="btn g" type="button" onclick={fillLive}>Isi dari data live</button>
+        <button class="btn g" type="button" onclick={copyRow}>{copyLabel}</button>
+      </div>
       <button class="btn" type="button" class:loading={iBusy} disabled={iBusy} onclick={saveKorClick}>
         {#if iBusy}{@html SPIN}Menyimpan...{:else}Simpan koreksi{/if}
       </button>
@@ -323,7 +300,29 @@
       {#if hasRow}
         <button class="btn g" style="color:var(--pc-destructive)" type="button" disabled={iBusy} onclick={delKor}>Hapus laporan tanggal ini</button>
       {/if}
-      <button class="btn g" type="button" onclick={copyRow}>{copyLabel}</button>
     </div>
   </div>
 {/if}
+
+<style>
+  .sw { margin: 8px 16px 12px; padding: 2px; border-radius: 99px; background: var(--pc-surface-1); }
+  .fm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 0 16px; }
+  .full { grid-column: 1 / -1; }
+  .pw { padding: 2px; border-radius: 99px; background: var(--pc-surface-1); }
+  .fd { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; padding: 9px 12px 8px; border-radius: 14px; background: var(--pc-surface-1); cursor: text; }
+  .fd:focus-within { box-shadow: inset 0 0 0 1.5px var(--pc-primary); }
+  .fd small { font-size: 12px; line-height: 16px; color: var(--pc-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 17px: di bawah 16px Safari iOS memperbesar halaman saat input difokus. */
+  .fd input, .fd select, .fd textarea { width: 100%; min-width: 0; padding: 0; border-radius: 0; background: none; font-size: 17px; line-height: 24px; height: 24px; font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; }
+  .fd textarea { height: auto; resize: none; }
+  .fd input[readonly] { color: var(--pc-text-2); }
+  .fd input::placeholder { color: var(--pc-text-3); }
+  .fd input[type="date"] { min-height: 24px; }
+  .ck { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; min-height: 48px; padding: 0 12px; border-radius: 14px; background: var(--pc-surface-1); color: var(--pc-text); font-size: 15px; }
+  .ck input { width: 20px; height: 20px; accent-color: var(--pc-primary); flex: none; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .two .btn { margin-top: 0; font-size: 15px; padding: 12px 8px; }
+  .fm .btn { margin-top: 8px; }
+  .two .btn { margin-top: 0; }
+  .rk-r .chev { margin-left: 0; }
+</style>

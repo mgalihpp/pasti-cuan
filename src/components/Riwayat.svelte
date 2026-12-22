@@ -1,14 +1,38 @@
 <script>
   import { onMount } from "svelte";
-  import { st, vrows, trxOn, usd as _usd, sgn as _sgn, mask } from "../lib/store.svelte.js";
+  import { st, vrows, trxOn, usd as _usd, sgn as _sgn, csgn, sSgn, pnlSol, mask } from "../lib/store.svelte.js";
   const usd = (n) => mask(_usd(n));
   const sgn = (n) => mask(_sgn(n));
-  import { cls, tgl } from "../lib/logic.js";
+  import { fmt, cls, tgl } from "../lib/logic.js";
   import { buzz, editInInput } from "../lib/ui.js";
   import { marquee } from "../lib/marquee.js";
 
   let listEl = $state(null);
-  const list = $derived([...vrows()].reverse());
+  const V = $derived(vrows());
+  const list = $derived([...V].reverse());
+  const ld = $derived(!V.length);
+  const L = $derived(V[V.length - 1] ?? { usd: 0, pnlT: 0, pnlD: null, d: "0000-00-00", sol: 0 });
+  const pct = $derived(L.usd - L.pnlT ? (L.pnlT / (L.usd - L.pnlT)) * 100 : 0);
+  const days = $derived(V.filter((r) => r.pnlD != null));
+  const nUp = $derived(days.filter((r) => r.pnlD >= 0).length);
+  const best = $derived(days.reduce((a, r) => (!a || r.pnlD > a.pnlD ? r : a), null));
+  const worst = $derived(days.reduce((a, r) => (!a || r.pnlD < a.pnlD ? r : a), null));
+  // 30 hari terakhir sebagai batang mini.
+  const last = $derived(days.slice(-30));
+  const sum30 = $derived(last.reduce((t, r) => t + r.pnlD, 0));
+  const vmax = $derived(Math.max(1e-9, ...last.map((r) => Math.abs(r.pnlD))));
+  // Kelompok per bulan (terbaru dulu) dengan total PnL bulan itu di judulnya.
+  const months = $derived.by(() => {
+    const out = [];
+    for (const r of list) {
+      const k = r.d.slice(0, 7);
+      let g = out[out.length - 1];
+      if (!g || g.k !== k) out.push((g = { k, rows: [], pnl: 0 }));
+      g.rows.push(r); g.pnl += r.pnlD || 0;
+    }
+    return out;
+  });
+  const dd = (d) => tgl(d, { day: "numeric", month: "short" });
 
   onMount(() => {
     // Geser baris ke kiri (Koreksi). Gerakan horizontal menggeser baris; vertikal dibiarkan untuk scroll.
@@ -62,27 +86,65 @@
 </script>
 
 <div class="lt"><div><h1>Riwayat</h1></div></div>
-<div class="grp" style="margin-top:12px" bind:this={listEl}>
-  {#each list as r (r.d)}
-    <div class="swrow" data-d={r.d}>
-      <div class="swact" data-edit={r.d}>Koreksi</div>
-      <a class="row" href="#riwayat-{r.d}">
-        <div style="min-width:0">
-          <div class="a">{r.live ? "● " : ""}{tgl(r.d, { day: "numeric", month: "short" })}{#each [trxOn(r.d) ?? r.dep] as t}{#if t}<span class="tag {t < 0 ? 'out' : 'in'}">{t < 0 ? "tarik" : "setor"} {usd(Math.abs(t))}</span>{/if}{/each}</div>
-          <div class="b" use:marquee>{(r.note || "").slice(0, 60)}</div>
+<div class="rk-hero" aria-busy={ld}>
+  <span class="rk-big num {ld ? '' : cls(L.pnlT)}"><span class:sk={ld} style:min-width={ld ? "200px" : null}>{ld ? "+$000.00" : sgn(L.pnlT)}</span></span>
+  <div class="rk-sub num"><span class:sk={ld} style:min-width={ld ? "110px" : null}>{ld ? "+0.0000 SOL" : mask(sSgn(pnlSol(L)))}</span></div>
+  <div class="rk-chips num">
+    {#if ld}<span class="sk" style="min-width:150px">+00.0% · 00/00</span>
+    {:else}<span class="rk-cp {cls(pct)}">{mask((pct >= 0 ? "+" : "") + fmt(pct, 1) + "%")}</span><span class="rk-cp up">{nUp} profit</span><span class="rk-cp dn">{days.length - nUp} rugi</span>{/if}
+  </div>
+</div>
+
+<div class="rk-gd">
+  <a class="rk-t" href={best ? "#riwayat-" + best.d : null}>
+    <small>Hari terbaik</small>
+    <b class="num {best ? cls(best.pnlD) : ''}"><span class:sk={ld}>{best ? mask(csgn(best.pnlD)) : "+$00.00"}</span></b>
+    <em class="num"><span class:sk={ld}>{best ? dd(best.d) : "00 Mmm"}</span></em>
+  </a>
+  <a class="rk-t" href={worst ? "#riwayat-" + worst.d : null}>
+    <small>Hari terburuk</small>
+    <b class="num {worst ? cls(worst.pnlD) : ''}"><span class:sk={ld}>{worst ? mask(csgn(worst.pnlD)) : "-$00.00"}</span></b>
+    <em class="num"><span class:sk={ld}>{worst ? dd(worst.d) : "00 Mmm"}</span></em>
+  </a>
+  <div class="rk-t full">
+    <small>PnL harian<span class="n">{ld ? 30 : last.length} hari</span></small>
+    <b class="num {ld ? '' : cls(sum30)}"><span class:sk={ld}>{ld ? "+$000.00" : mask(csgn(sum30))}</span></b>
+    <span class="rk-mbr" style:--n={ld ? 30 : last.length}>{#if ld}{#each { length: 30 } as _}<i class="nil"></i>{/each}{:else}{#each last as r (r.d)}<i class={r.pnlD >= 0 ? "up" : "dn"} style:height={Math.max(10, (Math.abs(r.pnlD) / vmax) * 100) + "%"}></i>{/each}{/if}</span>
+  </div>
+</div>
+
+<div bind:this={listEl}>
+  {#each months as g (g.k)}
+    <div class="rk-sec"><span>{tgl(g.k + "-01", { month: "long", year: "numeric" })}<span class="n">{g.rows.length}</span></span><b class="num {cls(g.pnl)}">{mask(csgn(g.pnl))}</b></div>
+    <div class="rk-ls">
+      {#each g.rows as r (r.d)}
+        {@const t = trxOn(r.d) ?? r.dep}
+        <div class="swrow" data-d={r.d}>
+          <div class="swact" data-edit={r.d}>Koreksi</div>
+          <a class="row rk-r" href="#riwayat-{r.d}">
+            <span class="m">
+              <b>{#if r.live}<i class="rk-ld"></i>{/if}{tgl(r.d, { weekday: "short", day: "numeric", month: "short" })}{#if t}<span class="rk-tag {t < 0 ? 'out' : 'in'}">{t < 0 ? "tarik" : "setor"} {usd(Math.abs(t))}</span>{/if}</b>
+              <small use:marquee>{(r.note || "").slice(0, 60)}</small>
+            </span>
+            <span class="v num"><b>{usd(r.usd)}</b><span class="rk-pill {r.pnlD == null ? '' : cls(r.pnlD)}">{r.pnlD == null ? "--" : mask(csgn(r.pnlD))}</span></span>
+          </a>
         </div>
-        <div class="r">
-          <div class="num">{usd(r.usd)}</div>
-          <div class="num {cls(r.pnlD || 0)}">{r.pnlD == null ? "" : sgn(r.pnlD)}</div>
-        </div>
-      </a>
+      {/each}
     </div>
   {:else}
-    {#each [0, 1, 2, 3, 4, 5, 6] as i (i)}
-      <div class="row" aria-busy="true">
-        <div style="min-width:0"><div class="a"><span class="sk">00 Mmm</span></div><div class="b"><span class="sk">Live: wallet 0.0000 + posisi 0.0000</span></div></div>
-        <div class="r"><div class="num"><span class="sk">$0,000.00</span></div><div class="num"><span class="sk">+$00.00</span></div></div>
-      </div>
-    {/each}
+    <div class="rk-sec" aria-busy="true"><span><span class="sk">Desember 2026</span></span><b><span class="sk">+$000.00</span></b></div>
+    <div class="rk-ls">
+      {#each [0, 1, 2, 3, 4, 5, 6] as i (i)}
+        <div class="rk-r" aria-busy="true">
+          <span class="m"><b><span class="sk">Sen, 00 Mmm</span></b><small><span class="sk">Live: wallet 0.0000 + posisi 0.0000</span></small></span>
+          <span class="v num"><b><span class="sk">$0,000.00</span></b><span class="rk-pill sk">+$00.00</span></span>
+        </div>
+      {/each}
+    </div>
   {/each}
 </div>
+
+<style>
+  .rk-r .m b { overflow: visible; }
+  .rk-r .rk-pill { min-width: 64px; }
+</style>

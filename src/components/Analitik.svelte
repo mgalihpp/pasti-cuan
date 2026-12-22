@@ -259,7 +259,7 @@
 {/snippet}
 
 {#if hasPos && pos}
-  <h2>Posisi kamu</h2>
+  <div class="rk-sec"><span>Posisi kamu</span></div>
   <div class="grp"><div class="pad me">
     {#if poolFpt && pos.fpt > 0}<p class="lead">Likuiditasmu menghasilkan <b>{fmt(pos.fpt / poolFpt, 1)}×</b> rata-rata pool.</p>{/if}
     <div class="st">
@@ -271,7 +271,7 @@
   </div></div>
 {/if}
 
-<h2>Simulasi</h2>
+<div class="rk-sec"><span>Simulasi</span></div>
 <div class="grp sim">
   <button type="button" class="row sr" onclick={toggleSim} aria-expanded={simOpen} aria-controls="sim-body">
     <div class="rl">
@@ -329,7 +329,7 @@
   {/if}
 </div>
 
-<h2>Aktivitas pool</h2>
+<div class="rk-sec"><span>Aktivitas pool</span></div>
 <div class="grp"><div class="pad ck">
   <Seg small label="Rentang" items={RANGES} value={range} onpick={(v) => { sel = null; range = v; }} />
   <Seg small label="Metrik" items={MET} value={met} onpick={(v) => { sel = null; metPick = v; }} />
@@ -367,7 +367,7 @@
 </div></div>
 
 {#if hl}
-  <h2>Sorotan</h2>
+  <div class="rk-sec"><span>Sorotan</span></div>
   <div class="hls">
     <button type="button" class="hl" onclick={() => { cell = null; sheet = true; }}>
       <span class="ht" style="color:{col}">Jam ramai<i aria-hidden="true">›</i></span>

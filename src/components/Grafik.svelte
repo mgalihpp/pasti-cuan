@@ -250,27 +250,27 @@
 </div></div>
 
 {#if isSol}
-  <h2>Statistik</h2>
+  <div class="rk-sec"><span>Statistik</span></div>
   {#if statRows.length}
-    <div class="grp">
+    <div class="rk-gd">
       {#each statRows as [k, v, x, xc]}
-        <div class="kv"><span>{k}</span><span class="num">{#if x}<small class="x {xc || ''}">{x}</small>{/if}{v}</span></div>
+        <div class="rk-t"><small>{k}</small><b class="num">{v}</b><em class="num {xc || ''}">{x || "\u00a0"}</em></div>
       {/each}
     </div>
   {:else if statsErr}
     <div class="grp"><div class="pad fail2"><button class="btn g" type="button" onclick={loadStats}>Coba lagi</button></div></div>
   {:else}
-    <div class="grp" aria-busy="true">
-      {#each Array(6) as _}<div class="kv"><span class="sk">Kapitalisasi</span><span class="sk">$00.00B</span></div>{/each}
+    <div class="rk-gd" aria-busy="true">
+      {#each Array(10) as _}<div class="rk-t"><small><span class="sk">Kapitalisasi</span></small><b class="num"><span class="sk">$00.00B</span></b><em>&nbsp;</em></div>{/each}
     </div>
   {/if}
 {/if}
 
 {#if poolRows.length}
-  <h2>Pool</h2>
-  <div class="grp">
+  <div class="rk-sec"><span>Pool</span></div>
+  <div class="rk-gd">
     {#each poolRows as [k, v, x]}
-      <div class="kv"><span>{k}</span><span class="num">{#if x}<small class="x">{x}</small>{/if}{v}</span></div>
+      <div class="rk-t"><small>{k}</small><b class="num">{v}</b><em class="num">{x || "\u00a0"}</em></div>
     {/each}
   </div>
 {/if}
@@ -278,7 +278,7 @@
 {#if !isSol}<Analitik {addr} {info} hasPos={!!q} bins={q?.bins} />{/if}
 
 {#if q}
-  <h2>Posisi</h2>
+  <div class="rk-sec"><span>Posisi</span></div>
   <PosCard {q} nolink />
 {/if}
 
@@ -304,7 +304,6 @@
   .fail .btn { width: auto; margin: 0; padding: 10px 18px; }
   .fail2 { display: grid; place-items: center; }
   .fail2 .btn { width: auto; margin: 0; padding: 10px 18px; }
-  .kv .x { font-size: 13px; color: var(--pc-text-2); margin-right: 8px; }
-  .kv .x.up { color: var(--pc-success); }
-  .kv .x.dn { color: var(--pc-destructive); }
+  .rk-t em.up { color: var(--pc-success); }
+  .rk-t em.dn { color: var(--pc-destructive); }
 </style>

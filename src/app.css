@@ -65,8 +65,7 @@ svg.ic { display: inline-block; width: 13px; height: 13px; vertical-align: -2px;
 
 /* halaman */
 .page { display: none; }
-.page.on { display: block; animation: fi .22s ease; }
-@keyframes fi { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.page.on { display: block; }
 .lt { padding: 14px 20px 6px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
 .lt h1 { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: .3px; line-height: 41px; }
 .pill { font-size: 11.5px; padding: 5px 10px; border-radius: 99px; background: var(--pc-surface-1); color: var(--pc-text-2); white-space: nowrap; margin-bottom: 6px; }
@@ -117,8 +116,7 @@ h2 { font-size: 13px; color: var(--pc-text-2); font-weight: 400; margin: 26px 36
 .seg button { flex: 1; background: transparent; border: 0; color: #fff; border-radius: 7px; padding: 10px 2px; min-height: 44px; font-size: 13px; font-weight: 500; position: relative; z-index: 1; }
 .seg button.on { background: var(--pc-surface-3); box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
 
-.warnb { display: none; margin: 10px 16px 0; padding: 11px 14px; border-radius: 12px; background: rgba(255, 105, 97, .16); font-size: 13px; line-height: 1.5; color: #ff9b93; }
-.warnb.on { display: block; }
+.warnb { margin: 10px 16px 0; padding: 11px 14px; border-radius: 12px; background: rgba(255, 105, 97, .16); font-size: 13px; line-height: 1.5; color: #ff9b93; }
 
 /* tab bar */
 /* Nav kapsul liquid glass: kapsul tab + tombol Input bulat, turun saat scroll ke bawah. */
@@ -161,7 +159,7 @@ input[type="checkbox"] { width: auto; }
 #shHead { display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 10px; touch-action: none; min-height: 44px; }
 #shHead b { font-size: 17px; font-weight: 600; text-align: center; flex: 1; }
 #shClose { background: var(--pc-surface-2); color: var(--pc-primary); border: 0; border-radius: 99px; padding: 6px 14px; font-size: 15px; font-weight: 600; min-height: 32px; }
-#shHead span { width: 64px; }
+#shHead > span { width: 64px; }
 #shBody { overflow-y: auto; flex: 1; padding: 0 0 calc(30px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--pc-bg); }
 #shBody .hero { background: var(--pc-surface-1); }
 .pn { display: flex; gap: 10px; margin: 14px 16px 0; }
@@ -202,11 +200,15 @@ input[type="checkbox"] { width: auto; }
 .avmenu .c svg { width: 100%; height: 100%; }
 .avmenu b { display: block; font-size: 15px; font-weight: 600; }
 .avmenu small { color: var(--pc-text-2); font-size: 12px; }
-.avmenu .ck { margin-left: auto; color: var(--pc-primary); font-size: 19px; }
+.avmenu .ck { margin-left: auto; color: var(--pc-primary); width: 20px; height: 20px; flex: none; }
 
 /* tarik untuk refresh */
-#ptr { height: 0; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; color: var(--pc-text-2); font-size: 13px; transition: height .2s; }
+#ptr { height: 0; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; color: var(--pc-text-2); font-size: 13px; transition: height .3s var(--pc-ease); }
 #ptr.pull { transition: none; }
+.pt { display: inline-flex; align-items: center; padding-bottom: 12px; }
+.pt svg { flex: none; }
+.pta { width: 15px; height: 15px; margin-right: 7px; transition: rotate .3s var(--mo-spring); }
+.pta.go { rotate: 180deg; }
 
 /* grafik: jenis + satuan di atas, angka besar, grafik, rentang waktu di bawah */
 .pad.ck { display: flex; flex-direction: column; gap: 12px; }
@@ -226,7 +228,7 @@ input[type="checkbox"] { width: auto; }
 /* segmented dengan thumb bergeser */
 .sg { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); background: var(--pc-surface-2); border-radius: 10px; padding: 2px; }
 .sg-thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n)); border-radius: 8px; background: var(--pc-surface-3); box-shadow: 0 1px 3px rgba(0, 0, 0, .45); transform: translateX(calc(var(--i) * 100%)); transition: transform .25s var(--pc-ease); }
-.sg button { position: relative; z-index: 1; background: transparent; border: 0; min-height: 44px; padding: 0 4px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--pc-text-2); transition: color .2s; white-space: nowrap; }
+.sg button { position: relative; z-index: 1; background: transparent; border: 0; min-height: 44px; padding: 0 4px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--pc-text-2); transition: color .2s, scale .18s var(--mo-out); white-space: nowrap; }
 .sg button[aria-pressed="true"] { color: var(--pc-text); font-weight: 600; }
 .sg button:focus-visible { outline: 2px solid var(--pc-primary); outline-offset: 1px; }
 .sg.sm button { font-size: 13px; min-height: 40px; }
@@ -270,7 +272,7 @@ input[type="checkbox"] { width: auto; }
 .rk-cp.dn { background: rgba(255, 105, 97, .16); color: var(--pc-destructive); }
 .rk-gd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 0 16px; }
 .rk-gd .full { grid-column: 1 / -1; }
-.rk-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px; border-radius: 16px; background: var(--pc-surface-1); color: inherit; transition: background .15s; }
+.rk-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px; border-radius: 16px; background: var(--pc-surface-1); color: inherit; transition: background .15s, scale .18s var(--mo-out); }
 a.rk-t:active, button.rk-t:active { background: var(--pc-surface-2); }
 .rk-t small { display: flex; align-items: center; font-size: 12px; line-height: 16px; color: var(--pc-text-2); white-space: nowrap; }
 .rk-t small .chev { margin-left: auto; font-size: 15px; line-height: 12px; }
@@ -295,7 +297,7 @@ a.rk-t:active, button.rk-t:active { background: var(--pc-surface-2); }
 .rk-sec .n { padding: 0 6px; border-radius: 99px; background: var(--pc-surface-1); font-size: 11px; line-height: 16px; }
 
 /* Daftar rapat: satu kotak, baris 56px, angka di kanan, perubahan sebagai pil berwarna. */
-.rk-ls { margin: 0 16px; border-radius: 16px; background: var(--pc-surface-1); overflow: hidden; }
+.rk-ls { margin: 0 16px; border-radius: 16px; background: var(--pc-surface-1); overflow: hidden; overflow: clip; }
 .rk-ls > .rk-r + .rk-r, .rk-ls > .swrow + .swrow, .rk-ls > .rk-r + .swrow, .rk-ls > .swrow + .rk-r { box-shadow: inset 0 .5px 0 var(--pc-separator); }
 .rk-r { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px; background: var(--pc-surface-1); color: inherit; position: relative; }
 a.rk-r:active, button.rk-r:active, .rk-r[role="button"]:active { background: var(--pc-surface-2); }

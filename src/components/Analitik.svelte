@@ -1,13 +1,16 @@
 <script>
   // Analitik halaman posisi: fee posisi sendiri, grafik volume/fee pool (gaya Health) dan sorotan pola waktu.
   // Data pool per jam dari API data Meteora; semua pengelompokan waktu dalam WIB.
-  import { onMount } from "svelte";
-  import { fade, fly, slide } from "svelte/transition";
+  import { onMount, untrack } from "svelte";
+  import { fade } from "svelte/transition";
   import { st, getVolHist, getPosStats, getOhlcv, getBinLiq, money, curOk } from "../lib/store.svelte.js";
   import { simulate, liqSeries, fillGaps, rangePct } from "../lib/sim.js";
-  import { fmt } from "../lib/logic.js";
+  import { fmt, numFmt } from "../lib/logic.js";
   import { marquee } from "../lib/marquee.js";
+  import { blurIn, fold, late, rise } from "../lib/motion.js";
   import Pills from "./Pills.svelte";
+  import Roll from "./Roll.svelte";
+  import Swap from "./Swap.svelte";
 
   let { addr, info = null, hasPos = false, bins = null } = $props();
 
@@ -44,7 +47,7 @@
   });
 
   // ----- format -----
-  const cmp = (v, d) => new Intl.NumberFormat(curOk() ? "id-ID" : "en-US", { notation: "compact", maximumFractionDigits: d }).format(curOk() ? v * st.FX.idr : v);
+  const cmp = (v, d) => numFmt(curOk() ? "id-ID" : "en-US", { notation: "compact", maximumFractionDigits: d }).format(curOk() ? v * st.FX.idr : v);
   const usd = (v) => (curOk() ? "Rp " : "$") + cmp(v, v * (curOk() ? st.FX.idr : 1) < 100 ? 2 : 1);
   const axl = (v) => (v === 0 ? "0" : curOk() ? cmp(v, 1) : "$" + cmp(v, 1));
   const pct = (v) => fmt(v, v < 10 ? 2 : 1) + "%";
@@ -205,6 +208,12 @@
   const sg = (v) => (v >= 0 ? "+" : "-") + money(Math.abs(v));
   const lamaTxt = (h) => (h < 1 ? Math.round(h * 60) + " mnt" : umur(h * HR));
   const rp = $derived(info?.bin ? rangePct(nBin, side, info.bin) : null);
+  // Pilihan simulasi berganti: kotak hasilnya muncul lagi dari buram. Data baru dari server tidak memicunya.
+  let statEl = $state(null);
+  $effect(() => {
+    void side; void shape; void lama; void rebal; void nBin;
+    untrack(() => statEl && blurIn(statEl, 4, 320));
+  });
   const verdict = $derived(!sim ? null : sim.band?.[0] > 0 && sim.win >= 0.6 ? ["Layak", "var(--pc-success)"] : sim.netDay > 0 ? ["Untung-untungan", "var(--pc-warning)"] : ["Rugi vs hold", "var(--pc-destructive)"]);
 
   // Cek model ke posisi asli: perkiraan fee 24 jam terakhir posisimu dibanding fee/TVL 24 jam yang tercatat.
@@ -287,7 +296,7 @@
   {@const mx = Math.max(...items.map((x) => x[1])) || 1}
   <div class="cb">
     {#each items as [l, v, c]}
-      <div><span>{l}</span><b class="num">{usd(v)}</b><i style="width:{Math.max(2, (v / mx) * 100)}%;background:{c}"></i></div>
+      <div><span>{l}</span><b class="num">{usd(v)}</b><i class="mo-gx" style="width:{Math.max(2, (v / mx) * 100)}%;background:{c}"></i></div>
     {/each}
   </div>
 {/snippet}
@@ -298,13 +307,13 @@
     <i class="ra" style="color:{verdict ? verdict[1] : 'var(--pc-text-3)'}" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg></i>
     <span class="m">
       <b>Simulasi LP</b>
-      <small><span class:sk={!verdict && !simWhy} style:color={verdict?.[1]}>{verdict ? verdict[0] : simWhy ? "Belum bisa dihitung" : "Memuat simulasi"}</span> · {nBin} bin</small>
+      <small><span class:sk={!verdict && !simWhy} style:color={verdict?.[1]}><Swap text={verdict ? verdict[0] : simWhy ? "Belum bisa dihitung" : "Memuat simulasi"} /></span> · {nBin} bin</small>
     </span>
-    <span class="v num"><span class="rk-pill {sim ? (sim.netDay >= 0 ? 'up' : 'dn') : ''}" class:sk={!sim && !simWhy}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : simWhy ? "--" : "+$0.00"}</span><small>per hari</small></span>
+    <span class="v num"><span class="rk-pill {sim ? (sim.netDay >= 0 ? 'up' : 'dn') : ''}" class:sk={!sim && !simWhy}><Roll pop value={sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : simWhy ? "--" : "+$0.00"} /></span><small>per hari</small></span>
     <span class="chev" class:open={simOpen} aria-hidden="true">›</span>
   </button>
   {#if simOpen}
-    <div class="pad sb" id="sim-body" transition:slide={{ duration: 260 }}>
+    <div class="pad sb" id="sim-body" data-mo transition:fold>
       <label class="amt"><span>Setoran</span><i>{curOk() ? "Rp" : "$"}</i>
         <input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Jumlah setoran" style:width="{Math.max(1, String(amt).length) + 0.6}ch" bind:value={amt} onfocus={(e) => e.currentTarget.select()} /></label>
       <div class="bins">
@@ -324,14 +333,14 @@
 
       <!-- Pesan menimpa area hasil yang tetap dirender tersembunyi, supaya tinggi kartu tidak berubah. -->
       <div class="res" class:off={simWhy}>
-      {#if simWhy}<p class="why" aria-live="polite">{simWhy}</p>{/if}
+      {#if simWhy}<p class="why mo-pop" aria-live="polite">{simWhy}</p>{/if}
       <div class="hd" aria-live="polite">
         <span class="lb">Hasil bersih per hari</span>
-        <b class="num" class:sk={!sim} style:color={sim ? (sim.netDay >= 0 ? "var(--pc-success)" : "var(--pc-destructive)") : null}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : "+$00.00"}</b>
+        <b class="num" class:sk={!sim} style:color={sim ? (sim.netDay >= 0 ? "var(--pc-success)" : "var(--pc-destructive)") : null}><Roll pop value={sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : "+$00.00"} /></b>
         <span class="dt" class:sk={!sim}>{sim ? (sim.band ? "kisaran " + sg(sim.band[0]) + " s/d " + sg(sim.band[1]) : "datanya belum cukup buat kisaran") : "kisaran +$00.00 s/d +$00.00"}</span>
         <span class="dt" class:sk={!sim}>{sim ? "menang dari hold di " + fmt(sim.win * 100, 0) + "% percobaan" : "menang dari hold di 00% percobaan"}</span>
       </div>
-      <div class="st">
+      <div class="st" bind:this={statEl}>
         <div><span>Fee</span><b class="num" class:sk={!sim} use:marquee>{sim ? money(sim.feeDay) : "$00.00"}</b><small>per hari</small></div>
         <div><span>Rugi harga vs hold</span><b class="num" class:sk={!sim} use:marquee>{sim ? (sim.ilDay < 0 ? "-" : "+") + money(Math.abs(sim.ilDay)) : "-$00.00"}</b><small>per hari</small></div>
         <div><span>Waktu dalam range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.inRange * 100, 0) + "%" : "00%"}</b><small class:sk={!sim}>{sim ? (sim.exited >= 0.1 && sim.exitMed ? "keluar ±" + lamaTxt(sim.exitMed) : "jarang keluar") : "keluar ±0 jam"}</small></div>
@@ -349,30 +358,30 @@
 </div>
 
 <div class="rk-sec"><span>Aktivitas pool</span></div>
-<div class="rk-gd"><div class="rk-t full ck">
+<div class="rk-gd" data-mo use:late><div class="rk-t full ck">
   <Pills label="Metrik" items={MET} value={met} onpick={(v) => { sel = null; metPick = v; }} />
 
   {#if geo}
     <div class="hd" aria-live="polite">
-      <span class="lb">{sb ? MET_L[met] : "Total · " + MET_L[met]}</span>
-      <b class="num">{usd(sb ? sb.v : total)}</b>
-      <span class="dt">{sb ? selWhen : span}</span>
+      <span class="lb"><Swap still={!!sb} text={sb ? MET_L[met] : "Total · " + MET_L[met]} /></span>
+      <b class="num"><Roll pop still={!!sb} value={usd(sb ? sb.v : total)} /></b>
+      <span class="dt"><Swap still={!!sb} text={sb ? selWhen : span} /></span>
     </div>
     <div class="plot" bind:clientWidth={cw}>
       <svg width={cw} height={CH + XB} role="img" aria-label="{MET_L[met]} {span}, total {usd(total)}" bind:this={plotEl} style="touch-action:pan-y"
         onpointerdown={pickBar} onpointermove={pickBar} onpointerleave={leave} onpointerup={lift} onpointercancel={lift}>
         {#each geo.ticks as v}
-          <line x1="0" x2={geo.pw} y1={geo.y(v)} y2={geo.y(v)} stroke="#38383A" stroke-width="1" stroke-dasharray={v ? "2 3" : null} />
+          <line class="mo-gx" x1="0" x2={geo.pw} y1={geo.y(v)} y2={geo.y(v)} stroke="#38383A" stroke-width="1" stroke-dasharray={v ? "2 3" : null} />
           <text x={geo.pw + 6} y={geo.y(v) + 4} class="ax">{axl(v)}</text>
         {/each}
-        {#each bars as b, i}
+        {#key met + range}{#each bars as b, i}
           {@const h = Math.max(b.v > 0 || b.now ? 2 : 0, CH - geo.y(b.v))}
-          <rect x={i * geo.slot + (geo.slot - geo.bw) / 2} y={CH - h} width={geo.bw} height={h} rx={Math.min(4, geo.bw / 2)} fill={col}
+          <rect class="ab mo-gy" style:--b={i / geo.n} x={i * geo.slot + (geo.slot - geo.bw) / 2} y={CH - h} width={geo.bw} height={h} rx={Math.min(4, geo.bw / 2)} fill={col}
             opacity={sel == null ? (b.now ? 0.45 : 1) : sel === i ? 1 : 0.3} />
           {#if geo.xl[i]}<text x={i * geo.slot + geo.slot / 2} y={CH + 16} class="ax" text-anchor="middle">{geo.xl[i]}</text>{/if}
-        {/each}
+        {/each}{/key}
         {#if sel != null}
-          <line x1={sel * geo.slot + geo.slot / 2} x2={sel * geo.slot + geo.slot / 2} y1="0" y2={CH} stroke="#A1A1A6" stroke-width="1" />
+          <line class="mo-glide mo-fade" style:transform="translateX({sel * geo.slot + geo.slot / 2}px)" x1="0" x2="0" y1="0" y2={CH} stroke="#A1A1A6" stroke-width="1" />
         {/if}
       </svg>
     </div>
@@ -387,7 +396,7 @@
 
 {#if hl}
   <div class="rk-sec"><span>Sorotan</span></div>
-  <div class="rk-gd">
+  <div class="rk-gd" data-mo="pop" use:late>
     <button type="button" class="rk-t full" onclick={() => { cell = null; sheet = true; }}>
       <small>Jam ramai<span class="chev" aria-hidden="true">›</span></small>
       <b class="num">{hovH != null ? jam(hovH) + "–" + jam(hovH + 1) : jam(hl.pk) + "–" + jam(hl.pk + 3)} WIB</b>
@@ -396,7 +405,7 @@
         onpointermove={(e) => { if (e.pointerType === "mouse") hovH = idxAt(e, 24); }} onpointerleave={() => (hovH = null)}>
         {#each hl.hours as v, h}
           {@const bh = Math.max(1.5, (v / hl.hMax) * 42)}
-          <rect x={h * 10 + 1.5} y={44 - bh} width="7" height={bh} rx="1.5" fill={hovH != null ? (hovH === h ? col : "#48484A") : inWin(h) ? col : "#48484A"} />
+          <rect class="mo-gy" style:--b={h / 24} x={h * 10 + 1.5} y={44 - bh} width="7" height={bh} rx="1.5" fill={hovH != null ? (hovH === h ? col : "#48484A") : inWin(h) ? col : "#48484A"} />
         {/each}
         <rect x="0" y="0" width="240" height="44" fill="transparent" />
       </svg>
@@ -431,7 +440,7 @@
         <div class="wk" role="presentation" onpointerdown={(e) => (hovD = idxAt(e, 7))} onpointermove={(e) => { if (e.pointerType === "mouse" || e.buttons) hovD = idxAt(e, 7); }}
           onpointerleave={(e) => { if (e.pointerType === "mouse") hovD = null; }}>
           {#each hl.dows as v, d}
-            <div><i style="height:{Math.max(3, (v / hl.dMax) * 40)}px;background:{(hovD ?? hl.bd) === d ? col : '#48484A'}"></i><span>{HARI[d]}</span></div>
+            <div><i class="mo-gy" style="--b:{d / 7};height:{Math.max(3, (v / hl.dMax) * 40)}px;background:{(hovD ?? hl.bd) === d ? col : '#48484A'}"></i><span>{HARI[d]}</span></div>
           {/each}
         </div>
       </div>
@@ -442,7 +451,7 @@
 <!-- Statistik posisi di bawah: datanya datang belakangan, jadi tidak menggeser bagian di atasnya. -->
 {#if hasPos}
   <div class="rk-sec"><span>Posisi kamu</span><b class="num {pos && poolFpt && pos.fpt > 0 ? (pos.fpt >= poolFpt ? 'up' : 'dn') : ''}"><span class:sk={!pos}>{pos && poolFpt && pos.fpt > 0 ? fmt(pos.fpt / poolFpt, 1) + "× pool" : pos ? "" : "0.0× pool"}</span></b></div>
-  <div class="rk-gd" aria-busy={!pos}>
+  <div class="rk-gd" data-mo="side" aria-busy={!pos} use:late>
     <div class="rk-t"><small>Fee terkumpul</small><b class="num"><span class:sk={!pos}>{pos ? money(pos.fee) : "$00.00"}</span></b><em class="num"><span class:sk={!pos}>{pos ? fmt(pos.feeSol, 4) : "0.0000"} SOL</span></em></div>
     <div class="rk-t"><small>Per hari</small><b class="num"><span class:sk={!pos}>{pos ? money(pos.fee / Math.max(age / DAY, 1 / 24)) : "$00.00"}</span></b><em><span class:sk={!pos}>selama {pos ? umur(age) : "0 hari"}</span></em></div>
     <div class="rk-t"><small>Fee/TVL 24 jam</small><b class="num"><span class:sk={!pos}>{pos ? pct(pos.fpt) : "0.00%"}</span></b><em class="num">{pos && poolFpt ? "pool " + pct(poolFpt) : "\u00a0"}</em></div>
@@ -452,13 +461,13 @@
 
 {#if sheet && hl}
   <div class="scrim" transition:fade={{ duration: 200 }} onclick={() => (sheet = false)} aria-hidden="true"></div>
-  <div class="sh" role="dialog" aria-modal="true" aria-label="Hari dan jam" transition:fly={{ y: 500, duration: 320 }}>
+  <div class="sh" role="dialog" aria-modal="true" aria-label="Hari dan jam" in:rise out:rise={{ duration: 240 }}>
     <div class="shh"><span></span><b>Hari × jam</b><button type="button" onclick={() => (sheet = false)}>Selesai</button></div>
     <div class="shb">
       <div class="hd">
         <span class="lb">{MET_L[met]} · median per jam</span>
-        {#if cell}<b class="num">{cell.v == null ? "--" : usd(cell.v)}</b><span class="dt">{HARI_L[cell.d]}, {jam(cell.h)}–{jam(cell.h + 1)} WIB</span>
-        {:else if hl.gBest}<b class="num">{usd(hl.gMax)}</b><span class="dt">Tersibuk: {HARI_L[hl.gBest.d]}, {jam(hl.gBest.h)} WIB</span>{/if}
+        {#if cell}<b class="num mo-fade">{cell.v == null ? "--" : usd(cell.v)}</b><span class="dt">{HARI_L[cell.d]}, {jam(cell.h)}–{jam(cell.h + 1)} WIB</span>
+        {:else if hl.gBest}<b class="num"><Roll pop value={usd(hl.gMax)} /></b><span class="dt">Tersibuk: {HARI_L[hl.gBest.d]}, {jam(hl.gBest.h)} WIB</span>{/if}
       </div>
       <div class="hm">
         <div class="hy">{#each HARI as d}<span>{d}</span>{/each}</div>
@@ -466,8 +475,8 @@
           onpointerdown={pickCell} onpointermove={(e) => { if (e.pointerType === "mouse" || e.buttons) pickCell(e); }}>
           {#each hl.grid as r, d}
             {#each r as v, h}
-              <i class:on={cell && cell.d === d && cell.h === h}
-                style="background:{v == null ? 'var(--pc-surface-2)' : col};opacity:{v == null ? 0.6 : 0.12 + 0.88 * Math.max(0, Math.min(1, (v - hl.gLo) / (hl.gCap - hl.gLo || 1)))}"></i>
+              <i class="mo-cell" class:on={cell && cell.d === d && cell.h === h}
+                style="--b:{(d + h) / 30};background:{v == null ? 'var(--pc-surface-2)' : col};opacity:{v == null ? 0.6 : 0.12 + 0.88 * Math.max(0, Math.min(1, (v - hl.gLo) / (hl.gCap - hl.gLo || 1)))}"></i>
             {/each}
           {/each}
         </div>
@@ -492,7 +501,7 @@
   .sim .st > div { padding: 10px 12px; border-radius: 12px; background: var(--pc-surface-2); }
   .sim .st { gap: 8px; }
   .sim .st b { font-size: 19px; }
-  .chev { display: inline-block; transition: transform .25s var(--pc-ease); }
+  .chev { display: inline-block; transition: transform .3s var(--mo-spring), translate .25s var(--mo-out); }
   .chev.open { transform: rotate(90deg); }
   .sb { display: flex; flex-direction: column; gap: 14px; box-shadow: inset 0 .5px 0 var(--pc-separator); }
   .amt, .bins { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 10px; background: var(--pc-surface-2); }
@@ -524,6 +533,7 @@
   .hd b { font-size: 30px; line-height: 36px; height: 36px; margin: 0; overflow: visible; font-weight: 700; letter-spacing: -.6px; }
   .hd .dt { white-space: nowrap; font-size: 13px; color: var(--pc-text-2); }
   .plot { width: 100%; }
+  .ab { transition: opacity .15s; }
   .plot svg { display: block; cursor: crosshair; user-select: none; -webkit-user-select: none; }
   .plot :global(.ax) { font-size: 11px; fill: var(--pc-text-3); font-variant-numeric: tabular-nums; }
   .fail { display: grid; place-items: center; min-height: 120px; }
@@ -540,7 +550,7 @@
   .cb i { grid-column: 1 / -1; height: 6px; border-radius: 3px; }
   .wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; margin-top: 8px; }
   .wk div { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-  .wk i { width: 100%; max-width: 26px; border-radius: 4px; }
+  .wk i { width: 100%; max-width: 26px; border-radius: 4px; transition: background-color .2s; }
   .wk span { font-size: 11px; color: var(--pc-text-3); }
 
   /* sheet heatmap */

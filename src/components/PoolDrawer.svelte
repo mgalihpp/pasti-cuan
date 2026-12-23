@@ -51,9 +51,9 @@
 {/if}
 
 <div class="scrim" class:on={open} onclick={hide} aria-hidden="true"></div>
-<div class="dr" class:on={open} class:drag={dragging} style:--dy="{drag}px" bind:this={drEl} inert={!open} role="dialog" aria-modal="true" aria-label="Cari pool">
+<div class="dr mo-gate" class:on={open} class:drag={dragging} style:--dy="{drag}px" bind:this={drEl} inert={!open} role="dialog" aria-modal="true" aria-label="Cari pool">
   <div class="grab" onpointerdown={gDown} onpointermove={gMove} onpointerup={gUp} onpointercancel={gUp} aria-hidden="true"><i></i></div>
-  <div class="body">
+  <div class="body" data-mo>
     <PoolSearch bind:this={ps} alwaysCancel oncancel={hide}>
       {#snippet idle()}
         {#if st.recent.length}

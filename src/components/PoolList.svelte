@@ -24,11 +24,11 @@
 <div class="bx">
   {#if mlab}<div class="hd" aria-hidden="true"><span>Pool · TVL</span><span>{mlab}</span></div>{/if}
   {#if rows == null}
-    <ul class="ls" aria-busy="true">
+    <ul class="ls mo-fade" aria-busy="true">
       {#each { length: n } as _}<li><div class="it"><span class="tk sk-box"></span><span class="nm"><b><span class="sk">TOKEN/SOL</span></b><small><span class="sk">Bin 100 · $00K</span></small></span>{#if mlab}<span class="mt num"><span class="sk" class:rk-pill={kind === "top"}>$00.0K</span></span>{/if}</div></li>{/each}
     </ul>
   {:else}
-    <ul class="ls" id={idBase ? idBase + "list" : null} role={idBase ? "listbox" : null} aria-label={label}>
+    <ul class="ls" data-mo="rows" id={idBase ? idBase + "list" : null} role={idBase ? "listbox" : null} aria-label={label}>
       {#each rows as p, i (p.addr)}
         <li id={idBase ? idBase + i : null} role={idBase ? "option" : null} aria-selected={idBase ? act === i : null}>
           <button type="button" class="it" tabindex={idBase ? -1 : 0} onclick={() => pick(p)} onpointerenter={(e) => onhover && e.pointerType === "mouse" && onhover(i)}>
@@ -43,7 +43,7 @@
 </div>
 
 <style>
-  .bx { margin: 0 16px; border-radius: 16px; background: var(--pc-surface-1); overflow: hidden; }
+  .bx { margin: 0 16px; border-radius: 16px; background: var(--pc-surface-1); overflow: hidden; overflow: clip; }
   .hd { display: flex; justify-content: space-between; padding: 10px 12px 2px; font-size: 11px; line-height: 14px; color: var(--pc-text-3); }
   .ls { list-style: none; margin: 0; padding: 0; }
   .ls li + li { box-shadow: inset 0 .5px 0 var(--pc-separator); }

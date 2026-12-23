@@ -15,7 +15,7 @@ export function marquee(el) {
   tr.append(inn, cp);
   el.append(tr);
 
-  let last = "";
+  let last = "off"; // teks yang muat tidak menyentuh DOM sama sekali
   const fit = () => {
     // Elemen tersembunyi (display:none) lebarnya 0: jangan diukur, tunggu ResizeObserver saat muncul.
     if (!el.getClientRects().length) return;

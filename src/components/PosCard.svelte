@@ -89,7 +89,7 @@
 {/snippet}
 
 <svelte:element this={link ? "a" : "div"} class="pc" href={link} aria-label={link ? q.x + "/" + q.y + ", buka grafik" : null} aria-busy={pend || null}>
-  <div class="hd">
+  <div class="hd" data-mo="rows">
     {#if sk}
       <span class="tk sk-box" aria-hidden="true"></span>
       <b class="pair"><span class="sk">TOKEN/SOL</span></b>
@@ -105,7 +105,7 @@
     {#if has && minP != null}{@render price(minP)} – {@render price(maxP)}<span class="mut">&nbsp;·&nbsp;{nBin} bin&nbsp;·&nbsp;step {step}</span>{:else if pend}<span class="sk">0.0000 – 0.0000 · 00 bin · step 00</span>{:else}&nbsp;{/if}
   </div>
 
-  <div class="st3">
+  <div class="st3" data-mo>
     {#if sk}
       <div><small>Likuiditas</small><b class="num"><span class="sk">0.000 SOL</span></b></div>
       <div><small>PnL</small><b class="num"><span class="sk">+0.000</span></b><em class="num"><span class="sk">+0.00%</span></em></div>
@@ -133,9 +133,9 @@
     <div class="ch" aria-hidden="true"><div class="bars sk-box"></div></div>
     <div class="ax num" aria-hidden="true"><span class="sk">−00%</span><span class="lg sk">TOKEN SOL</span><span class="sk">+00%</span></div>
   {:else if tok}
-    <div class="tks">
+    <div class="tks" data-mo="rows">
       {#if xShare != null}
-        <div class="tb" role="img" aria-label="{q.x} {fmt(xShare, 0)}%, {q.y} {fmt(100 - xShare, 0)}%"><i class="tx" style="width:{xShare}%"></i><i class="ty"></i></div>
+        <div class="tb" role="img" aria-label="{q.x} {fmt(xShare, 0)}%, {q.y} {fmt(100 - xShare, 0)}%"><i class="tx mo-gx" style="width:{xShare}%"></i><i class="ty mo-gx"></i></div>
       {/if}
       <div class="tr th"><span>Token</span><span>Jumlah</span><span>Fee</span></div>
       {#each [["x", "tx", tok.x, tok.xs, tok.fx, xShare], ["y", "ty", tok.y, tok.ys, tok.fy, xShare == null ? null : 100 - xShare]] as [k, c, a, as, f, sh]}
@@ -151,10 +151,10 @@
   {#if has}
     <div class="ch" role="img" aria-label="Sebaran {nBin} bin, harga pool {out ? (out < 0 ? 'di bawah' : 'di atas') + ' range' : 'di dalam range'}">
       {#if act != null && hPx != null}
-        <span class="tip num" class:off={out && !hc} style="left:{hPos}%">{@render price(hPx)}{#if hc}<small>{hAct ? "aktif" : sg(pctOf(hc.s))}{#if hc.v > 0} · {fmt(hc.v, 3)} SOL{/if}</small>{/if}</span>
+        <span class="tipx mo-glide" style:transform="translateX({hPos}%)"><span class="tip num" class:off={out && !hc}>{@render price(hPx)}{#if hc}<small>{hAct ? "aktif" : sg(pctOf(hc.s))}{#if hc.v > 0} · {fmt(hc.v, 3)} SOL{/if}</small>{/if}</span></span>
       {/if}
       <div class="bars" bind:this={barsEl} style="--n:{ncol};--gap:{ncol > 24 ? 1 : ncol > 10 ? 2 : 3}px" style:touch-action="pan-y" onpointerdown={pick} onpointermove={pick} onpointerleave={onLeave} onpointerup={onUp} onpointercancel={onUp}>
-        {#each cols as c, i}<span class="cb {c.kind}" class:dim={hv != null && hv !== i} style:--ys={c.kind === "mix" ? c.ys + "%" : null} style:height={hOf(c) + "%"}></span>{/each}
+        {#each cols as c, i}<span class="cb mo-gy {c.kind}" style:--b={i / ncol} class:dim={hv != null && hv !== i} style:--ys={c.kind === "mix" ? c.ys + "%" : null} style:height={hOf(c) + "%"}></span>{/each}
         {#if actPos != null}<b class="mk" class:off={out} style="left:{actPos}%"></b>{/if}
       </div>
     </div>
@@ -163,7 +163,7 @@
 </svelte:element>
 
 <style>
-  .pc { --tx: #6A4FE8; --ty: #46A9D6; display: block; background: var(--pc-surface-1); border-radius: 16px; padding: 14px 14px 12px; margin: 0 16px; color: inherit; -webkit-tap-highlight-color: transparent; transition: background .15s; }
+  .pc { --tx: #6A4FE8; --ty: #46A9D6; display: block; background: var(--pc-surface-1); border-radius: 16px; padding: 14px 14px 12px; margin: 0 16px; color: inherit; -webkit-tap-highlight-color: transparent; transition: background .15s, scale .18s var(--mo-out); }
   .pc + :global(.pc) { margin-top: 10px; }
   a.pc:active { background: var(--pc-surface-2); }
 
@@ -175,6 +175,7 @@
   .pair { font-size: 16px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .st { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 99px; background: rgba(48, 209, 88, .14); color: #7ee79a; white-space: nowrap; }
   .st i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .st:not(.off) i { animation: p 2s infinite; }
   .st.off { background: rgba(255, 159, 10, .16); color: #ffb340; }
   .go { flex: none; width: 16px; height: 16px; color: var(--pc-text-3); }
   .hd > .pair + .go { margin-left: auto; }
@@ -192,8 +193,10 @@
   .st3 b :global(svg.ic) { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; }
   .st3 em { display: block; font-style: normal; font-size: 11px; font-weight: 500; margin-top: 1px; }
 
-  .ch { position: relative; padding-top: 24px; margin-top: 10px; }
-  .tip { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: #fff; color: #000; white-space: nowrap; pointer-events: none; }
+  .ch { position: relative; padding-top: 24px; margin-top: 10px; overflow: hidden; }
+  /* Selebar grafik supaya geserannya cukup dengan transform persen. */
+  .tipx { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; }
+  .tip { position: absolute; top: 0; left: 0; transform: translateX(-50%); animation: mo-pop .4s var(--mo-spring) .55s backwards; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: #fff; color: #000; white-space: nowrap; pointer-events: none; }
   .tip.off { background: var(--pc-warning); }
   .bars { position: relative; height: 84px; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: 100%; align-items: end; gap: var(--gap); border-bottom: 1px solid var(--pc-surface-3); }
   .cb { align-self: end; border-radius: 3px 3px 0 0; background: rgba(255, 255, 255, .04); transition: height .4s var(--pc-ease); }
@@ -204,7 +207,7 @@
   .cb.base, .lg i.tx { background: var(--tx); }
   .cb.quote, .lg i.ty { background: var(--ty); }
   .cb.mix { background: linear-gradient(180deg, var(--ty) 0 var(--ys, 50%), var(--tx) var(--ys, 50%) 100%); transition: background .4s; }
-  .mk { position: absolute; top: -6px; bottom: -1px; width: 2px; margin-left: -1px; background: #fff; border-radius: 1px; }
+  .mk { position: absolute; top: -6px; bottom: -1px; width: 2px; margin-left: -1px; background: #fff; border-radius: 1px; transform-origin: 50% 100%; animation: mo-gy .45s var(--mo-out) .45s backwards; }
   .mk.off { background: var(--pc-warning); }
 
   .ax { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--pc-text-3); margin-top: 6px; }
@@ -216,7 +219,7 @@
   .tb { display: flex; height: 6px; border-radius: 99px; overflow: hidden; gap: 2px; margin-bottom: 8px; background: var(--pc-surface-2); }
   .tb i { display: block; height: 100%; }
   .tb i.tx { background: var(--tx); }
-  .tb i.ty { flex: 1; background: var(--ty); }
+  .tb i.ty { flex: 1; background: var(--ty); transform-origin: 100% 50%; }
   .tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, .85fr); gap: 8px; align-items: center; padding: 7px 0; }
   .tr + .tr { border-top: .5px solid var(--pc-separator); }
   .tr.th { padding: 0 0 4px; font-size: 11px; color: var(--pc-text-3); }

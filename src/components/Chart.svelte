@@ -10,6 +10,8 @@
   let { h = 214, lite = false } = $props();
   import Pills from "./Pills.svelte";
   import ExtremaMarkers from "./ExtremaMarkers.svelte";
+  import Roll from "./Roll.svelte";
+  import Swap from "./Swap.svelte";
 
   // Pilihan: jenis (Saldo | PnL | Banding) + satuan (uang | SOL) -> mode usd | pnlT | pnlS | sol | cmp
   let kind = $state("saldo");
@@ -64,6 +66,9 @@
   const dotCol = (i) => (series.pv[i] >= 0 ? UP : DN);
 
   function pick(fn) { hi = null; fn(); }
+  // Garis digambar ulang hanya saat pilihannya berganti, bukan tiap data baru masuk.
+  const drawKey = $derived(mode + range);
+  const still = $derived(hi != null);
 
   // ----- geometri grafik -----
   // svelte-ignore state_referenced_locally
@@ -163,13 +168,13 @@
   <div class="ck-head" class:compact-head={lite} class:compare-head={head.cmp}>
     {#if head.cmp}
       <div class="ck-big two num">
-        <span><i style="background:{CU}"></i>{curName()} <span class={cl(head.a)}>{pc(head.a)}</span></span>
-        <span><i style="background:{CS}"></i>SOL <span class={cl(head.b)}>{pc(head.b)}</span></span>
+        <span><i style="background:{CU}"></i>{curName()} <span class={cl(head.a)}><Roll pop {still} value={pc(head.a)} /></span></span>
+        <span><i style="background:{CS}"></i>SOL <span class={cl(head.b)}><Roll pop {still} value={pc(head.b)} /></span></span>
       </div>
-      <div class="ck-sub num"><span class="ck-chip {cl(head.g)}">{head.g >= 0 ? curName() : "SOL"} unggul {fmt(Math.abs(head.g), 1)} poin</span><span>{whenTxt}</span></div>
+      <div class="ck-sub num"><span class="ck-chip {cl(head.g)}"><Swap {still} text="{head.g >= 0 ? curName() : 'SOL'} unggul {fmt(Math.abs(head.g), 1)} poin" /></span><span><Swap {still} text={whenTxt} /></span></div>
     {:else}
-      <div class="ck-big num {head.colorBig}">{head.big}</div>
-      <div class="ck-sub num"><span class="ck-chip {cl(head.dl)}">{head.chg}</span><span>{whenTxt}</span></div>
+      <div class="ck-big num {head.colorBig}"><Roll pop {still} value={head.big} /></div>
+      <div class="ck-sub num"><span class="ck-chip {cl(head.dl)}"><Roll pop {still} value={head.chg} /></span><span><Swap {still} text={whenTxt} /></span></div>
     {/if}
   </div>
 
@@ -177,13 +182,16 @@
     {#if mode === "cmp" && cmp}
       <line x1={PAD} x2={W - PAD} y1={cmp.y(0)} y2={cmp.y(0)} stroke="#38383A" stroke-dasharray="4 4" />
       <text x={PAD} y={cmp.y(0) - 5} fill={AX} font-size="10.5">0%</text>
-      <path d={cmp.pa} fill="none" stroke={CU} stroke-width="2.2" stroke-linejoin="round" />
-      <path d={cmp.pb} fill="none" stroke={CS} stroke-width="2.2" stroke-linejoin="round" />
-      {#if hi != null}<line x1={x(hi)} x2={x(hi)} y1={TOP - 10} y2={H - BOT} stroke={AX} stroke-dasharray="3 3" />{/if}
-      <circle r="4.5" fill={CU} stroke="#000" stroke-width="2" cx={x(cur)} cy={cmp.y(cmp.A[cur])} />
-      <circle r="4.5" fill={CS} stroke="#000" stroke-width="2" cx={x(cur)} cy={cmp.y(cmp.B[cur])} />
+      {#key drawKey}
+        <path class="mo-draw" pathLength="1" d={cmp.pa} fill="none" stroke={CU} stroke-width="2.2" stroke-linejoin="round" />
+        <path class="mo-draw" pathLength="1" style="animation-delay:.15s" d={cmp.pb} fill="none" stroke={CS} stroke-width="2.2" stroke-linejoin="round" />
+      {/key}
+      {#if hi != null}<line class="mo-glide mo-fade" style:transform="translateX({x(hi)}px)" x1="0" x2="0" y1={TOP - 10} y2={H - BOT} stroke={AX} stroke-dasharray="3 3" />{/if}
+      {#each [[CU, cmp.A], [CS, cmp.B]] as [c, a]}
+        <g class="mo-glide" style:transform="translate({x(cur)}px, {cmp.y(a[cur])}px)"><circle class="mo-pop" style="--wait:.7s" r="4.5" fill={c} stroke="#000" stroke-width="2" /></g>
+      {/each}
     {:else if series}
-      {#each [series.mx, (series.mx + series.mn) / 2, series.mn] as g}<line x1={PAD} x2={W - PAD} y1={series.y(g)} y2={series.y(g)} stroke={GRID} stroke-width="1" />{/each}
+      {#each [series.mx, (series.mx + series.mn) / 2, series.mn] as g, i}<line class="mo-gx" style:--b={i / 3} x1={PAD} x2={W - PAD} y1={series.y(g)} y2={series.y(g)} stroke={GRID} stroke-width="1" />{/each}
       <defs>
         <clipPath id="up-{uid}">{#each series.up as [rx, ry, rw, rh]}<rect x={rx} y={ry} width={rw} height={rh} />{/each}</clipPath>
         <clipPath id="dn-{uid}">{#each series.dn as [rx, ry, rw, rh]}<rect x={rx} y={ry} width={rw} height={rh} />{/each}</clipPath>
@@ -194,18 +202,21 @@
           <stop offset="0" stop-color={DN} stop-opacity=".32" /><stop offset="1" stop-color={DN} stop-opacity=".03" />
         </linearGradient>
       </defs>
-      <path d={series.fill} fill="url(#gu-{uid})" clip-path="url(#up-{uid})" />
-      <path d={series.fill} fill="url(#gd-{uid})" clip-path="url(#dn-{uid})" />
+      {#key drawKey}
+        <path class="mo-area" d={series.fill} fill="url(#gu-{uid})" clip-path="url(#up-{uid})" />
+        <path class="mo-area" d={series.fill} fill="url(#gd-{uid})" clip-path="url(#dn-{uid})" />
+      {/key}
       {#if series.zero}<line x1={PAD} x2={W - PAD} y1={series.y0} y2={series.y0} stroke="#48484A" stroke-dasharray="4 4" />{/if}
-      <path d={series.d} fill="none" stroke={UP} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#up-{uid})" />
-      <path d={series.d} fill="none" stroke={DN} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#dn-{uid})" />
-      <ExtremaMarkers high={series.lbl(series.mx)} low={series.lbl(series.mn)} highX={x(series.pts.indexOf(series.mx))} highY={series.y(series.mx)} lowX={x(series.pts.indexOf(series.mn))} lowY={series.y(series.mn)} width={W} bottom={H - BOT} />
-      {#if hi != null}
-        <line x1={x(hi)} x2={x(hi)} y1={TOP - 10} y2={H - BOT} stroke={AX} stroke-dasharray="3 3" />
-      {:else}
-        <circle r="9" fill={dotCol(cur)} opacity=".22" cx={x(cur)} cy={series.y(series.pts[cur])} />
-      {/if}
-      <circle r="5" fill={dotCol(cur)} stroke="#000" stroke-width="2" cx={x(cur)} cy={series.y(series.pts[cur])} />
+      {#key drawKey}
+        <path class="mo-draw" pathLength="1" d={series.d} fill="none" stroke={UP} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#up-{uid})" />
+        <path class="mo-draw" pathLength="1" d={series.d} fill="none" stroke={DN} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#dn-{uid})" />
+        <ExtremaMarkers high={series.lbl(series.mx)} low={series.lbl(series.mn)} highX={x(series.pts.indexOf(series.mx))} highY={series.y(series.mx)} lowX={x(series.pts.indexOf(series.mn))} lowY={series.y(series.mn)} width={W} bottom={H - BOT} />
+      {/key}
+      {#if hi != null}<line class="mo-glide mo-fade" style:transform="translateX({x(hi)}px)" x1="0" x2="0" y1={TOP - 10} y2={H - BOT} stroke={AX} stroke-dasharray="3 3" />{/if}
+      <g class="mo-glide" style:transform="translate({x(cur)}px, {series.y(series.pts[cur])}px)">
+        {#if hi == null}<circle r="9" fill={dotCol(cur)} class={live ? "mo-ping" : "mo-pop"} opacity=".22" />{/if}
+        <circle class="mo-pop" style="--wait:.7s" r="5" fill={dotCol(cur)} stroke="#000" stroke-width="2" />
+      </g>
     {/if}
     <text x={PAD} y={H - 5} fill={AX} font-size="10.5">{lab(rows[0])}</text>
     <text x={W - PAD} y={H - 5} fill={AX} font-size="10.5" text-anchor="end">{lab(rows[n - 1])}</text>

@@ -3,6 +3,7 @@
   // yang tampil konten idle dari pemanggil. Dipakai inline di tab Pool dan di drawer Beranda.
   import { tick } from "svelte";
   import { findPools, openPool } from "../lib/store.svelte.js";
+  import { fold, pop } from "../lib/motion.js";
   import PoolList from "./PoolList.svelte";
 
   let { idle, alwaysCancel = false, oncancel = null } = $props();
@@ -63,7 +64,7 @@
       role="combobox" aria-expanded={!!term} aria-controls="ps-list" aria-autocomplete="list" aria-activedescendant={act >= 0 ? "ps-" + act : undefined}
       autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"
       onkeydown={onKey} onfocus={() => (foc = true)} onblur={() => (foc = false)} />
-    {#if q}<button type="button" class="clr" aria-label="Hapus teks" onpointerdown={(e) => e.preventDefault()} onclick={() => { q = ""; inp.focus(); }}>
+    {#if q}<button type="button" class="clr" transition:pop={{ duration: 160 }} aria-label="Hapus teks" onpointerdown={(e) => e.preventDefault()} onclick={() => { q = ""; inp.focus(); }}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m8.5 8.5 7 7m0-7-7 7" stroke="var(--pc-surface-1)" stroke-width="2" stroke-linecap="round"/></svg>
     </button>{/if}
   </label>
@@ -75,10 +76,10 @@
     {@render idle()}
   {:else}
     {#if B58.test(term)}
-      <button type="button" class="addr" onclick={pickAddr}>Buka pool <span class="num">{term.slice(0, 4)}…{term.slice(-4)}</span><i aria-hidden="true">›</i></button>
+      <button type="button" class="addr" transition:fold onclick={pickAddr}>Buka pool <span class="num">{term.slice(0, 4)}…{term.slice(-4)}</span><i aria-hidden="true">›</i></button>
     {/if}
     {#if hits && !hits.length}
-      <p class="hint">{err ? "Gagal mencari. Coba lagi sebentar." : "Tidak ada pool untuk “" + term + "”."}</p>
+      <p class="hint mo-blur">{err ? "Gagal mencari. Coba lagi sebentar." : "Tidak ada pool untuk “" + term + "”."}</p>
     {:else}
       <div class="res"><PoolList rows={hits} kind="cari" {act} idBase="ps-" label="Hasil pencarian" onpick={pick} onhover={(i) => (act = i)} /></div>
     {/if}
@@ -88,7 +89,8 @@
 <style>
   .cbar { display: flex; align-items: center; padding: 4px 16px 10px; }
   .fld { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px; border-radius: 12px; background: var(--pc-surface-1); color: var(--pc-text-2); cursor: text; }
-  .fld > svg { width: 17px; height: 17px; flex: none; }
+  .fld > svg { width: 17px; height: 17px; flex: none; transition: rotate .4s var(--mo-spring), color .2s; }
+  .fld:focus-within > svg { rotate: -90deg; color: var(--pc-primary); }
   /* 17px: di bawah 16px Safari iOS memperbesar halaman saat input difokus. */
   .fld input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; color: var(--pc-text); font: inherit; font-size: 17px; padding: 0; -webkit-appearance: none; appearance: none; }
   .fld input::placeholder { color: var(--pc-text-3); }

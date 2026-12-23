@@ -6,6 +6,9 @@
   import { st, mask, csgn, setClosedRange, setClosedCustom, closedSpan, shortRange, closedRangeName, CL_RANGES, closedDays, closedSum, closedPending, wibAt } from "../lib/store.svelte.js";
   import { fmt, cls, tgl, wibToday } from "../lib/logic.js";
   import { marquee } from "../lib/marquee.js";
+  import { pop } from "../lib/motion.js";
+  import Roll from "./Roll.svelte";
+  import Swap from "./Swap.svelte";
 
   let bad = $state({}); // ikon token yang gagal dimuat
   let menu = $state(null); // menu filter yang terbuka: "p" (periode) | "c" (tanggal custom) | "g" (kelompok)
@@ -65,10 +68,20 @@
     : bucket(days, monthOf).map((g) => ({ k: g.k, t: monthName(g.k), s: (monthName(g.k).startsWith("Bulan") ? tgl(g.k, { month: "long", year: "numeric" }) + " · " : "") + g.n + " posisi", sol: g.sol, usd: g.usd, sub: bucket(g.items, weekOf).map((x) => ({ k: x.k, t: weekIn(x.k, g.k), s: x.n + " posisi", sol: x.sol, usd: x.usd })) }))
   );
   const sum = $derived(closedSum());
+  // Periode panjang bisa ratusan baris: grupnya dibuat satu per frame supaya layar tidak macet.
+  let cap = $state(3);
+  $effect(() => {
+    const n = groups.length;
+    if (cap > Math.max(3, n)) cap = Math.max(3, n);
+    if (cap >= n) return;
+    const id = requestAnimationFrame(() => (cap += 1));
+    return () => cancelAnimationFrame(id);
+  });
 
   // Ketuk baris ringkasan: pindah ke tingkat di bawahnya lalu gulir ke grup itu.
   async function drill(k) {
     mode = mode === "m" ? "w" : "h";
+    cap = groups.length;
     await tick();
     document.getElementById("cg-" + k)?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
@@ -83,22 +96,22 @@
 <div class="flt">
   <div class="cw">
     <button type="button" class="chip" class:on={menu === "p"} aria-haspopup="menu" aria-expanded={menu === "p"} onclick={() => (menu = menu === "p" ? null : "p")}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>{closedRangeName()}<svg class="dw" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><Swap text={closedRangeName()} /><svg class="dw" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
     </button>
     {#if menu === "p"}
-      <div class="pop" role="menu" aria-label="Periode">
+      <div class="pop" data-mo role="menu" aria-label="Periode" in:pop out:pop={{ duration: 140 }}>
         {#each CL_RANGES as [, n, l] (n)}
           {@const on = !st.cl.custom && st.cl.days === n}
-          <button type="button" role="menuitemradio" aria-checked={on} onclick={() => pick(() => setClosedRange(n))}>{l} terakhir{#if on}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{/if}</button>
+          <button type="button" role="menuitemradio" aria-checked={on} onclick={() => pick(() => setClosedRange(n))}>{l} terakhir{#if on}<svg class="mo-cek" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg>{/if}</button>
         {/each}
         <button type="button" class="cu" role="menuitemradio" aria-checked={!!st.cl.custom} onclick={openCustom}>
           <span>Pilih tanggal{#if st.cl.custom}<small>{shortRange(st.cl.custom.a, st.cl.custom.b)}</small>{/if}</span>
-          {#if st.cl.custom}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{:else}<svg class="nx" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>{/if}
+          {#if st.cl.custom}<svg class="mo-cek" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg>{:else}<svg class="nx" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>{/if}
         </button>
       </div>
     {/if}
     {#if menu === "c"}
-      <div class="pop cp" role="dialog" aria-label="Pilih tanggal">
+      <div class="pop cp" data-mo role="dialog" aria-label="Pilih tanggal" in:pop out:pop={{ duration: 140 }}>
         <div class="ch">
           <button type="button" class="bk" aria-label="Kembali" onclick={() => (menu = "p")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button>
           <b>Pilih tanggal</b>
@@ -108,7 +121,7 @@
             {#if i}<svg class="ar" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>{/if}
             <label class="dt" onclick={(ev) => { const el = ev.currentTarget.querySelector("input"); if (ev.target !== el) ev.preventDefault(); try { el.showPicker(); } catch (_) { el.focus(); } }}>
               <small>{l}</small>
-              <b class="num">{v ? longDate(v) : "--"}</b>
+              <b class="num"><Swap text={v ? longDate(v) : "--"} /></b>
               <input type="date" min={lo()} max={wibToday()} value={v} onchange={(e) => e.currentTarget.value && set(e.currentTarget.value)} />
             </label>
           {/each}
@@ -119,7 +132,7 @@
           <button type="button" onclick={() => quick(add(wibToday(), -44), wibToday())}>45 hari</button>
         </div>
         <div class="cf">
-          <span class="num">{nDays} hari</span>
+          <span class="num"><Roll pop value={nDays + " hari"} /></span>
           <button type="button" class="ap" disabled={!nDays} onclick={() => pick(() => setClosedCustom(ord[0], ord[1]))}>Terapkan</button>
         </div>
       </div>
@@ -127,12 +140,12 @@
   </div>
   <div class="cw">
     <button type="button" class="chip" class:on={menu === "g"} aria-haspopup="menu" aria-expanded={menu === "g"} onclick={() => (menu = menu === "g" ? null : "g")}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>{MODES.find((m) => m[0] === mode)[1]}<svg class="dw" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><Swap text={MODES.find((m) => m[0] === mode)[1]} /><svg class="dw" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
     </button>
     {#if menu === "g"}
-      <div class="pop" role="menu" aria-label="Kelompokkan">
+      <div class="pop" data-mo role="menu" aria-label="Kelompokkan" in:pop out:pop={{ duration: 140 }}>
         {#each MODES as [v, l] (v)}
-          <button type="button" role="menuitemradio" aria-checked={mode === v} onclick={() => pick(() => (mode = v))}>{l}{#if mode === v}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{/if}</button>
+          <button type="button" role="menuitemradio" aria-checked={mode === v} onclick={() => pick(() => (mode = v))}>{l}{#if mode === v}<svg class="mo-cek" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg>{/if}</button>
         {/each}
       </div>
     {/if}
@@ -145,7 +158,7 @@
   <div class="top" aria-busy="true">
     <small>{closedRangeName()}{closedSpan().custom ? "" : " terakhir"}</small>
     <div class="tb">
-      <b class="num"><span class="sk">+0.000<span>&nbsp;SOL</span></span></b>
+      <b class="num"><span class="sk">+0.000<span class="u">&nbsp;SOL</span></span></b>
       <span class="num sk">+$00.00</span>
     </div>
     <div class="chips num">
@@ -184,8 +197,8 @@
   <div class="top">
     <small>{closedRangeName()}{closedSpan().custom ? "" : " terakhir"}{#if st.cl.busy}<span class="spin" aria-label="Memuat"></span>{/if}</small>
     <div class="tb">
-      <b class="num {sum.n ? cls(sum.sol) : ''}">{sum.n ? mask(sol(sum.sol, 3)) : "0"}<span>&nbsp;SOL</span></b>
-      {#if sum.n}<span class="num {cls(sum.usd)}">{mask(csgn(sum.usd))}</span>{/if}
+      <b class="num {sum.n ? cls(sum.sol) : ''}"><Roll pop value={sum.n ? mask(sol(sum.sol, 3)) : "0"} /><span class="u">&nbsp;SOL</span></b>
+      {#if sum.n}<span class="num {cls(sum.usd)}"><Roll pop value={mask(csgn(sum.usd))} /></span>{/if}
     </div>
     {#if sum.n}
       <div class="chips num">
@@ -196,13 +209,14 @@
     {/if}
   </div>
 
-  {#each groups as g (mode + g.k)}
+  {#each groups.slice(0, cap) as g, gi (mode + g.k)}
     <section id={"cg-" + g.k}>
       <div class="dh">
         <div><b>{g.t}</b><small>{g.s}</small></div>
         <div class="num dr"><b class={cls(g.sol)}>{mask(sol(g.sol, 3))}</b><small>{mask(csgn(g.usd))}</small></div>
       </div>
-      <div class="card">
+      <!-- Dua grup teratas langsung terlihat saat drawer dibuka, sisanya masuk mengikuti gulir. -->
+      <div class="card" data-mo={gi < 2 ? "rows" : "scroll"}>
         {#if g.rows}
           {#each g.rows as x (x.id)}
             <a class="pr" href={"https://app.meteora.ag/dlmm/" + x.pool} target="_blank" rel="noopener" aria-label="{x.x}/{x.y}, {sol(x.sol)} SOL">
@@ -238,12 +252,12 @@
 <style>
   .flt { position: relative; z-index: 20; display: flex; gap: 8px; margin: 10px 16px 0; }
   .cw { position: relative; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 12px; border: 0; border-radius: 99px; background: var(--pc-surface-1); color: var(--pc-text); font: 500 14px var(--pc-font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 12px; border: 0; border-radius: 99px; background: var(--pc-surface-1); color: var(--pc-text); font: 500 14px var(--pc-font); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s, scale .18s var(--mo-out); }
   .chip:active, .chip.on { background: var(--pc-surface-2); }
   .chip svg { width: 16px; height: 16px; fill: none; stroke: var(--pc-text-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .chip svg.dw { width: 14px; height: 14px; margin-left: -1px; transition: transform .2s; }
   .chip.on svg.dw { transform: rotate(180deg); }
-  .pop { position: absolute; top: calc(100% + 6px); left: 0; min-width: 200px; padding: 4px 0; background: var(--pc-surface-2); border-radius: 14px; box-shadow: var(--pc-shadow-menu); transform-origin: top left; animation: pop .16s var(--pc-ease); }
+  .pop { position: absolute; top: calc(100% + 6px); left: 0; min-width: 200px; padding: 4px 0; background: var(--pc-surface-2); border-radius: 14px; box-shadow: var(--pc-shadow-menu); transform-origin: top left; --mo-step: 24ms; --iy: -6px; }
   .pop button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 11px 16px; border: 0; background: none; color: var(--pc-text); font: 400 15px var(--pc-font); text-align: left; cursor: pointer; }
   .pop button + button { box-shadow: inset 0 .5px 0 var(--pc-separator); }
   .pop button:active { background: var(--pc-surface-3); }
@@ -273,12 +287,11 @@
   .cf span { font-size: 13px; color: var(--pc-text-2); }
   .pop .cf .ap { width: auto; padding: 10px 22px; border-radius: 99px; background: var(--pc-primary-fill); color: #fff; font-size: 15px; font-weight: 600; justify-content: center; box-shadow: none; }
   .pop .cf .ap:disabled { opacity: .4; }
-  @keyframes pop { from { opacity: 0; transform: scale(.92); } }
   .top { margin: 12px 16px 0; padding: 16px; background: var(--pc-surface-1); border-radius: 16px; }
   .top small { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--pc-text-2); }
   .tb { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 2px; }
   .tb b { font-size: 28px; font-weight: 650; letter-spacing: -.4px; }
-  .tb b span { font-size: 15px; font-weight: 500; color: var(--pc-text-2); }
+  .tb b .u { font-size: 15px; font-weight: 500; color: var(--pc-text-2); }
   .tb > span { font-size: 15px; font-weight: 500; }
   .chips { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
   .chips span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 5px 10px; border-radius: 99px; background: var(--pc-surface-2); color: var(--pc-text-2); }
@@ -296,13 +309,14 @@
   .dr b.up { color: var(--pc-success); }
   .dr b.dn { color: var(--pc-destructive); }
 
-  .card { margin: 0 16px; background: var(--pc-surface-1); border-radius: 16px; overflow: hidden; }
+  .card { margin: 0 16px; background: var(--pc-surface-1); border-radius: 16px; overflow: hidden; overflow: clip; }
   .pr { position: relative; display: flex; align-items: center; gap: 12px; padding: 11px 16px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
   .pr + .pr::before { content: ""; position: absolute; left: 62px; right: 0; top: 0; height: .5px; background: var(--pc-separator); }
   .pr:active { background: var(--pc-surface-2); }
   .sr { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
   .sr + .sr::before { left: 32px; }
   .bar { flex: none; width: 4px; height: 30px; border-radius: 99px; }
+  .bar:not(.sk-box) { animation: mo-gy .5s var(--mo-spring) .25s backwards; }
   .bar.up { background: var(--pc-success); }
   .bar.dn { background: var(--pc-destructive); }
   .sr .chev { margin-left: 2px; }

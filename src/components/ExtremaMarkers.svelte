@@ -15,7 +15,11 @@
     {@const w = labelWidth(text)}
     {@const lx = left(x, w)}
     {@const ly = top(y, above)}
-    <circle cx={x} cy={y} r="4" fill={color} stroke="#1C1C1E" stroke-width="1.5" />
-    <text x={lx + w / 2} y={ly + 12.5} text-anchor="middle" fill={color} font-size="10.5" font-weight="600" stroke="#1C1C1E" stroke-width="3" stroke-linejoin="round" paint-order="stroke">{text}</text>
+    <circle class="mo-pop" style="--wait:.55s" cx={x} cy={y} r="4" fill={color} stroke="#1C1C1E" stroke-width="1.5" />
+    <text class="lb" style="--iy:{above ? 6 : -6}px" x={lx + w / 2} y={ly + 12.5} text-anchor="middle" fill={color} font-size="10.5" font-weight="600" stroke="#1C1C1E" stroke-width="3" stroke-linejoin="round" paint-order="stroke">{text}</text>
   {/each}
 </g>
+
+<style>
+  .lb { animation: mo-in .4s var(--mo-out) .65s backwards; }
+</style>

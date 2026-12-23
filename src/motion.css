@@ -1,0 +1,180 @@
+/* Gerak aplikasi: token, keyframe, dan pola masuk. Peta pemakaiannya ada di design/DESIGN.md bagian 5.6.
+   Sebagian gerak diadaptasi dari transitions.dev (Jakub Antalik).
+   Keyframe memakai translate/scale/rotate terpisah supaya tidak menimpa transform yang dipakai untuk posisi,
+   dan tidak ada yang mengisi "forwards": transform yang menetap membuat position:fixed di dalamnya salah tempat. */
+:root {
+  --mo-out: cubic-bezier(.22, 1, .36, 1);
+  --mo-drawer: cubic-bezier(.32, .72, 0, 1);
+  --mo-spring: cubic-bezier(.3, 1.15, .5, 1);
+  --mo-bounce: cubic-bezier(.34, 1.56, .64, 1);
+  --mo-step: 45ms;
+  --dx: 0px; /* arah pindah halaman, diisi App.svelte */
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --mo-spring: linear(0, .053, .181, .341, .504, .651, .774, .87, .939, .985, 1.013, 1.026, 1.031, 1.03, 1.025, 1.02, 1.015, 1.01, 1.006, 1.004, 1.002, 1.001, 1, 1);
+    --mo-bounce: linear(0, .102, .34, .618, .878, 1.071, 1.19, 1.232, 1.218, 1.167, 1.103, 1.04, .991, .96, .947, .947, .958, .973, .988, 1, 1.008, 1.012, 1.013, 1.01, 1.007, 1.004, 1.001, .998, 1);
+  }
+}
+
+@keyframes mo-page { from { opacity: 0; translate: var(--dx) 0; } }
+@keyframes mo-in { from { opacity: 0; translate: var(--ix, 0) var(--iy, 16px); } }
+@keyframes mo-pop { from { opacity: 0; scale: .92; } }
+@keyframes mo-bounce { from { opacity: 0; scale: .4; } }
+@keyframes mo-flip { from { opacity: 0; transform: perspective(700px) rotateX(-38deg); } }
+@keyframes mo-blur { from { opacity: 0; translate: 0 10px; filter: blur(6px); } }
+@keyframes mo-gy { from { scale: 1 0; } }
+@keyframes mo-gx { from { scale: 0 1; } }
+@keyframes mo-wipe { from { clip-path: inset(-6px 100% -6px -6px); } to { clip-path: inset(-6px); } }
+@keyframes mo-draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes mo-fade { from { opacity: 0; } }
+@keyframes mo-spin { from { opacity: 0; scale: .5; rotate: -70deg; filter: blur(3px); } }
+@keyframes mo-ping { from { opacity: .5; scale: .5; } to { opacity: 0; scale: 2; } }
+@keyframes mo-shake { 28% { translate: 6px 0; } 57% { translate: -6px 0; } 78% { translate: 4px 0; } }
+@keyframes mo-drop { from { translate: 0 -100%; } }
+@keyframes mo-lift { from { translate: 0 130px; } }
+@keyframes mo-hop { 40% { translate: 0 -4px; } }
+@keyframes mo-turn { from { rotate: -140deg; } }
+@keyframes mo-sway { 30% { rotate: -10deg; } 65% { rotate: 7deg; } }
+
+/* Isi yang masuk dari samping boleh keluar layar sesaat, tapi tidak boleh membuat halaman bisa digeser ke samping. */
+#app { overflow-x: clip; }
+#shBody { overflow-x: hidden; }
+
+/* ---------- wadah: anaknya masuk bergiliran ---------- */
+[data-mo] > :nth-child(1), .shc > :nth-child(1) { --k: 0; }
+[data-mo] > :nth-child(2), .shc > :nth-child(2) { --k: 1; }
+[data-mo] > :nth-child(3), .shc > :nth-child(3) { --k: 2; }
+[data-mo] > :nth-child(4), .shc > :nth-child(4) { --k: 3; }
+[data-mo] > :nth-child(5), .shc > :nth-child(5) { --k: 4; }
+[data-mo] > :nth-child(6), .shc > :nth-child(6) { --k: 5; }
+[data-mo] > :nth-child(7), .shc > :nth-child(7) { --k: 6; }
+[data-mo] > :nth-child(n+8), .shc > :nth-child(n+8) { --k: 7; }
+[data-mo] > * { animation: mo-in .5s var(--mo-out) calc(var(--k) * var(--mo-step)) backwards; }
+[data-mo="pop"] > * { animation-name: mo-pop; }
+[data-mo="flip"] > * { animation-name: mo-flip; animation-duration: .6s; transform-origin: 50% 0; }
+[data-mo="blur"] > * { animation-name: mo-blur; }
+[data-mo="bounce"] > * { animation-name: mo-bounce; animation-duration: .7s; animation-timing-function: var(--mo-bounce); }
+[data-mo="side"] > * { --iy: 0; --ix: -26px; }
+[data-mo="side"] > :nth-child(even) { --ix: 26px; }
+[data-mo="rows"] > *, [data-mo="scroll"] > * { --iy: 0; --ix: -18px; }
+
+/* Baris di luar layar tidak ditata dan digambar: daftar Riwayat yang panjang membuat pindah halaman tersendat. */
+[data-mo="rows"] > *, [data-mo="scroll"] > * { content-visibility: auto; contain-intrinsic-size: auto 60px; }
+
+/* Bagian di bawah layar (use:late di lib/motion.js): geraknya ditahan di awal sampai bagian itu terlihat. */
+.mo-late:not(.seen), .mo-late:not(.seen) * { animation-play-state: paused !important; }
+
+/* Baris di bawah layar masuk mengikuti gulir. Wadahnya harus overflow: clip, karena overflow: hidden ikut
+   dihitung sebagai area gulir. Browser tanpa animation-timeline memakai animasi masuk biasa di atas. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-mo="rows"] > :nth-child(n+9), [data-mo="scroll"] > *, .rk-ls ~ .rk-ls[data-mo] > *, .rk-sec ~ .rk-sec > * {
+      --ix: 0; --iy: 22px; animation: mo-in linear both; animation-timeline: view(); animation-range: entry 0% entry 100%;
+    }
+  }
+}
+
+/* ---------- potongan yang berulang di banyak halaman ---------- */
+.page.on { animation: mo-page .38s var(--mo-out); }
+.lt h1 { animation: mo-blur .55s var(--mo-out) backwards; }
+.rk-hero > * { --iy: 10px; animation: mo-in .5s var(--mo-out) backwards; }
+.rk-hero > :nth-child(2) { animation-delay: 60ms; }
+.rk-hero > :nth-child(3) { animation-delay: 120ms; }
+.rk-chips > *, .chips > * { animation: mo-pop .45s var(--mo-spring) .18s backwards; }
+.rk-chips > :nth-child(2), .chips > :nth-child(2) { animation-delay: .24s; }
+.rk-chips > :nth-child(3), .chips > :nth-child(3) { animation-delay: .3s; }
+.rk-sec > * { --iy: 0; --ix: -14px; animation: mo-in .5s var(--mo-out) .1s backwards; }
+.rk-sec > b { --ix: 14px; }
+
+/* Avatar melompat masuk satu per satu. */
+.avs > i, .rk-avs > i:not(.sk-box), .lg > span { animation: mo-bounce .6s var(--mo-bounce) .2s backwards; }
+.avs > :nth-child(2), .rk-avs > :nth-child(2), .lg > :nth-child(2) { animation-delay: .27s; }
+.avs > :nth-child(3), .rk-avs > :nth-child(3), .lg > :nth-child(3) { animation-delay: .34s; }
+.avs > :nth-child(4), .rk-avs > :nth-child(4), .lg > :nth-child(4) { animation-delay: .41s; }
+.avs > :nth-child(n+5), .rk-avs > :nth-child(n+5), .lg > :nth-child(n+5) { animation-delay: .48s; }
+
+/* Batang dan garis. --b (0..1) = giliran batang dalam deretnya. */
+.mo-gy { transform-origin: 50% 100%; animation: mo-gy .55s var(--mo-spring) calc(.12s + var(--b, 0) * .35s) backwards; }
+.mo-gx { transform-origin: 0 50%; animation: mo-gx .7s var(--mo-out) calc(.12s + var(--b, 0) * .35s) backwards; }
+svg .mo-gy, svg .mo-gx, svg .mo-pop, svg .mo-ping { transform-box: fill-box; }
+.mo-wipe { animation: mo-wipe .9s var(--mo-out) .1s backwards; }
+.mo-draw { animation: mo-draw 1s var(--mo-out) backwards; }
+.mo-area { animation: mo-fade .6s ease-out .35s backwards; }
+.mo-fade { animation: mo-fade .18s ease-out; }
+.mo-pop { transform-origin: 50% 50%; animation: mo-pop .4s var(--mo-spring) var(--wait, 0s) backwards; }
+.mo-blur { animation: mo-blur .4s var(--mo-out) backwards; }
+.mo-shake { animation: mo-shake .28s var(--mo-out); }
+.mo-ping { transform-origin: 50% 50%; animation: mo-ping 2s ease-out infinite; }
+.mo-cell { animation: mo-bounce .45s var(--mo-out) calc(.12s + var(--b, 0) * .45s) backwards; }
+.mo-tip { transform-origin: 50% 100%; animation: mo-pop .2s var(--mo-spring); }
+/* Titik dan garis penunjuk di grafik digeser lewat transform supaya mengikuti jari dengan halus. */
+.mo-glide { transition: transform .12s ease-out; }
+.cek { display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; overflow: visible; animation: mo-spin .4s var(--mo-out) backwards; }
+.cek path, .mo-cek path { animation: mo-draw .45s var(--mo-out) .08s backwards; }
+
+/* ---------- kerangka aplikasi ---------- */
+.tick { animation: mo-drop .6s var(--mo-out); }
+nav { animation: mo-lift .75s var(--mo-out) .1s backwards; }
+.avbtn, .srb { animation: mo-pop .5s var(--mo-spring) .2s backwards; }
+.avbtn svg { animation: mo-spin .5s var(--mo-out) backwards; }
+/* Tiap ikon nav punya gerak sendiri saat tabnya dipilih. */
+.navp a { animation: mo-bounce .6s var(--mo-spring) .3s backwards; }
+.navp a.on svg { animation: mo-hop .45s var(--mo-out); }
+.navp a[href="#riwayat"].on svg { animation: mo-turn .6s var(--mo-out); }
+.navp a[href="#partner"].on svg { animation: mo-sway .5s ease-in-out; }
+.navp a[href="#pool"].on svg { animation: none; }
+.navp a[href="#pool"].on rect { transform-box: fill-box; transform-origin: 50% 100%; animation: mo-gy .5s var(--mo-spring) backwards; }
+.navp a[href="#pool"].on rect:nth-of-type(2) { animation-delay: .08s; }
+.navp a[href="#pool"].on rect:nth-of-type(3) { animation-delay: .16s; }
+.navf svg { transition: rotate .5s var(--mo-spring); }
+.navf.on svg { rotate: 180deg; }
+
+/* Menu akun: isinya turun bergiliran, centangnya digambar. */
+.avmenu.on > * { --iy: -8px; animation: mo-in .32s var(--mo-out) backwards; }
+.avmenu.on > :nth-child(2) { animation-delay: 30ms; }
+.avmenu.on > :nth-child(3) { animation-delay: 60ms; }
+.avmenu.on > :nth-child(4) { animation-delay: 90ms; }
+.avmenu.on > :nth-child(5) { animation-delay: .12s; }
+.avmenu.on > :nth-child(n+6) { animation-delay: .15s; }
+.avmenu:not(.on) .mo-cek path { animation: none; }
+
+/* ---------- respons sentuhan ---------- */
+:where(button, a.pc, a.rk-t, a.t, .pn a) { transition: scale .18s var(--mo-out), background-color .18s, color .2s, opacity .2s; }
+:where(button, a.pc, a.rk-t, a.t, .pn a):active:not(:disabled) { scale: .97; }
+.chev { transition: translate .25s var(--mo-out); }
+:where(a, button, [role="button"]):active .chev { translate: 4px 0; }
+/* Baris selebar layar tidak mengecil, cukup menggelap dan panahnya bergeser. */
+button.rk-r:active, button.it:active, button.pr:active, .avbtn:active, .srb:active { scale: none; }
+@media (hover: hover) {
+  :where(a, button, [role="button"]):hover .chev { translate: 3px 0; }
+  .rk-avs i, .avs i { transition: translate .3s var(--mo-bounce); }
+  .rk-avs i:hover, .avs i:hover { translate: 0 -5px; }
+}
+
+/* ---------- drawer: isinya baru bergerak saat dibuka, dan berhenti total saat tertutup ---------- */
+.mo-gate:not(.on) *, .mo-gate:not(.on) *::before { animation: none !important; }
+/* Wadah yang punya data-mo sudah menggerakkan anaknya sendiri. */
+.shc > :not([data-mo], .rk-hero, .rk-sec) { animation: mo-in .5s var(--mo-out) calc(80ms + var(--k) * var(--mo-step)) backwards; }
+
+/* Grup riwayat posisi hanya memudar: drill() menggulir ke posisinya selagi masuk, jadi posisinya tidak boleh bergeser. */
+.shc > section { --iy: 0px; }
+
+/* Gerakan dikurangi: perpindahan, skala, dan blur hilang, pergantian tetap terlihat sebagai pudar. */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes mo-page { from { opacity: 0; } }
+  @keyframes mo-in { from { opacity: 0; } }
+  @keyframes mo-pop { from { opacity: 0; } }
+  @keyframes mo-bounce { from { opacity: 0; } }
+  @keyframes mo-flip { from { opacity: 0; } }
+  @keyframes mo-blur { from { opacity: 0; } }
+  @keyframes mo-spin { from { opacity: 0; } }
+  @keyframes mo-gy { from { opacity: 0; } }
+  @keyframes mo-gx { from { opacity: 0; } }
+  @keyframes mo-wipe { from { opacity: 0; } }
+  @keyframes mo-draw { from { opacity: 0; } }
+  @keyframes mo-shake { from { opacity: .4; } }
+  .st, .st i, .mo-ping, .tick, nav, nav svg, nav rect { animation: none !important; }
+  .mo-glide, .chev, .navf svg { transition: none; }
+  :where(button, a.pc, a.rk-t, a.t, .pn a):active:not(:disabled) { scale: none; }
+}

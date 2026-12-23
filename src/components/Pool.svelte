@@ -29,7 +29,7 @@
     <div class="rk-sec"><span>Jelajahi</span></div>
     <div class="tabs"><Pills label="Daftar pool" items={POOL_LISTS.map((l) => [l[0], l[1]])} value={kind} onpick={(v) => (kind = v)} /></div>
     {#if rows && !rows.length}
-      <div class="empty">
+      <div class="empty mo-pop">
         <p>{err ? "Gagal memuat daftar pool." : "Belum ada pool."}</p>
         {#if err}<button class="btn g" type="button" onclick={() => load(kind)}>Coba lagi</button>{/if}
       </div>

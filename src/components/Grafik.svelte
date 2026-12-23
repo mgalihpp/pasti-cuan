@@ -6,7 +6,10 @@
   import { fmt, pxParts, pxStr, SOL_POOL } from "../lib/logic.js";
   import { marquee } from "../lib/marquee.js";
   import { IC_SOL } from "../lib/icons.js";
+  import { late } from "../lib/motion.js";
   import Pills from "./Pills.svelte";
+  import Roll from "./Roll.svelte";
+  import Swap from "./Swap.svelte";
   import PosCard from "./PosCard.svelte";
   import Analitik from "./Analitik.svelte";
   import ExtremaMarkers from "./ExtremaMarkers.svelte";
@@ -80,9 +83,12 @@
     ].filter((r) => r[1]);
   });
 
+  // Analitik dan kartu posisi berat dihitung: dipasang setelah halaman selesai bergeser masuk supaya geserannya mulus.
+  let settled = $state(false);
   onMount(() => {
+    const t = setTimeout(() => (settled = true), 420);
     const iv = setInterval(() => { if (!document.hidden) { load(); if (isSol) loadStats(); else loadPool(arg); } }, 60000);
-    return () => clearInterval(iv);
+    return () => (clearInterval(iv), clearTimeout(t));
   });
 
   // Harga live sekarang: dipasang sebagai titik terakhir.
@@ -172,11 +178,12 @@
   function onUp(ev) { if (ev.pointerType !== "mouse") { clearTimeout(hideT); hideT = setTimeout(hide, 1800); } }
   function pick(v) { hi = null; range = v; }
   let sy0 = $state(0);
+  const still = $derived(hi != null);
 </script>
 
 {#snippet price(v)}
   {@const p = pxParts(v)}
-  {p.a}{#if p.z}<sub>{p.z}</sub>{p.b}{/if}
+  <Roll pop {still} value={p.a} />{#if p.z}<sub>{p.z}</sub><Roll pop {still} value={p.b} />{/if}
 {/snippet}
 
 <svelte:window bind:scrollY={sy0} />
@@ -196,9 +203,9 @@
 
 <div class="rk-hero" aria-busy={!g && !err}>
   {#if g}
-    <span class="rk-big num">{#if isSol}{money(vc)}{:else}{@render price(vc)}<span class="u">&nbsp;{sy}</span>{/if}</span>
-    <div class="rk-sub num">{whenTxt}</div>
-    <div class="rk-chips num"><span class="rk-cp {cl(pct)}">{chg}</span></div>
+    <span class="rk-big num">{#if isSol}<Roll pop {still} value={money(vc)} />{:else}{@render price(vc)}<span class="u">&nbsp;{sy}</span>{/if}</span>
+    <div class="rk-sub num"><Swap {still} text={whenTxt} /></div>
+    <div class="rk-chips num"><span class="rk-cp {cl(pct)}"><Roll pop {still} value={chg} /></span></div>
   {:else if err}
     <span class="rk-big num">--</span>
     <div class="rk-sub num">{RTXT[range]}</div>
@@ -210,19 +217,19 @@
   {/if}
 </div>
 
-<div class="rk-gd"><div class="rk-t full ch">
+<div class="rk-gd" data-mo><div class="rk-t full ch">
   {#if g}
 
     <svg class="ck-svg" role="img" aria-label="Grafik harga {isSol ? 'SOL' : sx + '/' + sy}, {RTXT[range]}" bind:this={svgEl} viewBox="0 0 {W} {HH}" style="touch-action:pan-y" onpointerdown={show} onpointermove={show} onpointerleave={onLeave} onpointerup={onUp} onpointercancel={onUp}>
-      {#each [g.pmx, (g.pmx + g.pmn) / 2, g.pmn] as v}<line x1={PAD} x2={W - PAD} y1={g.y(v)} y2={g.y(v)} stroke={GRID} stroke-width="1" />{/each}
+      {#each [g.pmx, (g.pmx + g.pmn) / 2, g.pmn] as v, i}<line class="mo-gx" style:--b={i / 3} x1={PAD} x2={W - PAD} y1={g.y(v)} y2={g.y(v)} stroke={GRID} stroke-width="1" />{/each}
       {#if band}
         {@const ya = g.y(band.a)}
         {@const yb = g.y(band.b)}
-        <rect x={PAD} y={Math.min(ya, yb)} width={W - 2 * PAD} height={Math.abs(ya - yb)} fill={BAND} opacity=".09" />
-        <line x1={PAD} x2={W - PAD} y1={ya} y2={ya} stroke={BAND} stroke-width="1.2" stroke-dasharray="5 4" />
-        <line x1={PAD} x2={W - PAD} y1={yb} y2={yb} stroke={BAND} stroke-width="1.2" stroke-dasharray="5 4" />
-        <text x={PAD + 2} y={yb - 5} fill={BAND} font-size="10.5">{pxStr(band.b)}</text>
-        <text x={PAD + 2} y={ya + 13} fill={BAND} font-size="10.5">{pxStr(band.a)}</text>
+        <rect class="mo-gx" x={PAD} y={Math.min(ya, yb)} width={W - 2 * PAD} height={Math.abs(ya - yb)} fill={BAND} opacity=".09" />
+        <line class="mo-gx" x1={PAD} x2={W - PAD} y1={ya} y2={ya} stroke={BAND} stroke-width="1.2" stroke-dasharray="5 4" />
+        <line class="mo-gx" x1={PAD} x2={W - PAD} y1={yb} y2={yb} stroke={BAND} stroke-width="1.2" stroke-dasharray="5 4" />
+        <text class="mo-area" x={PAD + 2} y={yb - 5} fill={BAND} font-size="10.5">{pxStr(band.b)}</text>
+        <text class="mo-area" x={PAD + 2} y={ya + 13} fill={BAND} font-size="10.5">{pxStr(band.a)}</text>
       {/if}
       <defs>
         <clipPath id="up-{uid}"><rect x="0" y="0" width={W} height={g.y0} /></clipPath>
@@ -234,21 +241,21 @@
           <stop offset="0" stop-color={DN} stop-opacity=".30" /><stop offset="1" stop-color={DN} stop-opacity=".03" />
         </linearGradient>
       </defs>
-      <path d={g.fill} fill="url(#gu-{uid})" clip-path="url(#up-{uid})" />
-      <path d={g.fill} fill="url(#gd-{uid})" clip-path="url(#dn-{uid})" />
+      <path class="mo-area" d={g.fill} fill="url(#gu-{uid})" clip-path="url(#up-{uid})" />
+      <path class="mo-area" d={g.fill} fill="url(#gd-{uid})" clip-path="url(#dn-{uid})" />
       <line x1={PAD} x2={W - PAD} y1={g.y0} y2={g.y0} stroke="#48484A" stroke-dasharray="4 4" />
       {#if g.bars}
-        {#each g.bars as b, i}{#if b}<rect x={b.x} y={H - BOT + VB - b.h} width={b.w} height={b.h} rx="1" fill={b.up ? UP : DN} opacity={hi == null || hi === i ? 0.55 : 0.25} />{/if}{/each}
+        <!-- Di atas 120 batang, semuanya tumbuh bersama supaya HP tidak menganimasikan ratusan elemen. -->
+        <g class:mo-gy={n > 120}>{#each g.bars as b, i}{#if b}<rect class="vb" class:mo-gy={n <= 120} style:--b={i / n} x={b.x} y={H - BOT + VB - b.h} width={b.w} height={b.h} rx="1" fill={b.up ? UP : DN} opacity={hi == null || hi === i ? 0.55 : 0.25} />{/if}{/each}</g>
       {/if}
-      <path d={g.d} fill="none" stroke={UP} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#up-{uid})" />
-      <path d={g.d} fill="none" stroke={DN} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#dn-{uid})" />
+      <path class="mo-draw" pathLength="1" d={g.d} fill="none" stroke={UP} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#up-{uid})" />
+      <path class="mo-draw" pathLength="1" d={g.d} fill="none" stroke={DN} stroke-width="2.2" stroke-linejoin="round" clip-path="url(#dn-{uid})" />
       <ExtremaMarkers high={lbl(g.pmx)} low={lbl(g.pmn)} highX={x(g.pts.indexOf(g.pmx))} highY={g.y(g.pmx)} lowX={x(g.pts.indexOf(g.pmn))} lowY={g.y(g.pmn)} width={W} bottom={H - BOT} />
-      {#if hi != null}
-        <line x1={x(hi)} x2={x(hi)} y1={TOP - 10} y2={HH - BOT} stroke={AX} stroke-dasharray="3 3" />
-      {:else}
-        <circle r="9" fill={col} opacity=".22" cx={x(cur)} cy={g.y(g.pts[cur])} />
-      {/if}
-      <circle r="5" fill={col} stroke="#000" stroke-width="2" cx={x(cur)} cy={g.y(g.pts[cur])} />
+      {#if hi != null}<line class="mo-glide mo-fade" style:transform="translateX({x(hi)}px)" x1="0" x2="0" y1={TOP - 10} y2={HH - BOT} stroke={AX} stroke-dasharray="3 3" />{/if}
+      <g class="mo-glide" style:transform="translate({x(cur)}px, {g.y(g.pts[cur])}px)">
+        {#if hi == null}<circle r="9" fill={col} class={livePx > 0 ? "mo-ping" : "mo-pop"} opacity=".22" />{/if}
+        <circle class="mo-pop" style="--wait:.7s" r="5" fill={col} stroke="#000" stroke-width="2" />
+      </g>
       <text x={PAD} y={HH - 5} fill={AX} font-size="10.5">{lab(rows[0].t)}</text>
       <text x={W - PAD} y={HH - 5} fill={AX} font-size="10.5" text-anchor="end">{lab(rows[n - 1].t)}</text>
     </svg>
@@ -263,7 +270,7 @@
 {#if isSol}
   <div class="rk-sec"><span>Statistik</span></div>
   {#if statRows.length}
-    <div class="rk-gd">
+    <div class="rk-gd" data-mo="pop" use:late>
       {#each statRows as [k, v, x, xc]}
         <div class="rk-t"><small>{k}</small><b class="num">{v}</b><em class="num {xc || ''}">{x || "\u00a0"}</em></div>
       {/each}
@@ -279,35 +286,39 @@
 
 {#if !isSol}
   <div class="rk-sec"><span>Pool</span></div>
-  <div class="rk-gd" aria-busy={!info}>
+  <div class="rk-gd" data-mo="side" aria-busy={!info} use:late>
     {#each poolRows as [k, v, x]}
       <div class="rk-t"><small>{k}</small><b class="num"><span class:sk={!info}>{v || "--"}</span></b><em class="num">{x || "\u00a0"}</em></div>
     {/each}
   </div>
 {/if}
 
-{#if !isSol}<Analitik {addr} {info} hasPos={!!q} bins={q?.bins} />{/if}
+{#if !isSol && settled}<Analitik {addr} {info} hasPos={!!q} bins={q?.bins} />{/if}
 
-{#if q}
+{#if q && settled}
   <div class="rk-sec"><span>Posisi</span></div>
-  <PosCard {q} nolink />
+  <div use:late><PosCard {q} nolink /></div>
 {/if}
 
 <style>
   .bkbar { position: sticky; top: calc(var(--tick) + env(safe-area-inset-top)); z-index: 39; height: 44px; display: flex; align-items: center; background: var(--pc-bg); pointer-events: none; transition: background-color .18s; }
   .bkbar.sc { background: transparent; }
   .bk { display: inline-flex; align-items: center; gap: 1px; height: 44px; padding: 0 12px 0 10px; color: var(--pc-primary); font-size: 17px; line-height: 20px; pointer-events: auto; }
-  .bk svg { flex: none; width: 17px; height: 17px; }
+  .bk svg { flex: none; width: 17px; height: 17px; transition: translate .25s var(--mo-out); }
+  .bk:active svg { translate: -4px 0; }
+  .bk { --ix: 14px; --iy: 0; animation: mo-in .45s var(--mo-out) .1s backwards; }
+  .vb { transition: opacity .15s; }
   .lt { padding-top: 0; }
   .tt { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .tt h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tk { position: relative; width: 50px; height: 32px; flex: none; }
-  .tk.one { width: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--pc-surface-1); }
+  .tk.one { width: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--pc-surface-1); animation: mo-spin .55s var(--mo-out) backwards; }
   .tk.one :global(svg.ic) { width: 18px; height: 18px; margin: 0; }
   .tk.sk-box { border-radius: 16px; }
   .tk i { overflow: hidden; position: absolute; top: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 700 14px/1 var(--pc-font); font-style: normal; color: #fff; box-shadow: 0 0 0 2px var(--pc-bg); }
-  .tk .tx { left: 0; z-index: 1; background: #6A4FE8; }
-  .tk .ty { left: 18px; background: linear-gradient(135deg, #9945FF, #14F195); }
+  .tk i { --iy: 0; animation: mo-in .5s var(--mo-spring) .12s backwards; }
+  .tk .tx { --ix: 16px; left: 0; z-index: 1; background: #6A4FE8; }
+  .tk .ty { --ix: -16px; left: 18px; background: linear-gradient(135deg, #9945FF, #14F195); }
   .tk img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .rk-big :global(sub) { font-size: .6em; vertical-align: -.25em; line-height: 0; margin: 0 1px; }
   .rk-big .u { font-size: 17px; font-weight: 600; color: var(--pc-text-2); letter-spacing: 0; }

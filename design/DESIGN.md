@@ -382,6 +382,29 @@ Shared-element transitions are the first thing to cut under time pressure. Each 
 - The ticker marquee pauses. Parallax and shimmer are spec only.
 - Haptics still fire (they are not motion).
 
+### 5.6 Motion map (production app)
+
+Code: `src/motion.css` (keyframes and entrance patterns), `src/lib/motion.js` (enter and exit), `Roll.svelte` (numbers), `Swap.svelte` (labels).
+
+| Where | Motion |
+|---|---|
+| Page change | Horizontal slide in the direction of the tab, plus a per-tab icon motion |
+| Beranda tiles | Flip down (`data-mo="flip"`) |
+| Riwayat tiles | Pop (`data-mo="pop"`) |
+| Partner tiles | In from alternating sides (`data-mo="side"`) |
+| Lists | Rows slide in one by one; rows below the fold follow the scroll |
+| Bars and lines | Bars grow from their base, lines draw from the left |
+| Main numbers | Digits roll in like an odometer |
+| Other live numbers | Digits roll only when the value changes |
+| Numbers changed by a choice | Changed digits hop |
+| Sheets, menus, folds | Slide up, scale from the trigger, open their own space |
+| Form messages | Errors shake, success draws a check mark |
+
+Cost rules, from measurements on a CPU slowed 4x:
+- The odometer entrance is limited to the main number of a page. On every number at once it dropped frames on page changes.
+- Long lists render in steps, one group per frame.
+- Heavy sections of the pool page mount after the page slide has finished.
+
 ---
 
 ## 6. Gestures

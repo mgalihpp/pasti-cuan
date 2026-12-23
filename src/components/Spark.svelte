@@ -56,7 +56,7 @@
 </script>
 
 {#snippet line()}
-<svg class="spk" width={w} height={h} viewBox="0 0 {w} {h}" preserveAspectRatio="none" aria-hidden="true">
+<svg class="spk mo-wipe" width={w} height={h} viewBox="0 0 {w} {h}" preserveAspectRatio="none" aria-hidden="true">
   {#each parts as p}<path d={p.d} fill="none" stroke={p.up ? "#30D158" : "#FF6961"} stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />{/each}
 </svg>
 {/snippet}
@@ -67,8 +67,8 @@
     onpointerleave={(event) => { if (event.pointerType === "mouse") selected = null; }} onkeydown={key} onblur={() => (selected = null)}>
     {@render line()}
     {#if selected != null && selected < v.length}
-      <span class="cursor" style:left="{selected / (v.length - 1) * 100}%" aria-hidden="true"></span>
-      <span class="tip" class:left={selected < v.length / 3} class:right={selected > v.length * 2 / 3} aria-hidden="true"><b>{selectedText}</b>{#if labels[selected]}<small>{labels[selected]}</small>{/if}</span>
+      <span class="cursor mo-fade" style:left="{selected / (v.length - 1) * 100}%" aria-hidden="true"></span>
+      <span class="tip mo-tip" class:left={selected < v.length / 3} class:right={selected > v.length * 2 / 3} aria-hidden="true"><b>{selectedText}</b>{#if labels[selected]}<small>{labels[selected]}</small>{/if}</span>
     {/if}
   </div>
 {:else if parts.length}{@render line()}{:else}<span class="spk" aria-hidden="true"><span class="sk-box" style="display:block;aspect-ratio:{w} / {h}"></span></span>{/if}

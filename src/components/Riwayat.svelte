@@ -6,6 +6,7 @@
   import { fmt, cls, tgl } from "../lib/logic.js";
   import { buzz, editInInput } from "../lib/ui.js";
   import { marquee } from "../lib/marquee.js";
+  import Roll from "./Roll.svelte";
 
   let listEl = $state(null);
   const V = $derived(vrows());
@@ -87,36 +88,36 @@
 
 <div class="lt"><div><h1>Riwayat</h1></div></div>
 <div class="rk-hero" aria-busy={ld}>
-  <span class="rk-big num {ld ? '' : cls(L.pnlT)}"><span class:sk={ld} style:min-width={ld ? "200px" : null}>{ld ? "+$000.00" : sgn(L.pnlT)}</span></span>
-  <div class="rk-sub num"><span class:sk={ld} style:min-width={ld ? "110px" : null}>{ld ? "+0.0000 SOL" : mask(sSgn(pnlSol(L)))}</span></div>
+  <span class="rk-big num {ld ? '' : cls(L.pnlT)}"><span class:sk={ld} style:min-width={ld ? "200px" : null}><Roll value={ld ? "+$000.00" : sgn(L.pnlT)} /></span></span>
+  <div class="rk-sub num"><span class:sk={ld} style:min-width={ld ? "110px" : null}><Roll value={ld ? "+0.0000 SOL" : mask(sSgn(pnlSol(L)))} /></span></div>
   <div class="rk-chips num">
     {#if ld}<span class="sk" style="min-width:150px">+00.0% · 00/00</span>
     {:else}<span class="rk-cp {cls(pct)}">{mask((pct >= 0 ? "+" : "") + fmt(pct, 1) + "%")}</span><span class="rk-cp up">{nUp} profit</span><span class="rk-cp dn">{days.length - nUp} rugi</span>{/if}
   </div>
 </div>
 
-<div class="rk-gd">
+<div class="rk-gd" data-mo="pop">
   <a class="rk-t" href={best ? "#riwayat-" + best.d : null}>
     <small>Hari terbaik</small>
-    <b class="num {best ? cls(best.pnlD) : ''}"><span class:sk={ld}>{best ? mask(csgn(best.pnlD)) : "+$00.00"}</span></b>
+    <b class="num {best ? cls(best.pnlD) : ''}"><span class:sk={ld}><Roll value={best ? mask(csgn(best.pnlD)) : "+$00.00"} /></span></b>
     <em class="num"><span class:sk={ld}>{best ? dd(best.d) : "00 Mmm"}</span></em>
   </a>
   <a class="rk-t" href={worst ? "#riwayat-" + worst.d : null}>
     <small>Hari terburuk</small>
-    <b class="num {worst ? cls(worst.pnlD) : ''}"><span class:sk={ld}>{worst ? mask(csgn(worst.pnlD)) : "-$00.00"}</span></b>
+    <b class="num {worst ? cls(worst.pnlD) : ''}"><span class:sk={ld}><Roll value={worst ? mask(csgn(worst.pnlD)) : "-$00.00"} /></span></b>
     <em class="num"><span class:sk={ld}>{worst ? dd(worst.d) : "00 Mmm"}</span></em>
   </a>
   <div class="rk-t full">
     <small>PnL harian<span class="n">{ld ? 30 : last.length} hari</span></small>
-    <b class="num {ld ? '' : cls(sum30)}"><span class:sk={ld}>{ld ? "+$000.00" : mask(csgn(sum30))}</span></b>
-    <span class="rk-mbr" style:--n={ld ? 30 : last.length}>{#if ld}{#each { length: 30 } as _}<i class="nil"></i>{/each}{:else}{#each last as r (r.d)}<i class={r.pnlD >= 0 ? "up" : "dn"} style:height={Math.max(10, (Math.abs(r.pnlD) / vmax) * 100) + "%"}></i>{/each}{/if}</span>
+    <b class="num {ld ? '' : cls(sum30)}"><span class:sk={ld}><Roll value={ld ? "+$000.00" : mask(csgn(sum30))} /></span></b>
+    <span class="rk-mbr" style:--n={ld ? 30 : last.length}>{#if ld}{#each { length: 30 } as _}<i class="nil"></i>{/each}{:else}{#each last as r, i (r.d)}<i class="{r.pnlD >= 0 ? 'up' : 'dn'} mo-gy" style:--b={i / last.length} style:height={Math.max(10, (Math.abs(r.pnlD) / vmax) * 100) + "%"}></i>{/each}{/if}</span>
   </div>
 </div>
 
 <div bind:this={listEl}>
   {#each months as g (g.k)}
     <div class="rk-sec"><span>{tgl(g.k + "-01", { month: "long", year: "numeric" })}<span class="n">{g.rows.length}</span></span><b class="num {cls(g.pnl)}">{mask(csgn(g.pnl))}</b></div>
-    <div class="rk-ls">
+    <div class="rk-ls" data-mo="rows">
       {#each g.rows as r (r.d)}
         {@const t = trxOn(r.d) ?? r.dep}
         <div class="swrow" data-d={r.d}>
@@ -126,7 +127,7 @@
               <b>{#if r.live}<i class="rk-ld"></i>{/if}{tgl(r.d, { weekday: "short", day: "numeric", month: "short" })}{#if t}<span class="rk-tag {t < 0 ? 'out' : 'in'}">{t < 0 ? "tarik" : "setor"} {usd(Math.abs(t))}</span>{/if}</b>
               <small use:marquee>{(r.note || "").slice(0, 60)}</small>
             </span>
-            <span class="v num"><b>{usd(r.usd)}</b><span class="rk-pill {r.pnlD == null ? '' : cls(r.pnlD)}">{r.pnlD == null ? "--" : mask(csgn(r.pnlD))}</span></span>
+            <span class="v num"><b>{#if r.live}<Roll value={usd(r.usd)} />{:else}{usd(r.usd)}{/if}</b><span class="rk-pill {r.pnlD == null ? '' : cls(r.pnlD)}">{r.pnlD == null ? "--" : mask(csgn(r.pnlD))}</span></span>
           </a>
         </div>
       {/each}

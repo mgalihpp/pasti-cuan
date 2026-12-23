@@ -5,6 +5,8 @@
   const usd = (n) => mask(_usd(n));
   import { fmt, cls, slug, tgl, COLORS } from "../lib/logic.js";
   import { marquee } from "../lib/marquee.js";
+  import { blurNumbers } from "../lib/motion.js";
+  import Roll from "./Roll.svelte";
   import Spark from "./Spark.svelte";
 
   const pc = $derived(partnerCalc());
@@ -23,33 +25,33 @@
 
 {#if pc}
   <div class="rk-hero">
-    <button type="button" class="tg" aria-label={st.hide ? "Tampilkan saldo" : "Sembunyikan saldo"} onclick={toggleHide}><span class="rk-big num">{usd(tv)}</span></button>
+    <button type="button" class="tg" aria-label={st.hide ? "Tampilkan saldo" : "Sembunyikan saldo"} onclick={() => { toggleHide(); blurNumbers(); }}><span class="rk-big num"><Roll value={usd(tv)} /></span></button>
     <div class="rk-sub num">≈ {mask(fmt(ts, 4))} SOL · NAV {fmt(pc.nav, 4)}</div>
-    <div class="rk-chips num"><span class={cls(tp)}>{mask(_sgn(tp))}</span>{#if tpp != null && isFinite(tpp)}<span class="rk-cp {cls(tp)}">{mask((tpp >= 0 ? "+" : "") + fmt(tpp, 2) + "%")}</span>{/if}</div>
+    <div class="rk-chips num"><span class={cls(tp)}><Roll value={mask(_sgn(tp))} /></span>{#if tpp != null && isFinite(tpp)}<span class="rk-cp {cls(tp)}">{mask((tpp >= 0 ? "+" : "") + fmt(tpp, 2) + "%")}</span>{/if}</div>
   </div>
 
-  <div class="rk-gd">
+  <div class="rk-gd" data-mo="side">
     <div class="rk-t full">
       <small>Porsi<span class="n">{all.length}</span></small>
-      <div class="bar">{#each all as x}<i style="width:{(x.v / sum) * 100}%;background:{x.c}"></i>{/each}</div>
+      <div class="bar">{#each all as x, i}<i class="mo-gx" style="--b:{i / all.length};width:{(x.v / sum) * 100}%;background:{x.c}"></i>{/each}</div>
       <div class="lg num">{#each all as x}<span><i style="background:{x.c}"></i>{x.n}<b>{fmt((x.v / sum) * 100, 1)}%</b></span>{/each}</div>
     </div>
     <a class="rk-t" href="#partner-pengelola">
       <small>{g.nama.split(" ")[0]}<span class="chev" aria-hidden="true">›</span></small>
-      <b class="num">{usd(g.nilaiUsd)}</b>
+      <b class="num"><Roll value={usd(g.nilaiUsd)} /></b>
       <em class="num {cls(g.pnlUsd)}">{mask(csgn(g.pnlUsd))}</em>
       <Spark v={line("pengelola")} w={120} h={20} base={0} />
     </a>
     <div class="rk-t">
       <small>Anggota aktif<span class="n">{ak.length}</span></small>
-      <b class="num">{mask(fmt(ts, 3))} SOL</b>
+      <b class="num"><Roll value={mask(fmt(ts, 3)) + " SOL"} /></b>
       <em class="num">{pc.P.length - ak.length ? pc.P.length - ak.length + " keluar" : "\u00a0"}</em>
       <span class="rk-avs">{#each ak.slice(0, 6) as x}<i style="color:{COLORS[pc.P.indexOf(x) % COLORS.length]}">{x.nama.slice(0, 1)}</i>{/each}</span>
     </div>
   </div>
 
   <div class="rk-sec"><span>Anggota<span class="n">{pc.P.length + 1}</span></span><b class="num">{usd(tv + g.nilaiUsd)}</b></div>
-  <div class="rk-ls">
+  <div class="rk-ls" data-mo="rows">
     {#each pc.P as p, i (p.nama)}
       <a class="rk-r" href="#partner-{slug(p.nama)}">
         <i class="ra" style="color:{COLORS[i % COLORS.length]}">{p.nama[0]}</i>

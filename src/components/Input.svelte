@@ -1,12 +1,15 @@
 <script>
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { st, acc, haveAll, totalSol, partnerCalc, money, usd as _usd, sgn as _sgn, pinSaved, rememberPin, forgetPin, riwayatPost, transaksiPost, mask } from "../lib/store.svelte.js";
   const usd = (n) => mask(_usd(n));
   const sgn = (n) => mask(_sgn(n));
   import { fmt, tgl, wibToday } from "../lib/logic.js";
   import { SPIN } from "../lib/icons.js";
   import { buzz } from "../lib/ui.js";
+  import { flashFields, fold } from "../lib/motion.js";
   import Pills from "./Pills.svelte";
+  import Roll from "./Roll.svelte";
+  import Swap from "./Swap.svelte";
 
   let seg = $state("trx");
 
@@ -99,6 +102,7 @@
       iD = p.d; iS = p.sol; iP = p.price; iDep = p.dep || null; iN = p.note;
       seg = "kor";
       st.prefill = null;
+      tick().then(() => flashFields("iD", "iS", "iP", "iDep", "iN"));
     });
   });
 
@@ -111,6 +115,7 @@
     tTipe = v;
     uRO = v === "Tarik semua";
     tAuto();
+    if (uRO) flashFields("tUsd");
   }
 
   function onNamaChange() { tAuto(); }
@@ -153,6 +158,7 @@
     tTipe = r.tipe; uRO = false;
     tUsd = Math.abs(r.usd); tSol = null; tD = r.d; tP = r.harga; tS = r.saldo; tN = r.catatan || "";
     tMsg = { text: "Mengubah transaksi " + r.d, kind: "info" };
+    tick().then(() => flashFields("tNama", "tUsd", "tP", "tS", "tD", "tN"));
     scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -172,6 +178,7 @@
   function fillLive() {
     if (st.S.price) iP = Number(st.S.price.toFixed(4));
     if (haveAll()) iS = Number(totalSol().toFixed(6));
+    flashFields("iS", "iP");
   }
 
   async function saveKor(action) {
@@ -210,11 +217,22 @@
   }
 </script>
 
+{#snippet msg(m)}
+  <div class="msg" class:up={m.kind === "ok"} class:dn={m.kind === "err"} class:mut={m.kind === "load" || m.kind === "info"}>
+    <!-- Dikunci ke objek pesannya: salah lagi dengan pesan yang sama tetap bergetar lagi. -->
+    {#key m}<span class={m.kind === "err" ? "mo-shake" : "mo-blur"}>{#if m.kind === "load"}{@html SPIN}{:else if m.kind === "ok"}<svg class="cek" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}{m.text}</span>{/key}
+  </div>
+{/snippet}
+
+{#snippet saveLabel(busy, text)}
+  {#key busy}<span class="mo-blur">{#if busy}{@html SPIN}Menyimpan...{:else}<Swap {text} />{/if}</span>{/key}
+{/snippet}
+
 <div class="lt"><div><h1>Input</h1></div></div>
 <div class="sw"><Pills label="Jenis input" items={[["Setor / Tarik", "trx"], ["Koreksi harian", "kor"]]} value={seg} onpick={(v) => (seg = v)} /></div>
 
 {#if seg === "trx"}
-  <div class="fm">
+  <div class="fm" data-mo style="--ix:-24px;--iy:0px">
     {#if partner}
       <label class="fd full"><small>Partner</small>
         <select id="tNama" bind:value={tNama} onchange={onNamaChange}>
@@ -223,7 +241,7 @@
         </select>
       </label>
       {#if tNama === "__baru"}
-        <label class="fd full"><small>Nama partner baru</small><input bind:value={tBaru} /></label>
+        <label class="fd full" transition:fold={{ gap: 8 }}><small>Nama partner baru</small><input bind:value={tBaru} /></label>
       {/if}
     {/if}
 
@@ -242,19 +260,17 @@
 
     <div class="full">
       <button class="btn" type="button" class:loading={tSaving} onclick={save} disabled={tSaving}>
-        {#if tSaving}{@html SPIN}Menyimpan...{:else}{tEdit ? "Simpan perubahan" : "Simpan transaksi"}{/if}
+        {@render saveLabel(tSaving, tEdit ? "Simpan perubahan" : "Simpan transaksi")}
       </button>
       {#if tEdit}
-        <button class="btn g" type="button" onclick={() => { tReset(); tMsg = { text: "", kind: "" }; }}>Batal ubah</button>
+        <button class="btn g" type="button" transition:fold onclick={() => { tReset(); tMsg = { text: "", kind: "" }; }}>Batal ubah</button>
       {/if}
-      <div class="msg" class:up={tMsg.kind === "ok"} class:dn={tMsg.kind === "err"} class:mut={tMsg.kind === "load" || tMsg.kind === "info"}>
-        {#if tMsg.kind === "load"}{@html SPIN}{/if}{tMsg.text}
-      </div>
+      {@render msg(tMsg)}
     </div>
   </div>
 
-  <div class="rk-sec"><span>Transaksi tercatat<span class="n" class:sk={!st.T}>{st.T ? tList.length : 0}</span></span><b class="num {tList.length ? (tNet < 0 ? 'dn' : 'up') : ''}"><span class:sk={!st.T}>{st.T ? sgn(tNet) : "+$000.00"}</span></b></div>
-  <div class="rk-ls">
+  <div class="rk-sec"><span>Transaksi tercatat<span class="n" class:sk={!st.T}>{st.T ? tList.length : 0}</span></span><b class="num {tList.length ? (tNet < 0 ? 'dn' : 'up') : ''}"><span class:sk={!st.T}><Roll value={st.T ? sgn(tNet) : "+$000.00"} /></span></b></div>
+  <div class="rk-ls" data-mo="rows">
     {#each tList as x (x.i)}
       <div class="rk-r" role="button" tabindex="0" style="cursor:pointer" onclick={() => (location.hash = "#input-" + x.i)} onkeydown={(e) => { if (e.key === "Enter") location.hash = "#input-" + x.i; }}>
         <span class="m">
@@ -279,7 +295,7 @@
     {/each}
   </div>
 {:else}
-  <div class="fm">
+  <div class="fm" data-mo style="--ix:24px;--iy:0px">
     <label class="fd"><small>Tanggal</small><input id="iD" type="date" bind:value={iD} /></label>
     <label class="fd"><small>Setor (+) / tarik (−) USD</small><input id="iDep" type="number" inputmode="decimal" step="any" placeholder="0" bind:value={iDep} /></label>
     <label class="fd"><small>Saldo (SOL)</small><input id="iS" type="number" inputmode="decimal" step="any" bind:value={iS} /></label>
@@ -289,16 +305,14 @@
     <div class="full">
       <div class="two">
         <button class="btn g" type="button" onclick={fillLive}>Isi dari data live</button>
-        <button class="btn g" type="button" onclick={copyRow}>{copyLabel}</button>
+        <button class="btn g" type="button" onclick={copyRow}><Swap text={copyLabel} /></button>
       </div>
       <button class="btn" type="button" class:loading={iBusy} disabled={iBusy} onclick={saveKorClick}>
-        {#if iBusy}{@html SPIN}Menyimpan...{:else}Simpan koreksi{/if}
+        {@render saveLabel(iBusy, "Simpan koreksi")}
       </button>
-      <div class="msg" class:up={iMsgS.kind === "ok"} class:dn={iMsgS.kind === "err"} class:mut={iMsgS.kind === "load"}>
-        {#if iMsgS.kind === "load"}{@html SPIN}{/if}{iMsgS.text}
-      </div>
+      {@render msg(iMsgS)}
       {#if hasRow}
-        <button class="btn g" style="color:var(--pc-destructive)" type="button" disabled={iBusy} onclick={delKor}>Hapus laporan tanggal ini</button>
+        <button class="btn g" style="color:var(--pc-destructive)" type="button" transition:fold disabled={iBusy} onclick={delKor}>Hapus laporan tanggal ini</button>
       {/if}
     </div>
   </div>
@@ -319,7 +333,14 @@
   .fd input::placeholder { color: var(--pc-text-3); }
   .fd input[type="date"] { min-height: 24px; }
   .ck { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; min-height: 48px; padding: 0 12px; border-radius: 14px; background: var(--pc-surface-1); color: var(--pc-text); font-size: 15px; }
-  .ck input { width: 20px; height: 20px; accent-color: var(--pc-primary); flex: none; }
+  /* Kotak centang digambar sendiri supaya isi dan centangnya bisa bergerak. */
+  .ck input { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; flex: none; border: 1.5px solid var(--pc-text-3); border-radius: 7px; background: transparent; -webkit-appearance: none; appearance: none; transition: background-color .2s, border-color .2s, scale .18s var(--mo-out); }
+  .ck input::before { content: ""; width: 6px; height: 11px; margin-top: -3px; border: solid #fff; border-width: 0 2.2px 2.2px 0; rotate: 45deg; scale: .2; opacity: 0; transition: scale .4s var(--mo-bounce), opacity .12s; }
+  .ck input:checked { background: var(--pc-primary); border-color: var(--pc-primary); }
+  .ck input:checked::before { scale: 1; opacity: 1; }
+  .ck input:focus-visible { outline: 2px solid var(--pc-primary); outline-offset: 2px; }
+  .ck:active input { scale: .88; }
+  .msg > span, .btn > span { display: inline-block; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .two .btn { margin-top: 0; font-size: 15px; padding: 12px 8px; }
   .fm .btn { margin-top: 8px; }

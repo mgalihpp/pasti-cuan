@@ -14,6 +14,8 @@
   import { slug } from "./lib/logic.js";
   import { SPIN, NAV_ICON } from "./lib/icons.js";
   import { buzz } from "./lib/ui.js";
+  import { fold, revealSkeletons } from "./lib/motion.js";
+  import Swap from "./components/Swap.svelte";
 
   const TABS = ["beranda", "riwayat", "partner", "pool", "input"];
   // Partner hanya untuk akun partner; Pool (cari dan analitik pool lain) hanya untuk akun pribadi.
@@ -75,8 +77,12 @@
   // Nav turun saat scroll ke bawah, muncul lagi saat scroll ke atas atau di puncak halaman.
   let navHid = $state(false);
   let ptrEl = $state(null);
-  let ptrTxt = $state("Tarik untuk memperbarui");
-  let ptrTxtHtml = $state(null);
+  const PTR = { pull: "Tarik untuk memperbarui", go: "Lepas untuk memperbarui", busy: "Memperbarui...", ok: "Selesai", err: "Gagal" };
+  let ptr = $state("pull");
+
+  // Halaman baru masuk dari sisi tempat tabnya berada; grafik lebih dalam, jadi datang dari lebih jauh.
+  const ORDER = { beranda: 0, riwayat: 1, partner: 2, pool: 2, input: 3, grafik: 4 };
+  let dx = $state(0);
 
   // Ganti halaman: gulung ke atas dan judul tab.
   // Kembali dari grafik ke tab asalnya (Beranda atau Pool): posisi gulung tab itu dipulihkan.
@@ -120,7 +126,12 @@
   const refreshAll = () => { getPrice(); Promise.all([getBal(), getDlmm()]); refreshData(); };
 
   onMount(() => {
-    const onHash = () => { hash = location.hash; };
+    const onHash = () => {
+      const old = pg;
+      hash = location.hash;
+      if (pg !== old) dx = Math.sign(ORDER[pg] - ORDER[old]) * (pg === "grafik" || old === "grafik" ? 72 : 28);
+    };
+    const stopReveal = revealSkeletons(document.body);
     // Nav baru ganti arah setelah 24px gulir searah, sekali per frame, dan pantulan di ujung atas/bawah halaman diabaikan,
     // supaya nav tidak bolak-balik muncul-turun saat jari sedikit berbalik arah.
     let lastY = scrollY, run = 0, raf = 0;
@@ -160,20 +171,19 @@
       if (d <= 0 || scrollY > 0) { reset(); return; }
       pull = Math.min(80, d * 0.5);
       p.classList.add("pull"); p.style.height = pull + "px";
-      ptrTxt = pull >= 60 ? "Lepas untuk memperbarui" : "Tarik untuk memperbarui";
-      ptrTxtHtml = null;
+      ptr = pull >= 60 ? "go" : "pull";
     };
     const onTe = async () => {
       if (!on || pull < 60) { reset(); return; }
       on = false; p.classList.remove("pull");
       busy = true; buzz(); p.style.height = "44px";
-      ptrTxtHtml = SPIN; ptrTxt = "Memperbarui...";
+      ptr = "busy";
       try {
         await Promise.all([getPrice(), getBal(), getDlmm(), refreshData()]);
         st.tried = true;
-        ptrTxtHtml = null; ptrTxt = "Selesai";
-      } catch (_) { ptrTxtHtml = null; ptrTxt = "Gagal"; }
-      setTimeout(() => { p.style.height = "0"; busy = false; pull = 0; }, 350);
+        ptr = "ok";
+      } catch (_) { ptr = "err"; }
+      setTimeout(() => { p.style.height = "0"; busy = false; pull = 0; }, 700);
     };
     addEventListener("touchstart", onTs, { passive: true });
     addEventListener("touchmove", onTm, { passive: true });
@@ -186,6 +196,7 @@
       addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
     }
     return () => {
+      stopReveal();
       removeEventListener("hashchange", onHash);
       removeEventListener("scroll", onScroll);
       cancelAnimationFrame(raf);
@@ -201,18 +212,23 @@
   });
 </script>
 
-<div id="app" class:sk-stop={skStop}>
+<div id="app" class:sk-stop={skStop} style:--dx="{dx}px">
   <Ticker />
   <div class="cnav" class:on={scrolled}><div>{cnavTitle}</div></div>
   {#if pg === "beranda" && !acc().partner}<PoolDrawer icon {scrolled} />{/if}
   <Avatar onSwitch={switchAcc} {scrolled} />
 
-  <div class="warnb" class:on={warnOn}>{warnText}</div>
-  {#if noHist}<div class="bootld"><span>Belum ada riwayat. Pencatatan otomatis pertama akan membuatnya.</span></div>{/if}
-  <div id="ptr" bind:this={ptrEl}><span>{#if ptrTxtHtml}{@html ptrTxtHtml}{/if}{ptrTxt}</span></div>
+  {#if warnOn}<div class="warnb" transition:fold>{warnText}</div>{/if}
+  {#if noHist}<div class="bootld" transition:fold><span>Belum ada riwayat. Pencatatan otomatis pertama akan membuatnya.</span></div>{/if}
+  <div id="ptr" bind:this={ptrEl}><span class="pt">
+    {#if ptr === "busy"}{@html SPIN}
+    {:else if ptr === "ok"}<svg class="cek" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" pathLength="1" fill="none" stroke="var(--pc-success)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    {:else if ptr !== "err"}<svg class="pta" class:go={ptr === "go"} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
+    <Swap text={PTR[ptr]} />
+  </span></div>
 
   <section class="page" class:on={pg === "beranda"} id="p-beranda">
-    <div class="lt"><div><h1>{acc().name}</h1></div></div>
+    <div class="lt"><div>{#key acc().id}<h1>{acc().name}</h1>{/key}</div></div>
     <Beranda />
   </section>
 

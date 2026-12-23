@@ -18,8 +18,12 @@ export const ACCS = {
   ] },
 };
 
-export const fmt = (n, d = 2) => (n == null || isNaN(n) ? "--" : Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
-export const tgl = (d, o) => new Date(d + "T00:00:00").toLocaleDateString("id-ID", o || { day: "numeric", month: "short", year: "numeric" });
+// Formatter disimpan: membuatnya mahal, dan daftar panjang memformat ratusan angka dalam satu frame.
+const NF = {}, DF = {};
+export const numFmt = (loc, o) => (NF[loc + JSON.stringify(o)] ??= new Intl.NumberFormat(loc, o));
+const df = (o) => (DF[JSON.stringify(o)] ??= new Intl.DateTimeFormat("id-ID", o));
+export const fmt = (n, d = 2) => (n == null || isNaN(n) ? "--" : numFmt("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).format(Number(n)));
+export const tgl = (d, o = { day: "numeric", month: "short", year: "numeric" }) => { const t = new Date(d + "T00:00:00"); return isNaN(t) ? "Invalid Date" : df(o).format(t); };
 export const slug = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, "");
 export const wibToday = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 export const cls = (n) => (n >= 0 ? "up" : "dn");

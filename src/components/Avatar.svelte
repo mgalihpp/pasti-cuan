@@ -6,8 +6,15 @@
 
   let { onSwitch, scrolled = false } = $props();
   let open = $state(false);
-  const upd = $derived(updText());
+  let now = $state(Date.now());
+  const upd = $derived(updText(now));
   const idrHint = $derived(st.FX.idr ? "Rupiah · 1 USD = Rp " + st.FX.idr.toLocaleString("id-ID", { maximumFractionDigits: 0 }) : "Rupiah · memuat kurs");
+
+  // Tanpa jam ini umur data berhenti dihitung saat semua permintaan gagal, dan titiknya tetap hijau.
+  $effect(() => {
+    const iv = setInterval(() => (now = Date.now()), 5000);
+    return () => clearInterval(iv);
+  });
 
   function toggle() { open = !open; }
   function close() { open = false; }
@@ -15,15 +22,15 @@
   function pickCur(c) { close(); setCurrency(c); }
 </script>
 
-<button class="avbtn" class:sc={scrolled} type="button" aria-label="Pilih akun" style="background:{acc().color}" onclick={toggle}>{@html AVS[acc().id]}</button>
+<button class="avbtn" class:sc={scrolled} type="button" aria-label="Pilih akun" onclick={toggle}>{@html AVS[acc().id]}</button>
 <div class="updl {upd.old ? 'old' : ''}" class:sc={scrolled} id="upd"></div>
 
 <div id="avScrim" class:on={open} onclick={close} role="presentation"></div>
 <div class="avmenu" class:on={open}>
-  <div class="hd">Akun <span style="float:right">{upd.txt}</span></div>
+  <div class="hd">Akun</div>
   {#each Object.values(ACCS) as a}
     <div class="it" role="button" tabindex="0" onclick={() => pickAcc(a.id)} onkeydown={(e) => e.key === "Enter" && pickAcc(a.id)}>
-      <div class="c" style="background:{a.color}">{@html AVS[a.id]}</div>
+      <div class="c">{@html AVS[a.id]}</div>
       <div><b>{a.name}</b><small>{a.id === "pasti" ? "Dana partner" : "Wallet pribadi"}</small></div>
       {#if a.id === st.accId}<span class="ck">✓</span>{/if}
     </div>
@@ -36,4 +43,5 @@
       {#if st.cur === k}<span class="ck">✓</span>{/if}
     </div>
   {/each}
+  {#if upd.txt}<div class="ft">{upd.txt}</div>{/if}
 </div>

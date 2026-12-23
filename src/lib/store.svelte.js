@@ -392,10 +392,10 @@ export async function getKurs() {
   try { const j = await jget("https://open.er-api.com/v6/latest/USD"); const v = +j.rates.IDR; if (v > 0) { st.FX.idr = v; st.FX.src = "open.er-api.com (harian)"; st.FX.at = Date.now(); } } catch (_) {}
 }
 
-// Ringkasan waktu data live untuk menu akun.
-export function updText() {
-  const S = st.S, tOld = Math.min(S.t.price || 0, S.t.rpc || 0, S.t.dl || 0), age = tOld ? (Date.now() - tOld) / 1000 : Infinity;
-  const txt = !tOld ? "offline" : age < 75 ? "live " + new Date(tOld).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "data lama " + (age < 3600 ? Math.round(age / 60) + " mnt" : "> 1 jam");
+// Umur data live untuk menu akun. Teksnya kosong selama data masih baru.
+export function updText(now) {
+  const S = st.S, tOld = Math.min(S.t.price || 0, S.t.rpc || 0, S.t.dl || 0), age = tOld ? (now - tOld) / 1000 : Infinity;
+  const txt = !tOld ? "Data belum masuk" : age < 75 ? "" : "Data terakhir " + (age < 3600 ? Math.round(age / 60) + " menit" : "lebih dari 1 jam") + " lalu";
   return { txt, old: !tOld || age >= 75 };
 }
 

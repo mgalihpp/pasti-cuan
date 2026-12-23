@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
   import { fade, fly, slide } from "svelte/transition";
   import { st, getVolHist, getPosStats, getOhlcv, getBinLiq, money, curOk } from "../lib/store.svelte.js";
-  import { simulate, liqSeries, rangePct } from "../lib/sim.js";
+  import { simulate, liqSeries, fillGaps, rangePct } from "../lib/sim.js";
   import { fmt } from "../lib/logic.js";
   import { marquee } from "../lib/marquee.js";
   import Pills from "./Pills.svelte";
@@ -131,10 +131,11 @@
   const selWhen = $derived(!sb ? "" : range === 1 ? tglK(dkey(sb.t), { weekday: "short", day: "numeric", month: "short" }) + ", " + jam(hourOf(sb.t)) + "–" + jam(hourOf(sb.t) + 1) + (sb.now ? " (berjalan)" : "") :tglK(sb.k, { weekday: "long", day: "numeric", month: "short" }) + (sb.now ? " (berjalan)" : ""));
 
   // ----- simulasi -----
-  // Posisi n bin (Spot, Curve atau Bid-Ask) dibuka di tiap jam 30 hari terakhir lalu dibiarkan beberapa hari (lib/sim.js).
+  // Posisi n bin (Spot, Curve atau Bid-Ask) dibuka berulang di riwayat pool lalu dibiarkan selama `lama` jam (lib/sim.js).
+  // Durasi sehari ke atas memakai candle 1 jam selama 30 hari; di bawah itu candle 5 menit selama 7 hari.
   const SIDES = [["Seimbang", "mid"], ["Di bawah", "down"], ["Di atas", "up"]];
   const SHAPES = [["Spot", "spot"], ["Curve", "curve"], ["Bid-Ask", "bidask"]];
-  const LAMA = [["1 hari", 24], ["3 hari", 72], ["7 hari", 168]];
+  const LAMA = [["30 mnt", 0.5], ["1 jam", 1], ["4 jam", 4], ["1 hari", 24], ["3 hari", 72], ["7 hari", 168]];
   const BIN_PRESET = [10, 35, 69];
   const REBAL = [["Tanpa rebalance", false], ["Rebalance otomatis", true]];
   let simOpen = $state((() => { try { return localStorage.getItem("lh_sim_open") === "1"; } catch (_) { return false; } })());
@@ -157,27 +158,54 @@
   $effect(() => { void addr; binLiq = undefined; loadLiq(); });
 
   // Fee pool per jam yang masuk ke LP (dari API sudah tanpa bagian protokol) dan likuiditas per bin tiap jam.
+  let fine = $state(null); // { px, fee } per 5 menit, dimuat saat durasi pendek dipilih
+  let fineErr = $state(false);
+  const short = $derived(lama < 24);
+  async function loadFine() {
+    const a = addr;
+    try {
+      const [p, v] = await Promise.all([getOhlcv(a, "5m", 7), getVolHist(a, 7, "5m")]);
+      if (a === addr) { fine = { px: fillGaps(p, 300000), fee: new Map(v.map((r) => [r.t, r.fee])) }; fineErr = false; }
+    } catch (_) { if (a === addr) fineErr = !fine; }
+  }
+  $effect(() => { void addr; fine = null; fineErr = false; });
+  $effect(() => { void addr; if (short) loadFine(); });
   const lpFee = $derived(hist ? new Map(hist.map((r) => [r.t, r.fee])) : null);
   const liq = $derived(px?.length && hist && info?.bin && binLiq !== undefined
     ? liqSeries({ px, vol: new Map(hist.map((r) => [r.t, r.vol])), bs: info.bin, binLiq })
     : null);
-  const sim = $derived(px && lpFee && info?.bin && binLiq !== undefined && dep > 0
-    ? simulate({ px, fee: lpFee, bs: info.bin, n: nBin, side, shape, dep, hours: lama, liq, binLiq, tvl: info.tvl, rebal, swapFee: info.swapFee })
+  // Candle, fee, dan likuiditas untuk durasi yang dipilih. Likuiditas candle 5 menit tetap diambil dari jamnya:
+  // dihitung langsung dari candle 5 menit hasilnya lebih meleset dari fee posisi asli.
+  const feed = $derived.by(() => {
+    if (!px || !lpFee || binLiq === undefined) return null;
+    if (!short) return { px: fillGaps(px, HR), fee: lpFee, liq: liq && fillLiq(fillGaps(px, HR)), step: 1 };
+    return fine && { ...fine, liq: liq && fillLiq(fine.px), step: 1 / 12 };
+  });
+  function fillLiq(rows) {
+    const m = new Map(px.map((x, i) => [x.t, liq[i]]));
+    let last = liq[0];
+    return rows.map((x) => (last = m.get(Math.floor(x.t / HR) * HR) ?? last));
+  }
+  const sim = $derived(feed && info?.bin && dep > 0
+    ? simulate({ ...feed, bs: info.bin, n: nBin, side, shape, dep, hours: lama, binLiq, tvl: info.tvl, rebal, swapFee: info.swapFee })
     : null);
   // Alasan simulasi tidak bisa dihitung; null selama masih memuat atau kalau hasilnya ada.
   const simWhy = $derived.by(() => {
     if (sim) return null;
     if (!(dep > 0)) return "Isi dulu jumlah setorannya ya.";
     if (histErr) return "Riwayat fee pool gagal dimuat. Coba lagi sebentar.";
-    if (!px || !hist || !info || binLiq === undefined) return null;
+    if (short && fineErr) return "Data 5 menit pool ini gagal dimuat. Coba lagi sebentar.";
+    if (!px || !hist || !info || binLiq === undefined || (short && !fine)) return null;
     if (!px.length) return "Pool ini belum punya riwayat harga.";
     if (!info.bin) return "Ukuran bin pool ini belum ketahuan.";
     if (px.length < 24) return `Pool ini baru jalan ${umur(px.length * HR)}. Simulasinya butuh data minimal 24 jam, tunggu bentar lagi ya.`;
     if (px.length < lama) return `Data pool ini baru ${umur(px.length * HR)}, belum cukup buat posisi ${lama / 24} hari. Coba pilih yang lebih pendek.`;
     return "Simulasinya belum bisa jalan di pool ini.";
   });
+  const sg = (v) => (v >= 0 ? "+" : "-") + money(Math.abs(v));
+  const lamaTxt = (h) => (h < 1 ? Math.round(h * 60) + " mnt" : umur(h * HR));
   const rp = $derived(info?.bin ? rangePct(nBin, side, info.bin) : null);
-  const verdict = $derived(!sim ? null : sim.netDay > 0 && sim.win >= 0.6 ? ["Layak", "var(--pc-success)"] : sim.netDay > 0 ? ["Untung-untungan", "var(--pc-warning)"] : ["Rugi vs hold", "var(--pc-destructive)"]);
+  const verdict = $derived(!sim ? null : sim.band?.[0] > 0 && sim.win >= 0.6 ? ["Layak", "var(--pc-success)"] : sim.netDay > 0 ? ["Untung-untungan", "var(--pc-warning)"] : ["Rugi vs hold", "var(--pc-destructive)"]);
 
   // Cek model ke posisi asli: perkiraan fee 24 jam terakhir posisimu dibanding fee/TVL 24 jam yang tercatat.
   const check = $derived.by(() => {
@@ -300,12 +328,13 @@
       <div class="hd" aria-live="polite">
         <span class="lb">Hasil bersih per hari</span>
         <b class="num" class:sk={!sim} style:color={sim ? (sim.netDay >= 0 ? "var(--pc-success)" : "var(--pc-destructive)") : null}>{sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : "+$00.00"}</b>
-        <span class="dt" class:sk={!sim}>{sim ? "untung " + fmt(sim.win * 100, 0) + "% dari " + sim.n + " percobaan · " + (sim.netDay >= 0 ? "+" : "") + fmt((sim.netDay / dep) * 36500, 0) + "%/tahun" : "untung 00% dari 000 percobaan · +00%/tahun"}</span>
+        <span class="dt" class:sk={!sim}>{sim ? (sim.band ? "kisaran " + sg(sim.band[0]) + " s/d " + sg(sim.band[1]) : "datanya belum cukup buat kisaran") : "kisaran +$00.00 s/d +$00.00"}</span>
+        <span class="dt" class:sk={!sim}>{sim ? "menang dari hold di " + fmt(sim.win * 100, 0) + "% percobaan" : "menang dari hold di 00% percobaan"}</span>
       </div>
       <div class="st">
         <div><span>Fee</span><b class="num" class:sk={!sim} use:marquee>{sim ? money(sim.feeDay) : "$00.00"}</b><small>per hari</small></div>
         <div><span>Rugi harga vs hold</span><b class="num" class:sk={!sim} use:marquee>{sim ? (sim.ilDay < 0 ? "-" : "+") + money(Math.abs(sim.ilDay)) : "-$00.00"}</b><small>per hari</small></div>
-        <div><span>Waktu dalam range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.inRange * 100, 0) + "%" : "00%"}</b><small class:sk={!sim}>{sim ? (sim.exited >= 0.1 && sim.exitMed ? "keluar ±" + umur(sim.exitMed * HR) : "jarang keluar") : "keluar ±0 jam"}</small></div>
+        <div><span>Waktu dalam range</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.inRange * 100, 0) + "%" : "00%"}</b><small class:sk={!sim}>{sim ? (sim.exited >= 0.1 && sim.exitMed ? "keluar ±" + lamaTxt(sim.exitMed) : "jarang keluar") : "keluar ±0 jam"}</small></div>
         {#if rebal}
           <div><span>Rebalance per hari</span><b class="num" class:sk={!sim} use:marquee>{sim ? fmt(sim.rbDay, 1) + "×" : "0.0×"}</b><small class:sk={!sim}>{sim ? "biaya swap -" + money(sim.costDay) : "biaya swap -$0.00"}</small></div>
         {:else}
@@ -314,7 +343,7 @@
       </div>
       </div>
       <p class="chk"><span class:sk={chkWait}>{#if check}Di posisimu, simulasi nebak fee 24 jam terakhir <b class="num">{money(check.est)}</b>. Aslinya <b class="num">{money(check.real)}</b>.{:else if chkWait}Di posisimu, simulasi nebak fee 24 jam terakhir $00.00. Aslinya $00.00.{:else if hasPos}Fee asli posisimu belum bisa dibandingin sama simulasi.{:else}Kalau kamu punya posisi di pool ini, fee aslinya bakal dibandingin sama tebakan simulasi di sini.{/if}</span></p>
-      <p class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>Simulasi memakai harga{sim && !liq ? " dan fee pool" : ", fee, dan likuiditas pool"} per jam selama 30 hari terakhir. Hasil nyata bisa berbeda.</span></p>
+      <p class="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span>Dari harga{sim && !liq ? " dan fee pool" : ", fee, dan likuiditas pool"} per {short ? "5 menit selama 7" : "jam selama 30"} hari terakhir. Angka per hari menganggap posisi dibuka lagi terus tanpa biaya. Hasil nyata bisa di luar kisaran.</span></p>
     </div>
   {/if}
 </div>

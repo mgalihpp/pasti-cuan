@@ -435,7 +435,7 @@ const TF_SEC = { "5m": 300, "30m": 1800, "1h": 3600, "2h": 7200, "4h": 14400, "1
 async function series(addr, path, tf, days) {
   const step = TF_SEC[tf] * 90, end = Math.floor(Date.now() / 1000), start = end - days * 86400;
   const parts = [];
-  for (let a = start; a < end; a += step) parts.push(jget(DATAPI + "pools/" + addr + "/" + path + "?timeframe=" + tf + "&start_time=" + a + "&end_time=" + Math.min(a + step, end)));
+  for (let a = start; a < end; a += step) parts.push(dget(DATAPI + "pools/" + addr + "/" + path + "?timeframe=" + tf + "&start_time=" + a + "&end_time=" + Math.min(a + step, end)));
   const seen = new Map();
   for (const j of await Promise.all(parts)) for (const x of j.data || []) seen.set(x.timestamp, x);
   // Candle yang belum dimulai (API kadang ikut mengirimnya) dibuang.
@@ -449,12 +449,12 @@ export async function getOhlcv(addr, tf, days) {
   ohlcvCache.set(k, { at: Date.now(), rows });
   return rows;
 }
-// Volume dan fee pool per jam (USD), untuk analitik halaman posisi. `fees` dari API sudah bersih dari bagian protokol (protocol_fees terpisah). Hasil: [{ t (ms), vol, fee }] lama ke baru. Disimpan 5 menit.
+// Volume dan fee pool per jam (atau per `tf`) dalam USD, untuk analitik halaman posisi. `fees` dari API sudah bersih dari bagian protokol (protocol_fees terpisah). Hasil: [{ t (ms), vol, fee }] lama ke baru. Disimpan 5 menit.
 const volCache = new Map();
-export async function getVolHist(addr, days) {
-  const k = addr + days, c = volCache.get(k);
+export async function getVolHist(addr, days, tf = "1h") {
+  const k = addr + tf + days, c = volCache.get(k);
   if (c && Date.now() - c.at < 300000) return c.rows;
-  const rows = (await series(addr, "volume/history", "1h", days)).map((x) => ({ t: x.timestamp * 1000, vol: +x.volume || 0, fee: +x.fees || 0 }));
+  const rows = (await series(addr, "volume/history", tf, days)).map((x) => ({ t: x.timestamp * 1000, vol: +x.volume || 0, fee: +x.fees || 0 }));
   volCache.set(k, { at: Date.now(), rows });
   return rows;
 }

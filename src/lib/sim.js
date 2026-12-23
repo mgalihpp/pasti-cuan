@@ -1,5 +1,5 @@
-// Simulasi posisi DLMM (Spot, Curve, Bid-Ask) dari riwayat harga dan fee pool per jam.
-// Tiap jam awal di riwayat jadi satu percobaan: posisi dibuka di harga pembukaan jam itu, dibiarkan `hours` jam.
+// Simulasi posisi DLMM (Spot, Curve, Bid-Ask) dari riwayat harga dan fee pool per candle (1 jam atau 5 menit).
+// Tiap candle di riwayat jadi satu percobaan: posisi dibuka di harga pembukaan candle itu, dibiarkan `hours` jam.
 // Semua nilai dalam USD; harga token quote dianggap tetap selama percobaan.
 
 // Rentang bin relatif terhadap bin harga saat dibuka. Sisi "down" hanya token quote di bawah harga,
@@ -63,12 +63,36 @@ export function liqSeries({ px, vol, bs, binLiq = null }) {
   });
 }
 
-// px: [{ t, o, h, l, c }] per jam lama ke baru; fee: Map t -> fee LP pool jam itu (USD);
-// liq: likuiditas pool per bin tiap jam (liqSeries). Tanpa liq dipakai binLiq (isi bin sekarang), lalu setoran / TVL.
+// API melewatkan candle yang tidak punya transaksi. Diisi candle datar supaya jumlah candle = lama waktu.
+export function fillGaps(px, ms) {
+  const out = [];
+  for (const x of px) {
+    for (let p = out[out.length - 1]; p && x.t - p.t > ms; p = out[out.length - 1]) out.push({ t: p.t + ms, o: p.c, h: p.c, l: p.c, c: p.c });
+    out.push(x);
+  }
+  return out;
+}
+
+// Kisaran 95% untuk rata-rata hasil per hari. Percobaan yang mulai berdekatan melihat harga yang hampir sama, jadi
+// yang dihitung sebagai sampel adalah rata-rata tiap blok (minimal 1 hari, atau selama posisinya). Null kalau blok < 3.
+const T95 = [12.71, 4.3, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23];
+function band(nets, starts, block, mean) {
+  const m = new Map();
+  nets.forEach((v, i) => { const k = Math.floor(starts[i] / block), e = m.get(k) || [0, 0]; e[0] += v; e[1]++; m.set(k, e); });
+  const most = Math.max(...[...m.values()].map((e) => e[1]));
+  const b = [...m.values()].filter((e) => e[1] >= most / 2).map((e) => e[0] / e[1]), n = b.length;
+  if (n < 3) return null;
+  const avg = b.reduce((t, v) => t + v, 0) / n, sd = Math.sqrt(b.reduce((t, v) => t + (v - avg) ** 2, 0) / (n - 1));
+  const w = ((T95[n - 2] ?? 2.1) * sd) / Math.sqrt(n);
+  return [mean - w, mean + w];
+}
+
+// px: [{ t, o, h, l, c }] per `step` jam lama ke baru, tanpa celah; fee: Map t -> fee LP pool candle itu (USD);
+// liq: likuiditas pool per bin tiap candle (liqSeries). Tanpa liq dipakai binLiq (isi bin sekarang), lalu setoran / TVL.
 // rebal: tiap kali harga keluar range, posisi ditutup dan dibuka lagi berpusat di harga jam itu.
 // Token yang perlu ditukar untuk membentuk posisi baru kena swapFee (persen); rugi harga posisi lama terkunci.
-export function simulate({ px, fee, bs, n, side, shape = "spot", dep, hours, liq = null, binLiq = null, tvl = null, rebal = false, swapFee = 0 }) {
-  const g = Math.log(1 + bs / 10000);
+export function simulate({ px, fee, bs, n, side, shape = "spot", dep, hours, liq = null, binLiq = null, tvl = null, rebal = false, swapFee = 0, step = 1 }) {
+  const g = Math.log(1 + bs / 10000), len = Math.round(hours / step);
   const [lo, hi] = binRange(n, side);
   // Posisi satu sisi dibuka tepat di sebelah harga, jadi bin harga (0) bukan tanda keluar range.
   const bot = Math.min(lo, 0), top = Math.max(hi, 0);
@@ -101,38 +125,39 @@ export function simulate({ px, fee, bs, n, side, shape = "spot", dep, hours, liq
     return [v * s, xv * s];
   };
   const runs = [];
-  for (let i = 0; i + hours <= px.length; i++) {
+  for (let i = 0; i + len <= px.length; i++) {
     const p0 = px[i].o;
     if (!(p0 > 0)) continue;
     let pc = p0, s = 1;
     let f = 0, inH = 0, exitH = null, exitDir = 0, rb = 0, cost = 0;
-    for (let h = i; h < i + hours; h++) {
+    for (let h = i; h < i + len; h++) {
       const c = px[h].c, k = Math.round(Math.log(c / pc) / g);
       if (k >= lo && k <= hi) inH++;
       f += (fee.get(px[h].t) || 0) * shareAt(h, s, pc);
       if (k >= bot && k <= top) continue;
-      if (exitH == null) { exitH = h - i + 1; exitDir = k < bot ? -1 : 1; }
-      if (!rebal || h === i + hours - 1) continue;
+      if (exitH == null) { exitH = (h - i + 1) * step; exitDir = k < bot ? -1 : 1; }
+      if (!rebal || h === i + len - 1) continue;
       const [v, xv] = value(s, c / pc), sw = Math.abs(xv / v - xTarget) * v * swapFee / 100;
       cost += sw; rb++;
       pc = c; s = (v - sw) / dep;
     }
-    const R = px[i + hours - 1].c / p0;
-    const [lp] = value(s, px[i + hours - 1].c / pc);
-    runs.push({ fee: f, il: lp + cost - (x0 * R + y0), cost, rb, inR: inH / hours, exitH, exitDir });
+    const R = px[i + len - 1].c / p0;
+    const [lp] = value(s, px[i + len - 1].c / pc);
+    runs.push({ at: i * step, fee: f, il: lp + cost - (x0 * R + y0), cost, rb, inR: inH / len, exitH, exitDir });
   }
   if (!runs.length) return null;
   const d = hours / 24, N = runs.length;
   const avg = (fn) => runs.reduce((t, x) => t + fn(x), 0) / N;
   const ex = runs.filter((x) => x.exitH != null).map((x) => x.exitH).sort((a, b) => a - b);
+  const net = (x) => x.fee + x.il - x.cost, netDay = avg(net) / d;
   return {
     n: N,
     feeDay: avg((x) => x.fee) / d,
     ilDay: avg((x) => x.il) / d,
     costDay: avg((x) => x.cost) / d,
     rbDay: avg((x) => x.rb) / d,
-    netDay: avg((x) => x.fee + x.il - x.cost) / d,
-    win: avg((x) => (x.fee + x.il - x.cost > 0 ? 1 : 0)),
+    netDay, band: band(runs.map((x) => net(x) / d), runs.map((x) => x.at), Math.max(24, hours), netDay),
+    win: avg((x) => (net(x) > 0 ? 1 : 0)),
     inRange: avg((x) => x.inR),
     exited: ex.length / N,
     exitMed: ex.length ? ex[ex.length >> 1] : null,

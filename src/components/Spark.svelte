@@ -1,18 +1,27 @@
 <script>
   // Garis mini dari deret angka (tanpa sumbu).
-  let { v = [], w = 72, h = 26, tone = null, split = false, labels = [], format = null, label = "Grafik" } = $props();
-  const uid = Math.random().toString(36).slice(2, 10);
-  const base = $derived.by(() => {
-    if (!v.length) return h / 2;
-    const mn = Math.min(...v), mx = Math.max(...v);
-    return 2 + (1 - (v[0] - mn) / (mx - mn || 1)) * (h - 4);
-  });
-  const d = $derived.by(() => {
-    if (v.length < 2) return null;
+  // base: nilai batas warna, garis hijau saat nilainya >= base dan merah saat di bawahnya. Tanpa base, satu warna dari tone.
+  let { v = [], w = 72, h = 26, tone = null, base = null, labels = [], format = null, label = "Grafik" } = $props();
+  // Garis dipecah per warna di titik nyebrang base. Dipecah menurut nilai, bukan clip tinggi piksel, karena
+  // selisih kecil dari base bisa lebih tipis dari tebal garis dan warnanya jadi campur.
+  const parts = $derived.by(() => {
+    if (v.length < 2) return [];
     const mn = Math.min(...v), mx = Math.max(...v), rg = mx - mn || 1;
-    return v.map((y, i) => (i ? "L" : "M") + ((i / (v.length - 1)) * w).toFixed(1) + " " + (2 + (1 - (y - mn) / rg) * (h - 4)).toFixed(1)).join(" ");
+    const pt = (i, y) => ((i / (v.length - 1)) * w).toFixed(1) + " " + (2 + (1 - (y - mn) / rg) * (h - 4)).toFixed(1);
+    const isUp = (y) => (base != null ? y >= base : tone ?? v[v.length - 1] >= v[0]);
+    let cur = { up: isUp(v[0]), d: "M" + pt(0, v[0]) };
+    const out = [cur];
+    for (let i = 1; i < v.length; i++) {
+      const a = v[i - 1], b = v[i];
+      if (isUp(b) !== cur.up) {
+        const cross = pt(i - 1 + (a - base) / (a - b), base);
+        cur.d += " L" + cross;
+        out.push((cur = { up: isUp(b), d: "M" + cross }));
+      }
+      cur.d += " L" + pt(i, b);
+    }
+    return out;
   });
-  const up = $derived(tone != null ? tone : v.length > 1 && v[v.length - 1] >= v[0]);
   let selected = $state(null);
   let touching = false;
   let hideTimer;
@@ -48,20 +57,11 @@
 
 {#snippet line()}
 <svg class="spk" width={w} height={h} viewBox="0 0 {w} {h}" preserveAspectRatio="none" aria-hidden="true">
-  {#if split}
-    <defs>
-      <clipPath id="sp-up-{uid}"><rect width={w} height={base} /></clipPath>
-      <clipPath id="sp-dn-{uid}"><rect y={base} width={w} height={h - base} /></clipPath>
-    </defs>
-    <path d={d} fill="none" stroke="#30D158" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#sp-up-{uid})" />
-    <path d={d} fill="none" stroke="#FF6961" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#sp-dn-{uid})" />
-  {:else}
-    <path d={d} fill="none" stroke={up ? "#30D158" : "#FF6961"} stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />
-  {/if}
+  {#each parts as p}<path d={p.d} fill="none" stroke={p.up ? "#30D158" : "#FF6961"} stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" />{/each}
 </svg>
 {/snippet}
 
-{#if d && format}
+{#if parts.length && format}
   <div class="inspect" role="slider" tabindex="0" aria-label={label} aria-valuemin="0" aria-valuemax={v.length - 1} aria-valuenow={selected ?? v.length - 1} aria-valuetext={selectedText || format(v[v.length - 1])}
     onpointerdown={down} onpointermove={move} onpointerup={end} onpointercancel={end}
     onpointerleave={(event) => { if (event.pointerType === "mouse") selected = null; }} onkeydown={key} onblur={() => (selected = null)}>
@@ -71,7 +71,7 @@
       <span class="tip" class:left={selected < v.length / 3} class:right={selected > v.length * 2 / 3} aria-hidden="true"><b>{selectedText}</b>{#if labels[selected]}<small>{labels[selected]}</small>{/if}</span>
     {/if}
   </div>
-{:else if d}{@render line()}{:else}<span class="spk" aria-hidden="true"><span class="sk-box" style="display:block;aspect-ratio:{w} / {h}"></span></span>{/if}
+{:else if parts.length}{@render line()}{:else}<span class="spk" aria-hidden="true"><span class="sk-box" style="display:block;aspect-ratio:{w} / {h}"></span></span>{/if}
 
 <style>
   .spk { width: auto; flex: none; display: block; }

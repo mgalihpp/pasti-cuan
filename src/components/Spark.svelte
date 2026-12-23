@@ -1,14 +1,14 @@
 <script>
   // Garis mini dari deret angka (tanpa sumbu).
-  // base: nilai batas warna, garis hijau saat nilainya >= base dan merah saat di bawahnya. Tanpa base, satu warna dari tone.
-  let { v = [], w = 72, h = 26, tone = null, base = null, labels = [], format = null, label = "Grafik" } = $props();
+  // base: nilai batas warna, garis hijau saat nilainya >= base dan merah saat di bawahnya.
+  let { v = [], w = 72, h = 26, base = 0, labels = [], format = null, label = "Grafik" } = $props();
   // Garis dipecah per warna di titik nyebrang base. Dipecah menurut nilai, bukan clip tinggi piksel, karena
   // selisih kecil dari base bisa lebih tipis dari tebal garis dan warnanya jadi campur.
   const parts = $derived.by(() => {
     if (v.length < 2) return [];
     const mn = Math.min(...v), mx = Math.max(...v), rg = mx - mn || 1;
     const pt = (i, y) => ((i / (v.length - 1)) * w).toFixed(1) + " " + (2 + (1 - (y - mn) / rg) * (h - 4)).toFixed(1);
-    const isUp = (y) => (base != null ? y >= base : tone ?? v[v.length - 1] >= v[0]);
+    const isUp = (y) => y >= base;
     let cur = { up: isUp(v[0]), d: "M" + pt(0, v[0]) };
     const out = [cur];
     for (let i = 1; i < v.length; i++) {

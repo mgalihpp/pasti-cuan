@@ -394,14 +394,14 @@ Code: `src/motion.css` (keyframes and entrance patterns), `src/lib/motion.js` (e
 | Partner tiles | In from alternating sides (`data-mo="side"`) |
 | Lists | Rows slide in one by one; rows below the fold follow the scroll |
 | Bars and lines | Bars grow from their base, lines draw from the left |
-| Main numbers | Digits roll in like an odometer |
-| Other live numbers | Digits roll only when the value changes |
+| Main numbers | Digits fade in and rise one by one |
+| Other live numbers | Only the changed digit swaps: the old one fades up, the new one rises in. Digits are never cropped, so no odometer window |
 | Numbers changed by a choice | Changed digits hop |
 | Sheets, menus, folds | Slide up, scale from the trigger, open their own space |
 | Form messages | Errors shake, success draws a check mark |
 
 Cost rules, from measurements on a CPU slowed 4x:
-- The odometer entrance is limited to the main number of a page. On every number at once it dropped frames on page changes.
+- The digit entrance is limited to the main number of a page. On every number at once it dropped frames on page changes.
 - Long lists render in steps, one group per frame.
 - Heavy sections of the pool page mount after the page slide has finished.
 

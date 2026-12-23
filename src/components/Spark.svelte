@@ -81,6 +81,8 @@
   .tip { position: absolute; z-index: 3; bottom: 100%; left: 50%; transform: translateX(-50%); display: grid; gap: 2px; padding: 5px 8px; border-radius: 8px; background: var(--pc-surface-3); color: var(--pc-text); box-shadow: 0 2px 8px #0006; white-space: nowrap; pointer-events: none; font-size: 12px; font-variant-numeric: tabular-nums; }
   .tip.left { left: 0; transform: none; }
   .tip.right { left: auto; right: 0; transform: none; }
-  .tip small { color: var(--pc-text-2); font-size: 10px; }
+  /* Ukuran ditulis lengkap supaya tidak ikut gaya angka besar dari kotak induk (.rk-t b, .rk-t small). */
+  .tip b { height: auto; margin: 0; font-size: 12px; line-height: normal; font-weight: 700; }
+  .tip small { color: var(--pc-text-2); font-size: 10px; line-height: normal; }
   .inspect:focus-visible { outline: 2px solid var(--pc-primary); border-radius: 4px; }
 </style>

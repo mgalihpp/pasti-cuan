@@ -24,8 +24,9 @@
   const pc = $derived(shown.kind === "partner" ? partnerCalc() : null);
   const pg = $derived(pc && shown.arg === "pengelola" ? null : pc ? pc.P.find((x) => slug(x.nama) === shown.arg) : null);
   const g = $derived(pc && shown.arg === "pengelola" ? pc.pengelola : null);
-  // Riwayat profit/loss harian anggota yang dibuka, terbaru di atas.
-  const ph = $derived(pg || g ? [...(partnerHist()[g ? "pengelola" : pg.nama] || [])].reverse() : []);
+  // Riwayat profit/loss harian anggota yang dibuka: phAsc urut tanggal (grafik), ph terbaru di atas (daftar).
+  const phAsc = $derived(pg || g ? partnerHist()[g ? "pengelola" : pg.nama] || [] : []);
+  const ph = $derived([...phAsc].reverse());
   let phAll = $state(false);
   $effect(() => { void shown.arg; phAll = false; });
 
@@ -58,17 +59,18 @@
     addEventListener("keydown", onKey);
 
     // Tarik ke bawah untuk menutup (mengikuti jari 1:1).
-    let y0 = 0, t0 = 0, dy = 0, active = false, armed = false, lastY = 0, lastT = 0, vel = 0;
+    let x0 = 0, y0 = 0, t0 = 0, dy = 0, active = false, armed = false, lastY = 0, lastT = 0, vel = 0;
     const el = sheetEl;
     const onStart = (e) => {
       const t = e.touches[0];
-      y0 = lastY = t.clientY; t0 = lastT = Date.now(); dy = 0; vel = 0; active = false;
+      x0 = t.clientX; y0 = lastY = t.clientY; t0 = lastT = Date.now(); dy = 0; vel = 0; active = false;
       armed = !!e.target.closest("#grab,#shHead") || bodyEl.scrollTop <= 0;
     };
     const onMove = (e) => {
       if (!armed) return;
-      const t = e.touches[0], d = t.clientY - y0;
+      const t = e.touches[0], d = t.clientY - y0, ax = Math.abs(t.clientX - x0);
       if (!active) {
+        if (ax > 6 && ax > Math.abs(d)) { armed = false; return; } // geser menyamping: menyusuri grafik, bukan menutup
         if (d > 6 && (e.target.closest("#grab,#shHead") || bodyEl.scrollTop <= 0)) { active = true; el.classList.add("drag"); }
         else if (d < -6) { armed = false; return; }
         else return;
@@ -106,6 +108,10 @@
     if (sheetEl) sheetEl.style.transform = "";
   });
 </script>
+
+{#snippet pnlSpark(w, h)}
+  <Spark v={phAsc.map((x) => x.pnlUsd)} {w} {h} base={0} labels={phAsc.map((x) => tgl(x.d, { day: "numeric", month: "short", year: "numeric" }))} format={sgn} label="PnL total sepanjang riwayat" />
+{/snippet}
 
 <div id="scrim" class:on={open} bind:this={scrimEl} onclick={close} role="presentation"></div>
 <div id="sheet" class:on={open} bind:this={sheetEl} role="dialog" aria-modal="true" aria-labelledby="shT">
@@ -153,7 +159,7 @@
       </div>
       <div class="rk-gd">
         <div class="rk-t"><small>Porsi dari total profit</small><b class="num">{fmt(g.porsiLaba * 100, 1)}%</b><em>Bagian profit + sisa unit</em></div>
-        <div class="rk-t"><small>PnL<span class="n">{ph.length} hari</span></small><b class="num {cls(g.pnlUsd)}">{sgn(g.pnlUsd)}</b><Spark v={[...ph].reverse().map((h) => h.pnlUsd)} w={120} h={20} base={0} /></div>
+        <div class="rk-t"><small>PnL<span class="n">{ph.length} hari</span></small><b class="num {cls(g.pnlUsd)}">{sgn(g.pnlUsd)}</b>{@render pnlSpark(120, 20)}</div>
       </div>
       <div class="rk-sec"><span>Riwayat profit/loss<span class="n">{ph.length}</span></span>{#if ph[0]}<b class="num {cls(ph[0].pnlUsd)}">{sgn(ph[0].pnlUsd)}</b>{/if}</div>
       <div class="rk-ls">
@@ -183,7 +189,7 @@
         <div class="rk-t"><small>Nilai (SOL)</small><b class="num">{mask(fmt(pg.nilaiSol, 4))} SOL</b></div>
         <div class="rk-t"><small>Unit dimiliki</small><b class="num">{fmt(pg.unit, 4)}</b></div>
         <div class="rk-t"><small>Porsi modal aktif</small><b class="num">{fmt(pg.porsiModal * 100, 1)}%</b></div>
-        <div class="rk-t full"><small>PnL<span class="n">{ph.length} hari</span></small><b class="num {cls(pg.pnlUsd)}">{sgn(pg.pnlUsd)}</b><Spark v={[...ph].reverse().map((h) => h.pnlUsd)} w={320} h={36} base={0} /></div>
+        <div class="rk-t full"><small>PnL<span class="n">{ph.length} hari</span></small><b class="num {cls(pg.pnlUsd)}">{sgn(pg.pnlUsd)}</b>{@render pnlSpark(320, 36)}</div>
       </div>
       <div class="rk-sec"><span>Riwayat profit/loss<span class="n">{ph.length}</span></span>{#if ph[0]}<b class="num {cls(ph[0].pnlUsd)}">{sgn(ph[0].pnlUsd)}</b>{/if}</div>
       <div class="rk-ls">

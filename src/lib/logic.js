@@ -8,11 +8,11 @@ export const POS_RENT = 0.0573;
 export const COLORS = ["#409CFF", "#30D158", "#FF9F0A", "#FF6482", "#64D2FF", "#BF5AF2"];
 
 export const ACCS = {
-  pasti: { id: "pasti", name: "Pasti Cuan", sub: "Dana partner, laporan harian DLMM", dir: "", partner: true, av: "P", color: "#409CFF", wallets: [
+  pasti: { id: "pasti", name: "Pasti Cuan", sub: "Dana partner, laporan harian DLMM", dir: "", partner: true, av: "P", wallets: [
     { n: "Wallet utama", a: "By6HpsukcTeVsV6FyBzhQJ2nzdHP46kXaSPtrCGUzoaR", ws: [] },
     { n: "PDA HawkFi", a: "FRX2rMo5RaNGP5ykNxZAfyrPyyH2LEYTs9reG5u6fsqd", ws: ["jaCVEH66z7EkyQxvCYoPd2GX929rbSYmKmH9WXvYgiS"] },
   ] },
-  pribadi: { id: "pribadi", name: "Pribadi", sub: "Wallet pribadi, DLMM Meteora", dir: "pribadi/", partner: false, av: "G", color: "#30D158", wallets: [
+  pribadi: { id: "pribadi", name: "Pribadi", sub: "Wallet pribadi, DLMM Meteora", dir: "pribadi/", partner: false, av: "G", wallets: [
     { n: "Wallet utama", a: "81gDB9FDGqLLiCVhNMXBAk9NotKNe2MRECSm8Ck7koGa", ws: [] },
     { n: "PDA HawkFi", a: "8ZSH4SNS7CC7VZF1SE786XFTBvBDMvLbJnWUHc1UzXG6", ws: ["Gb6nLhdqzb1i4Pp1qayhfY3tQBg1aqkeDcQgeQgyWuUK"] },
   ] },

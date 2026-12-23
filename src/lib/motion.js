@@ -14,6 +14,8 @@ const make = (duration, css) => (node, { delay = 0, duration: d = duration, ...p
 export const pop = make(240, (u) => `scale:${1 - 0.08 * u};filter:blur(${3 * u}px)`);
 // Teks berganti di tempat.
 export const swap = make(220, (u, { y = 6 }) => `translate:0 ${y * u}px;filter:blur(${3 * u}px)`);
+// Digit berganti di tempat. Geserannya di bawah .25em supaya digit tidak keluar dari tinggi barisnya dan terpotong.
+export const digit = make(320, (u, { y = 0.24 } = {}) => `translate:0 ${y * u}em`);
 
 // Lembar yang naik dari tepi bawah layar.
 export const rise = make(360, (u) => `translate:0 ${60 * u}%`);

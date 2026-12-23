@@ -153,7 +153,7 @@
       </div>
       <div class="rk-gd">
         <div class="rk-t"><small>Porsi dari total profit</small><b class="num">{fmt(g.porsiLaba * 100, 1)}%</b><em>Bagian profit + sisa unit</em></div>
-        <div class="rk-t"><small>PnL<span class="n">{ph.length} hari</span></small><b class="num {cls(g.pnlUsd)}">{sgn(g.pnlUsd)}</b><Spark v={[...ph].reverse().map((h) => h.pnlUsd)} w={120} h={20} tone={g.pnlUsd >= 0} /></div>
+        <div class="rk-t"><small>PnL<span class="n">{ph.length} hari</span></small><b class="num {cls(g.pnlUsd)}">{sgn(g.pnlUsd)}</b><Spark v={[...ph].reverse().map((h) => h.pnlUsd)} w={120} h={20} base={0} /></div>
       </div>
       <div class="rk-sec"><span>Riwayat profit/loss<span class="n">{ph.length}</span></span>{#if ph[0]}<b class="num {cls(ph[0].pnlUsd)}">{sgn(ph[0].pnlUsd)}</b>{/if}</div>
       <div class="rk-ls">
@@ -183,7 +183,7 @@
         <div class="rk-t"><small>Nilai (SOL)</small><b class="num">{mask(fmt(pg.nilaiSol, 4))} SOL</b></div>
         <div class="rk-t"><small>Unit dimiliki</small><b class="num">{fmt(pg.unit, 4)}</b></div>
         <div class="rk-t"><small>Porsi modal aktif</small><b class="num">{fmt(pg.porsiModal * 100, 1)}%</b></div>
-        <div class="rk-t full"><small>PnL<span class="n">{ph.length} hari</span></small><b class="num {cls(pg.pnlUsd)}">{sgn(pg.pnlUsd)}</b><Spark v={[...ph].reverse().map((h) => h.pnlUsd)} w={320} h={36} tone={pg.pnlUsd >= 0} /></div>
+        <div class="rk-t full"><small>PnL<span class="n">{ph.length} hari</span></small><b class="num {cls(pg.pnlUsd)}">{sgn(pg.pnlUsd)}</b><Spark v={[...ph].reverse().map((h) => h.pnlUsd)} w={320} h={36} base={0} /></div>
       </div>
       <div class="rk-sec"><span>Riwayat profit/loss<span class="n">{ph.length}</span></span>{#if ph[0]}<b class="num {cls(ph[0].pnlUsd)}">{sgn(ph[0].pnlUsd)}</b>{/if}</div>
       <div class="rk-ls">

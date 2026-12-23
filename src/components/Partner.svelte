@@ -38,7 +38,7 @@
       <small>{g.nama.split(" ")[0]}<span class="chev" aria-hidden="true">›</span></small>
       <b class="num">{usd(g.nilaiUsd)}</b>
       <em class="num {cls(g.pnlUsd)}">{mask(csgn(g.pnlUsd))}</em>
-      <Spark v={line("pengelola")} w={120} h={20} tone={g.pnlUsd >= 0} />
+      <Spark v={line("pengelola")} w={120} h={20} base={0} />
     </a>
     <div class="rk-t">
       <small>Anggota aktif<span class="n">{ak.length}</span></small>
@@ -57,7 +57,7 @@
           <b>{p.nama}{#if p.keluar}<span class="rk-tag out">keluar</span>{/if}</b>
           <small class="num" use:marquee>{mask(fmt(p.nilaiSol, 4))} SOL <span class={cls(profSol(p))}>{profSol(p) >= 0 ? "+" : "−"}{mask(fmt(Math.abs(profSol(p)), 4))}</span></small>
         </span>
-        <Spark v={line(p.nama)} w={52} h={22} tone={p.pnlUsd >= 0} />
+        <Spark v={line(p.nama)} w={52} h={22} base={0} />
         <span class="v num"><b>{usd(p.nilaiUsd)}</b><span class="rk-pill {cls(p.pnlUsd)}">{mask(csgn(p.pnlUsd))}</span></span>
       </a>
     {/each}
@@ -67,7 +67,7 @@
         <b>{g.nama.split(" ")[0]}<span class="rk-tag">pengelola</span></b>
         <small class="num" use:marquee>{mask(fmt(g.nilaiSol, 4))} SOL</small>
       </span>
-      <Spark v={line("pengelola")} w={52} h={22} tone={g.pnlUsd >= 0} />
+      <Spark v={line("pengelola")} w={52} h={22} base={0} />
       <span class="v num"><b>{usd(g.nilaiUsd)}</b><span class="rk-pill {cls(g.pnlUsd)}">{mask(csgn(g.pnlUsd))}</span></span>
     </a>
   </div>

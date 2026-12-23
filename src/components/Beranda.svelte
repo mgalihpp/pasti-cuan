@@ -84,7 +84,7 @@
     <div class="t sol-card">
       <small><a class="sol-link" href="#grafik-sol">{@html IC_SOL}Harga SOL<span class="chev" aria-hidden="true">›</span></a></small>
       <b class="num"><span class:sk={!p}><Roll value={p ? money(p) : "--"} /></span></b>
-      <Spark v={solDay} w={120} h={30} split labels={solPoints.map((r) => timeLabel(r.t))} format={money} label="Harga SOL 24 jam" />
+      <Spark v={solDay} w={120} h={30} base={solDay[0]} labels={solPoints.map((r) => timeLabel(r.t))} format={money} label="Harga SOL 24 jam" />
     </div>
     <div class="t">
       <small>PnL total</small>

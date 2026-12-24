@@ -6,12 +6,53 @@
   import { fmt, tgl, wibToday } from "../lib/logic.js";
   import { SPIN } from "../lib/icons.js";
   import { buzz } from "../lib/ui.js";
-  import { flashFields, fold } from "../lib/motion.js";
+  import { flashFields, fold, shakeFields } from "../lib/motion.js";
   import Pills from "./Pills.svelte";
   import Roll from "./Roll.svelte";
   import Swap from "./Swap.svelte";
 
   let seg = $state("trx");
+
+  // ----- Validasi -----
+  let cek = $state([]); // kolom yang sudah diperiksa, sesuai urutan di layar
+  let badPin = $state(""); // PIN yang terakhir ditolak server
+
+  const plus = (v, kosong) => (Number(v) > 0 ? "" : v == null ? kosong : "Harus lebih dari 0");
+  const pinRule = (pin) => (!pin ? "Isi PIN dulu" : pin === badPin ? "PIN salah" : "");
+  // Pesan tiap kolom kalau isinya belum benar, "" kalau sudah.
+  const rule = {
+    tNama: () => (!partner ? "" : !tNama ? "Pilih partner" : tNama === "__baru" && tTipe !== "Tambah" ? "Partner baru hanya bisa setor" : ""),
+    tBaru: () => (!partner || tNama !== "__baru" ? "" : !tBaru.trim() ? "Isi nama partner" : tBaru.trim().length > 30 ? "Paling panjang 30 huruf" : ""),
+    tUsd: () => (Number(tUsd) ? "" : uRO ? "Tidak ada saldo untuk ditarik" : "Isi jumlah USD"),
+    tP: () => plus(tP, "Isi harga SOL"),
+    tS: () => plus(tS, "Isi saldo SOL"),
+    tD: () => (tD ? "" : "Isi tanggal"),
+    tPin: () => pinRule(tPin),
+    iD: () => (iD ? "" : "Isi tanggal"),
+    iS: () => plus(iS, "Isi saldo SOL"),
+    iP: () => plus(iP, "Isi harga SOL"),
+    iPin: () => pinRule(iPinVal()),
+  };
+  // Dihitung terus dari isiannya, jadi pesannya hilang sendiri begitu kolomnya dibenarkan.
+  const err = $derived(Object.fromEntries(cek.map((id) => [id, rule[id]()]).filter((x) => x[1])));
+
+  function periksa(...ids) {
+    tMsg = { text: "", kind: "" }; iMsgS = { text: "", kind: "" };
+    badPin = ""; cek = ids;
+    const bad = Object.keys(err);
+    if (!bad.length) { cek = []; return true; }
+    shakeFields(...bad);
+    return false;
+  }
+
+  // Penolakan server: PIN salah ditandai di kolomnya, sisanya (koneksi, data berubah) jadi pesan di bawah tombol.
+  function ditolak(j, id, pin) {
+    if (j.badPin) {
+      badPin = pin; cek = [id];
+      if (err[id]) { shakeFields(id); return { text: "", kind: "" }; }
+    }
+    return { text: j.error, kind: "err" };
+  }
 
   // ----- Setor / tarik -----
   let tNama = $state("");
@@ -109,6 +150,7 @@
   function tReset() {
     tEdit = null; tTouched = false; tDTouched = false;
     tUsd = null; tSol = null; tN = ""; tBaru = "";
+    cek = [];
   }
 
   function setTipe(v) {
@@ -124,18 +166,14 @@
   function onRefChange() { tTouched = false; tAuto(); }
 
   async function save() {
-    const nama = tNamaVal(), usdv = tSigned();
-    if (!nama) { tMsg = { text: "Isi nama partner", kind: "err" }; return; }
-    if (!usdv) { tMsg = { text: "Isi jumlah USD", kind: "err" }; return; }
-    if (acc().partner && tTipe !== "Tambah" && tNama === "__baru") { tMsg = { text: "Partner baru hanya bisa setor", kind: "err" }; return; }
+    if (!periksa("tNama", "tBaru", "tUsd", "tP", "tS", "tD", "tPin")) return;
     const pin = tPin;
-    if (!pin) { tMsg = { text: "Isi PIN dulu", kind: "err" }; return; }
-    const row = { d: tD, nama, tipe: tTipe, usd: usdv, harga: Number(tP), saldo: Number(tS), catatan: tN };
+    const row = { d: tD, nama: tNamaVal(), tipe: tTipe, usd: tSigned(), harga: Number(tP), saldo: Number(tS), catatan: tN };
     const body = tEdit == null ? { action: "add", row } : { action: "update", index: tEdit.i, old: tEdit.old, row };
     tSaving = true; tMsg = { text: "Menghubungi server...", kind: "load" };
     const j = await transaksiPost(pin, body);
     tSaving = false;
-    if (!j.ok) { if (j.error) tMsg = { text: j.error, kind: "err" }; return; }
+    if (!j.ok) { if (j.error) tMsg = ditolak(j, "tPin", pin); return; }
     if (tMem) rememberPin(pin); else forgetPin();
     buzz();
     tMsg = { text: "Tersimpan. Situs memperbarui data dalam sekitar 30 detik.", kind: "ok" };
@@ -143,13 +181,12 @@
   }
 
   async function removeTx(i, r) {
-    if (!confirm(`Hapus ${r.nama} ${r.tipe} ${usd(r.usd)} (${r.d})?`)) return;
+    if (!periksa("tPin") || !confirm(`Hapus ${r.nama} ${r.tipe} ${usd(r.usd)} (${r.d})?`)) return;
     const pin = tPin;
-    if (!pin) { tMsg = { text: "Isi PIN dulu", kind: "err" }; return; }
     tMsg = { text: "Menghubungi server...", kind: "load" };
     const j = await transaksiPost(pin, { action: "delete", index: i, old: r });
     if (j.ok) { if (tMem) rememberPin(pin); buzz(); tMsg = { text: "Terhapus.", kind: "ok" }; }
-    else if (j.error) tMsg = { text: j.error, kind: "err" };
+    else if (j.error) tMsg = ditolak(j, "tPin", pin);
   }
 
   function editTx(i, r) {
@@ -174,6 +211,7 @@
   let copyLabel = $state("Salin baris untuk Google Sheet");
 
   const hasRow = $derived(st.hist.some((x) => x.d === iD));
+  const iPinVal = () => iPin || tPin || pinSaved();
 
   function fillLive() {
     if (st.S.price) iP = Number(st.S.price.toFixed(4));
@@ -182,15 +220,14 @@
   }
 
   async function saveKor(action) {
-    const pin = iPin || tPin || pinSaved();
-    if (!pin) { iMsgS = { text: "Isi PIN dulu", kind: "err" }; return; }
+    const pin = iPinVal();
     iBusy = true; iMsgS = { text: "Menghubungi server...", kind: "load" };
     const payload = action === "delete"
       ? { action: "delete", d: iD }
       : { action: "upsert", d: iD, sol: Number(iS), price: Number(iP), dep: Number(iDep) || 0, note: iN };
     const j = await riwayatPost(pin, payload);
     iBusy = false;
-    if (!j.ok) { iMsgS = { text: j.error, kind: "err" }; return; }
+    if (!j.ok) { iMsgS = ditolak(j, "iPin", pin); return; }
     rememberPin(pin); buzz();
     iMsgS = action === "delete"
       ? { text: "Laporan terhapus.", kind: "ok" }
@@ -198,19 +235,15 @@
   }
 
   function saveKorClick() {
-    const sol = Number(iS), pr = Number(iP);
-    if (!iD || !sol || !pr) { iMsgS = { text: "Isi tanggal, saldo, dan harga", kind: "err" }; return; }
-    saveKor("upsert");
+    if (periksa("iD", "iS", "iP", "iPin")) saveKor("upsert");
   }
   function delKor() {
-    if (!iD || !confirm("Hapus laporan " + iD + "?")) return;
-    saveKor("delete");
+    if (periksa("iPin") && confirm("Hapus laporan " + iD + "?")) saveKor("delete");
   }
 
   async function copyRow() {
-    const sol = Number(iS), pr = Number(iP);
-    if (!iD || !sol || !pr) return;
-    const t = [iD, sol, pr, "", "", "", "", iN].join("\t");
+    if (!periksa("iD", "iS", "iP")) return;
+    const t = [iD, Number(iS), Number(iP), "", "", "", "", iN].join("\t");
     try { await navigator.clipboard.writeText(t); copyLabel = "Tersalin"; }
     catch (_) { copyLabel = "Gagal menyalin"; }
     setTimeout(() => (copyLabel = "Salin baris untuk Google Sheet"), 1500);
@@ -224,6 +257,10 @@
   </div>
 {/snippet}
 
+{#snippet salah(t)}
+  {#if t}<em class="er" transition:fold={{ gap: 2 }}>{t}</em>{/if}
+{/snippet}
+
 {#snippet saveLabel(busy, text)}
   {#key busy}<span class="mo-blur">{#if busy}{@html SPIN}Menyimpan...{:else}<Swap {text} />{/if}</span>{/key}
 {/snippet}
@@ -235,24 +272,25 @@
   <div class="fm" data-mo style="--ix:-24px;--iy:0px">
     {#if partner}
       <label class="fd full"><small>Partner</small>
-        <select id="tNama" bind:value={tNama} onchange={onNamaChange}>
+        <select id="tNama" bind:value={tNama} onchange={onNamaChange} aria-invalid={!!err.tNama}>
           {#each names as n}<option value={n}>{n}</option>{/each}
           <option value="__baru">Partner baru...</option>
         </select>
+        {@render salah(err.tNama)}
       </label>
       {#if tNama === "__baru"}
-        <label class="fd full" transition:fold={{ gap: 8 }}><small>Nama partner baru</small><input bind:value={tBaru} /></label>
+        <label class="fd full" transition:fold={{ gap: 8 }}><small>Nama partner baru</small><input id="tBaru" bind:value={tBaru} aria-invalid={!!err.tBaru} />{@render salah(err.tBaru)}</label>
       {/if}
     {/if}
 
     <div class="full pw"><Pills label="Jenis" items={partner ? [["Setor", "Tambah"], ["Tarik", "Tarik"], ["Tarik semua", "Tarik semua"]] : [["Setor", "Tambah"], ["Tarik", "Tarik"]]} value={tTipe} onpick={setTipe} /></div>
 
-    <label class="fd"><small>Jumlah (USD)</small><input id="tUsd" type="number" inputmode="decimal" step="any" placeholder="0" bind:value={tUsd} readonly={uRO} oninput={onUsdInput} /></label>
+    <label class="fd"><small>Jumlah (USD)</small><input id="tUsd" type="number" inputmode="decimal" step="any" placeholder="0" bind:value={tUsd} readonly={uRO} oninput={onUsdInput} aria-invalid={!!err.tUsd} />{@render salah(err.tUsd)}</label>
     <label class="fd"><small>SOL masuk/keluar</small><input id="tSol" type="number" inputmode="decimal" step="any" placeholder="Harga pasar" bind:value={tSol} oninput={onSolInput} /></label>
-    <label class="fd"><small>Harga SOL</small><input id="tP" type="number" inputmode="decimal" step="any" bind:value={tP} oninput={() => (tTouched = true)} /></label>
-    <label class="fd"><small>Saldo sebelum (SOL)</small><input id="tS" type="number" inputmode="decimal" step="any" bind:value={tS} oninput={() => (tTouched = true)} /></label>
-    <label class="fd"><small>Tanggal</small><input id="tD" type="date" bind:value={tD} oninput={() => (tDTouched = true)} /></label>
-    <label class="fd"><small>PIN</small><input id="tPin" type="password" inputmode="numeric" autocomplete="off" bind:value={tPin} /></label>
+    <label class="fd"><small>Harga SOL</small><input id="tP" type="number" inputmode="decimal" step="any" bind:value={tP} oninput={() => (tTouched = true)} aria-invalid={!!err.tP} />{@render salah(err.tP)}</label>
+    <label class="fd"><small>Saldo sebelum (SOL)</small><input id="tS" type="number" inputmode="decimal" step="any" bind:value={tS} oninput={() => (tTouched = true)} aria-invalid={!!err.tS} />{@render salah(err.tS)}</label>
+    <label class="fd"><small>Tanggal</small><input id="tD" type="date" bind:value={tD} oninput={() => (tDTouched = true)} aria-invalid={!!err.tD} />{@render salah(err.tD)}</label>
+    <label class="fd"><small>PIN</small><input id="tPin" type="password" inputmode="numeric" autocomplete="off" bind:value={tPin} aria-invalid={!!err.tPin} />{@render salah(err.tPin)}</label>
     <label class="fd full"><small>Catatan</small><input id="tN" bind:value={tN} /></label>
 
     <label class="ck full"><span>Dana sudah masuk/keluar di wallet</span><input type="checkbox" bind:checked={tRef} onchange={onRefChange} /></label>
@@ -296,12 +334,12 @@
   </div>
 {:else}
   <div class="fm" data-mo style="--ix:24px;--iy:0px">
-    <label class="fd"><small>Tanggal</small><input id="iD" type="date" bind:value={iD} /></label>
+    <label class="fd"><small>Tanggal</small><input id="iD" type="date" bind:value={iD} aria-invalid={!!err.iD} />{@render salah(err.iD)}</label>
     <label class="fd"><small>Setor (+) / tarik (−) USD</small><input id="iDep" type="number" inputmode="decimal" step="any" placeholder="0" bind:value={iDep} /></label>
-    <label class="fd"><small>Saldo (SOL)</small><input id="iS" type="number" inputmode="decimal" step="any" bind:value={iS} /></label>
-    <label class="fd"><small>Harga SOL (USD)</small><input id="iP" type="number" inputmode="decimal" step="any" bind:value={iP} /></label>
+    <label class="fd"><small>Saldo (SOL)</small><input id="iS" type="number" inputmode="decimal" step="any" bind:value={iS} aria-invalid={!!err.iS} />{@render salah(err.iS)}</label>
+    <label class="fd"><small>Harga SOL (USD)</small><input id="iP" type="number" inputmode="decimal" step="any" bind:value={iP} aria-invalid={!!err.iP} />{@render salah(err.iP)}</label>
     <label class="fd full"><small>Catatan</small><textarea id="iN" rows="2" bind:value={iN}></textarea></label>
-    <label class="fd full"><small>PIN</small><input id="iPin" type="password" inputmode="numeric" autocomplete="off" bind:value={iPin} /></label>
+    <label class="fd full"><small>PIN</small><input id="iPin" type="password" inputmode="numeric" autocomplete="off" bind:value={iPin} aria-invalid={!!err.iPin} />{@render salah(err.iPin)}</label>
     <div class="full">
       <div class="two">
         <button class="btn g" type="button" onclick={fillLive}>Isi dari data live</button>
@@ -325,6 +363,8 @@
   .pw { padding: 2px; border-radius: 99px; background: var(--pc-surface-1); }
   .fd { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; padding: 9px 12px 8px; border-radius: 14px; background: var(--pc-surface-1); cursor: text; }
   .fd:focus-within { box-shadow: inset 0 0 0 1.5px var(--pc-primary); }
+  .fd:has([aria-invalid="true"]) { box-shadow: inset 0 0 0 1.5px var(--pc-destructive); }
+  .er { font-size: 12px; line-height: 16px; font-style: normal; color: var(--pc-destructive); }
   .fd small { font-size: 12px; line-height: 16px; color: var(--pc-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* 17px: di bawah 16px Safari iOS memperbesar halaman saat input difokus. */
   .fd input, .fd select, .fd textarea { width: 100%; min-width: 0; padding: 0; border-radius: 0; background: none; font-size: 17px; line-height: 24px; height: 24px; font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; }

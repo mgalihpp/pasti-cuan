@@ -241,7 +241,7 @@ Every component lists its states: **default · pressed · disabled · loading ·
 | Pressed | `transform: scale(.98)`, background `filter: brightness(.9)` |
 | Disabled | Background `--pc-surface-1`, label `--pc-text-3`. `aria-disabled="true"` |
 | Loading | Label stays. A 16pt spinner replaces the leading icon. Input locked. `aria-busy="true"` |
-| Error | Destructive text beneath the button; shake 3× 6pt, 300ms (removed under reduced motion) |
+| Error | Destructive text beneath the button; shake 3× 6pt, 300ms (removed under reduced motion). Only for failures that belong to no field (connection, stale data); a wrong value is marked on its field (4.4) |
 
 ### 4.2 Cards
 
@@ -278,7 +278,9 @@ States: default, pressed (surface 2, 150ms), selected (accent check), loading (s
 | PIN | `type="password" inputmode="numeric"`, 6 digit boxes | Auto-advance; `autocomplete="off"` |
 | Checkbox / toggle | Switch 51×31pt, track `--pc-surface-3` (off), `--pc-success` (on) | Toggle on = green, following iOS convention |
 
-States: default (no border), focus (2pt ring in `--pc-primary`, 2pt offset), filled, disabled (`--pc-text-3`), error (1pt border `--pc-destructive` and helper text), loading.
+States: default (no border), focus (2pt ring in `--pc-primary`, 2pt offset), filled, disabled (`--pc-text-3`), error (1.5pt inset ring `--pc-destructive` and helper text under the value), loading.
+
+Validation runs on submit and marks every wrong field at once. The first one takes focus and scrolls to the center. A mark disappears as soon as its value is valid. A PIN rejected by the server is marked on the PIN field.
 
 ### 4.5 Segmented control
 
@@ -398,7 +400,7 @@ Code: `src/motion.css` (keyframes and entrance patterns), `src/lib/motion.js` (e
 | Other live numbers | Only the changed digit swaps: the old one fades up, the new one rises in. Digits are never cropped, so no odometer window |
 | Numbers changed by a choice | Changed digits hop |
 | Sheets, menus, folds | Slide up, scale from the trigger, open their own space |
-| Form messages | Errors shake, success draws a check mark |
+| Form messages | Wrong fields shake and their message folds open, other errors shake under the button, success draws a check mark |
 
 Cost rules, from measurements on a CPU slowed 4x:
 - The digit entrance is limited to the main number of a page. On every number at once it dropped frames on page changes.

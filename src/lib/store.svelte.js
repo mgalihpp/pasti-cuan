@@ -402,25 +402,25 @@ export function updText(now) {
 // ---------- kirim ke API (PIN) ----------
 let tBusy = false;
 
-// Laporan harian (/api/riwayat). Hasil: { ok, error }.
+// Laporan harian (/api/riwayat). Hasil: { ok, badPin, error }.
 export async function riwayatPost(pin, payload) {
   try {
     const r = await fetch("/api/riwayat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pin, acc: acc().id, ...payload }) });
     const j = await r.json().catch(() => ({ error: "respons tidak terbaca" }));
-    if (!r.ok) return { ok: false, error: j.error || "Gagal menyimpan" };
+    if (!r.ok) return { ok: false, badPin: r.status === 401, error: j.error || "Gagal menyimpan" };
     st.hist = j.rows; rebuild();
     return { ok: true };
   } catch (e) { return { ok: false, error: "Tidak bisa terhubung ke server" }; }
 }
 
-// Transaksi partner (/api/transaksi). Hasil: { ok, error }.
+// Transaksi partner (/api/transaksi). Hasil: { ok, badPin, error }.
 export async function transaksiPost(pin, body) {
   if (tBusy) return { ok: false, error: null };
   tBusy = true;
   try {
     const r = await fetch("/api/transaksi", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pin, acc: acc().id, ...body }) });
     const j = await r.json().catch(() => ({ error: "respons tidak terbaca" }));
-    if (!r.ok) return { ok: false, error: j.error || "Gagal menyimpan" };
+    if (!r.ok) return { ok: false, badPin: r.status === 401, error: j.error || "Gagal menyimpan" };
     st.T.rows = j.rows;
     return { ok: true };
   } catch (e) { return { ok: false, error: "Tidak bisa terhubung ke server" }; }

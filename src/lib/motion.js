@@ -65,3 +65,12 @@ export function flashFields(...ids) {
     document.getElementById(id)?.closest(".fd")?.animate([{ backgroundColor: "rgba(64, 156, 255, .35)" }, {}], { duration: 700, easing: "ease-out" });
   }
 }
+
+// Kolom yang isinya salah bergetar. Yang pertama difokus dan digulir ke tengah, jauh dari header, nav, dan keyboard.
+export function shakeFields(...ids) {
+  const els = ids.map((id) => document.getElementById(id)).filter(Boolean);
+  const move = calm() ? [{ opacity: 0.4 }, {}] : [{}, { translate: "6px 0", offset: 0.28 }, { translate: "-6px 0", offset: 0.57 }, { translate: "4px 0", offset: 0.78 }, {}];
+  for (const el of els) el.closest(".fd").animate(move, { duration: 300, easing: "ease-out" });
+  els[0]?.focus({ preventScroll: true });
+  els[0]?.closest(".fd").scrollIntoView({ block: "center", behavior: calm() ? "auto" : "smooth" });
+}

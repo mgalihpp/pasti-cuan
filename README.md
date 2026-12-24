@@ -39,7 +39,7 @@ Environment variable (Vercel dan GitHub Secrets):
 | Variabel | Fungsi |
 | --- | --- |
 | `SOLANA_RPC_URL` | Endpoint RPC Solana |
-| `APP_PIN` | PIN untuk menyimpan transaksi dan riwayat dari aplikasi |
+| `APP_PIN` | PIN untuk menyimpan transaksi dan riwayat dari aplikasi. Salah 3 kali dari satu IP: terkunci 15 menit |
 | `GITHUB_TOKEN` | Token fine-grained, *Contents: write* untuk repo ini |
 | `GITHUB_REPO` | Opsional, default `mgalihpp/pasti-cuan` |
 

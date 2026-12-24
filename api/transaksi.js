@@ -1,9 +1,8 @@
 // Tambah / ubah / hapus transaksi partner. Menulis ke data/transaksi.json di GitHub lewat token milik pemilik repo.
 // Env Vercel: GITHUB_TOKEN (fine-grained, Contents: write untuk repo ini saja), APP_PIN.
-import crypto from "node:crypto";
+import { tolakPin } from "./_pin.js";
 const REPO = process.env.GITHUB_REPO || "mgalihpp/pasti-cuan";
 const TIPE = ["Tambah", "Tarik", "Tarik semua"];
-const sha = (s) => crypto.createHash("sha256").update(String(s)).digest();
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : NaN);
 
 function clean(r, pribadi) {
@@ -26,7 +25,8 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "POST saja" });
   if (!process.env.GITHUB_TOKEN || !process.env.APP_PIN) return res.status(503).json({ error: "Belum diatur: GITHUB_TOKEN dan APP_PIN" });
   let b; try { b = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {}; } catch { return res.status(400).json({ error: "format salah" }); }
-  if (!crypto.timingSafeEqual(sha(b.pin), sha(process.env.APP_PIN))) { await new Promise((r) => setTimeout(r, 800)); return res.status(401).json({ error: "PIN salah" }); }
+  const tolak = await tolakPin(req, b.pin);
+  if (tolak) return res.status(tolak.status).json({ error: tolak.error });
   const pribadi = b.acc === "pribadi", FILE = pribadi ? "data/pribadi/transaksi.json" : "data/transaksi.json";
   try {
     const g = await gh(`contents/${FILE}?ref=main`);

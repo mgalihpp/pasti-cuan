@@ -69,7 +69,8 @@
   let tMem = $state(false);
   let uRO = $state(false);
   let tEdit = $state(null);
-  let tTouched = $state(false);
+  let tPOwn = $state(false); // harga sudah diketik sendiri
+  let tSOwn = $state(false); // saldo sudah diketik sendiri
   let tDTouched = $state(false);
   let tSaving = $state(false);
   let tMsg = $state({ text: "", kind: "" });
@@ -82,18 +83,19 @@
   const tNamaVal = () => (!acc().partner ? "Saya" : tNama === "__baru" ? tBaru.trim() : tNama);
   const tSigned = () => { const v = Number(tUsd) || 0; return tTipe === "Tambah" ? Math.abs(v) : -Math.abs(v); };
 
-  // Saldo dan harga otomatis dari data live (kecuali sudah diubah pengguna).
+  // Jumlah "Tarik semua", harga, dan saldo otomatis dari data live. Harga dan saldo yang diketik sendiri tidak ditimpa.
   function tAuto() {
-    if (tTouched || !st.last) return;
+    if (!st.last) return;
     const pr = st.S.price || st.last.price, live = haveAll() && st.S.price, tot = live ? totalSol() : st.last.sol;
-    if (tTipe === "Tarik semua") {
+    if (uRO && !tEdit) {
       const pc = partnerCalc(), p = pc && pc.P.find((x) => x.nama === tNamaVal());
       tUsd = p && !p.keluar ? Number(p.nilaiUsd.toFixed(2)) : null;
     }
     const sg = tSigned(), sol = Number(tSol) > 0 && sg ? Math.abs(Number(tSol)) * Math.sign(sg) : 0;
     // SOL aktual diisi: harga = USD / SOL, supaya setoran tepat sebesar SOL yang benar-benar masuk/keluar.
-    tP = sol ? Number((sg / sol).toFixed(6)) : Number(Number(pr).toFixed(4));
-    tS = Number((tot - (tRef ? (sol || sg / pr) : 0)).toFixed(6));
+    if (!tPOwn) tP = sol ? Number((sg / sol).toFixed(6)) : Number(Number(pr).toFixed(4));
+    const harga = tPOwn && Number(tP) > 0 ? Number(tP) : pr;
+    if (!tSOwn) tS = Number((tot - (tRef ? (sol || sg / harga) : 0)).toFixed(6));
   }
 
   // Ikuti harga/saldo live dan pilihan nama (tanpa menimpa isian yang sudah diubah).
@@ -148,7 +150,7 @@
   });
 
   function tReset() {
-    tEdit = null; tTouched = false; tDTouched = false;
+    tEdit = null; tPOwn = tSOwn = false; tDTouched = false;
     tUsd = null; tSol = null; tN = ""; tBaru = "";
     cek = [];
   }
@@ -161,9 +163,10 @@
   }
 
   function onNamaChange() { tAuto(); }
-  function onUsdInput() { tTouched = false; tAuto(); }
-  function onSolInput() { tTouched = false; tAuto(); }
-  function onRefChange() { tTouched = false; tAuto(); }
+  function onUsdInput() { tPOwn = tSOwn = false; tAuto(); }
+  function onSolInput() { tPOwn = tSOwn = false; tAuto(); }
+  function onHargaInput() { tPOwn = true; tAuto(); }
+  function onRefChange() { tSOwn = false; tAuto(); }
 
   async function save() {
     if (!periksa("tNama", "tBaru", "tUsd", "tP", "tS", "tD", "tPin")) return;
@@ -190,7 +193,7 @@
   }
 
   function editTx(i, r) {
-    tEdit = { i, old: r }; tTouched = true;
+    tEdit = { i, old: r }; tPOwn = tSOwn = true;
     tNama = r.nama; tBaru = "";
     tTipe = r.tipe; uRO = false;
     tUsd = Math.abs(r.usd); tSol = null; tD = r.d; tP = r.harga; tS = r.saldo; tN = r.catatan || "";
@@ -287,8 +290,8 @@
 
     <label class="fd"><small>Jumlah (USD)</small><input id="tUsd" type="number" inputmode="decimal" step="any" placeholder="0" bind:value={tUsd} readonly={uRO} oninput={onUsdInput} aria-invalid={!!err.tUsd} />{@render salah(err.tUsd)}</label>
     <label class="fd"><small>SOL masuk/keluar</small><input id="tSol" type="number" inputmode="decimal" step="any" placeholder="Harga pasar" bind:value={tSol} oninput={onSolInput} /></label>
-    <label class="fd"><small>Harga SOL</small><input id="tP" type="number" inputmode="decimal" step="any" bind:value={tP} oninput={() => (tTouched = true)} aria-invalid={!!err.tP} />{@render salah(err.tP)}</label>
-    <label class="fd"><small>Saldo sebelum (SOL)</small><input id="tS" type="number" inputmode="decimal" step="any" bind:value={tS} oninput={() => (tTouched = true)} aria-invalid={!!err.tS} />{@render salah(err.tS)}</label>
+    <label class="fd"><small>Harga SOL</small><input id="tP" type="number" inputmode="decimal" step="any" bind:value={tP} oninput={onHargaInput} aria-invalid={!!err.tP} />{@render salah(err.tP)}</label>
+    <label class="fd"><small>Saldo sebelum (SOL)</small><input id="tS" type="number" inputmode="decimal" step="any" bind:value={tS} oninput={() => (tSOwn = true)} aria-invalid={!!err.tS} />{@render salah(err.tS)}</label>
     <label class="fd"><small>Tanggal</small><input id="tD" type="date" bind:value={tD} oninput={() => (tDTouched = true)} aria-invalid={!!err.tD} />{@render salah(err.tD)}</label>
     <label class="fd"><small>PIN</small><input id="tPin" type="password" inputmode="numeric" autocomplete="off" bind:value={tPin} aria-invalid={!!err.tPin} />{@render salah(err.tPin)}</label>
     <label class="fd full"><small>Catatan</small><input id="tN" bind:value={tN} /></label>

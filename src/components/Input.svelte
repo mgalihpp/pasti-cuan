@@ -92,6 +92,8 @@
       tUsd = p && !p.keluar ? Number(p.nilaiUsd.toFixed(2)) : null;
     }
     const sg = tSigned(), sol = Number(tSol) > 0 && sg ? Math.abs(Number(tSol)) * Math.sign(sg) : 0;
+    // Transaksi lama: harga dan saldonya milik hari itu, jadi tidak diisi dari data live.
+    if (tEdit) { if (!tPOwn) tP = sol ? Number((sg / sol).toFixed(6)) : tEdit.old.harga; return; }
     // SOL aktual diisi: harga = USD / SOL, supaya setoran tepat sebesar SOL yang benar-benar masuk/keluar.
     if (!tPOwn) tP = sol ? Number((sg / sol).toFixed(6)) : Number(Number(pr).toFixed(4));
     const harga = tPOwn && Number(tP) > 0 ? Number(tP) : pr;
@@ -100,7 +102,7 @@
 
   // Ikuti harga/saldo live dan pilihan nama (tanpa menimpa isian yang sudah diubah).
   $effect(() => {
-    void st.T; void st.last; void st.S.price; void totalSol(); void haveAll(); void tTipe; void tNama; void tRef;
+    void st.T; void st.last; void st.S.price; void totalSol(); void haveAll(); void tTipe; void tNama; void tRef; void tEdit;
     untrack(() => {
       if (!tDTouched && !tEdit) tD = wibToday();
       tAuto();
@@ -163,7 +165,7 @@
   }
 
   function onNamaChange() { tAuto(); }
-  function onUsdInput() { tPOwn = tSOwn = false; tAuto(); }
+  function onUsdInput() { if (!tEdit) tPOwn = tSOwn = false; tAuto(); }
   function onSolInput() { tPOwn = tSOwn = false; tAuto(); }
   function onHargaInput() { tPOwn = true; tAuto(); }
   function onRefChange() { tSOwn = false; tAuto(); }
@@ -296,7 +298,9 @@
     <label class="fd"><small>PIN</small><input id="tPin" type="password" inputmode="numeric" autocomplete="off" bind:value={tPin} aria-invalid={!!err.tPin} />{@render salah(err.tPin)}</label>
     <label class="fd full"><small>Catatan</small><input id="tN" bind:value={tN} /></label>
 
-    <label class="ck full"><span>Dana sudah masuk/keluar di wallet</span><input type="checkbox" bind:checked={tRef} onchange={onRefChange} /></label>
+    {#if !tEdit}
+      <label class="ck full" transition:fold={{ gap: 8 }}><span>Dana sudah masuk/keluar di wallet</span><input type="checkbox" bind:checked={tRef} onchange={onRefChange} /></label>
+    {/if}
     <label class="ck full"><span>Ingat PIN di perangkat ini</span><input type="checkbox" bind:checked={tMem} /></label>
 
     <div class="full">

@@ -33,7 +33,7 @@
         <li id={idBase ? idBase + i : null} role={idBase ? "option" : null} aria-selected={idBase ? act === i : null}>
           <button type="button" class="it" tabindex={idBase ? -1 : 0} onclick={() => pick(p)} onpointerenter={(e) => onhover && e.pointerType === "mouse" && onhover(i)}>
             <span class="tk" aria-hidden="true">{@render tok(p.x, p.mx)}{@render tok(p.y, p.my)}</span>
-            <span class="nm"><b>{p.x}/{p.y}</b><small>{#if p.bin}Bin {p.bin} · {/if}{compact(p.tvl)}</small></span>
+            <span class="nm"><b>{p.x}/{p.y}{#if p.pro}<span class="pro">DLMM Pro</span>{/if}</b><small>{#if p.pro}Tick {p.bin || "?"} · {:else if p.bin}Bin {p.bin} · {/if}{compact(p.tvl)}</small></span>
             {#if mlab}<span class="mt num">{#if kind === "top"}<span class="rk-pill up">{mval(p)}</span>{:else}{mval(p)}{/if}</span>{:else}<span class="chev" aria-hidden="true">›</span>{/if}
           </button>
         </li>
@@ -57,6 +57,7 @@
   .tk img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .nm b { font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pro { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 650; letter-spacing: .02em; padding: 1px 6px; border-radius: 99px; vertical-align: 1px; }
   .nm small { font-size: 12px; line-height: 16px; color: var(--pc-text-2); white-space: nowrap; }
   .mt { flex: none; font-size: 15px; line-height: 20px; font-weight: 600; text-align: right; }
   .mt .rk-pill { font-size: 13px; line-height: 20px; }

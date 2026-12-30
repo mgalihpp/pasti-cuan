@@ -38,6 +38,11 @@ svg.ic { display: inline-block; width: 13px; height: 13px; vertical-align: -2px;
 .up { color: var(--pc-success); }
 .dn { color: var(--pc-destructive); }
 .mut { color: var(--pc-text-2); }
+/* Badge DLMM Pro: gold dengan kilau yang lewat berkala. */
+.pro { position: relative; overflow: hidden; isolation: isolate; background: linear-gradient(180deg, rgba(255, 220, 130, .30), rgba(184, 134, 36, .18)); color: #f0d078; box-shadow: inset 0 0 0 .5px rgba(240, 208, 120, .38), 0 0 10px rgba(232, 184, 74, .22); }
+.pro::after { content: ""; position: absolute; inset: -30% -50%; background: linear-gradient(105deg, transparent 38%, rgba(255, 248, 220, .78) 50%, transparent 62%); transform: translateX(-70%); animation: proshine 2.6s ease-in-out infinite; pointer-events: none; }
+@keyframes proshine { 0%, 42% { transform: translateX(-70%); } 72%, 100% { transform: translateX(70%); } }
+@media (prefers-reduced-motion: reduce) { .pro::after { animation: none; opacity: 0; } }
 .tg-hid { display: none !important; }
 
 #app { max-width: 480px; margin: 0 auto; min-height: 100vh; background: var(--pc-bg); position: relative; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }

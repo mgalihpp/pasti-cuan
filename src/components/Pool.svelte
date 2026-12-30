@@ -1,5 +1,5 @@
 <script>
-  // Tab Pool (akun pribadi): cari pool DLMM lain lalu buka analitiknya di halaman grafik.
+  // Tab Pool (akun pribadi): cari pool DLMM dan DLMM Pro lalu buka analitiknya di halaman grafik.
   // Kotak cari langsung di halaman; selama kosong tampil pool terakhir dibuka + daftar Ramai / Top performa / Terbaru.
   import { onMount } from "svelte";
   import { st, findPools, loadIcons, POOL_LISTS } from "../lib/store.svelte.js";

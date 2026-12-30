@@ -1,5 +1,6 @@
 // State aplikasi (satu sumber) dan semua pengambilan data. Port dari logika script index.html lama.
 import { rawBins, accGetter, binArrayPda, decodeBin, arrIdx, lbPairActive, BIN_SLOTS } from "./dlmmbins.js";
+import { PROAPI, proPool, proRow, proBins, proTok } from "./dlmmpro.js";
 import { ACCS, RPCS, USDC_MINT, WSOL, POS_RENT, calcPartners, pendingDep, partnerHistory, fmt, wibToday, tgl } from "./logic.js";
 
 const ls = {
@@ -189,6 +190,47 @@ async function getBins(q) {
   finally { q.done = true; }
 }
 
+async function proPages(path) {
+  const out = [];
+  for (let page = 1; page <= 20; page++) {
+    const j = await dget(PROAPI + path + (path.includes("?") ? "&" : "?") + "page_size=100&page=" + page);
+    const rows = j.data || [];
+    out.push(...rows);
+    if (!rows.length || page >= (j.pages || 1)) break;
+  }
+  return out;
+}
+
+// Posisi DLMM Pro yang masih terbuka. Gagal di sini tidak menjatuhkan posisi DLMM biasa.
+async function openPro(w, prev) {
+  const groups = await proPages("wallets/" + w + "/positions/pools?status=open");
+  const pools = [];
+  let pos = 0, fee = 0, pnl = 0, n = 0;
+  for (const g of groups) {
+    pos += +g.balances_sol || 0; fee += +g.unclaimed_fees_sol || 0; pnl += +g.pnl_sol || 0; n += g.positions_open || 0;
+    const info = await getPool(g.pool_address).catch(() => null);
+    const ps = await proPages("wallets/" + w + "/positions/pools/" + g.pool_address + "?status=open");
+    const o = prev.find((x) => x.pro && x.addr === g.pool_address);
+    const bins = proBins(ps);
+    pools.push({
+      addr: g.pool_address, pro: true, w, x: info?.x || o?.x || "?", y: info?.y || o?.y || "?",
+      mx: info?.mx, my: info?.my, ix: (info?.mx && st.ic[info.mx]) || o?.ix || null, iy: (info?.my && st.ic[info.my]) || o?.iy || null,
+      bin: 1, spacing: g.pool?.tick_spacing ?? info?.bin ?? null,
+      act: g.pool?.tick_current_id ?? o?.act ?? null, px: g.pool?.pool_price ?? info?.px ?? o?.px ?? null,
+      bins: bins.length ? bins : o?.bins, tok: proTok(ps) || o?.tok || null, done: true,
+      sol: +g.balances_sol || 0, fee: +g.unclaimed_fees_sol || 0, pnl: +g.pnl_sol || 0, out: !!g.out_of_range,
+      pk: ps.map((p) => p.position_address).filter(Boolean),
+    });
+  }
+  loadIcons(pools.flatMap((p) => [p.mx, p.my]));
+  return { pools, pos, fee, pnl, n };
+}
+
+async function proLife(w) {
+  const rows = await proPages("wallets/" + w + "/positions/pools?status=closed");
+  return rows.reduce((t, p) => ({ sol: t.sol + (+p.pnl_sol || 0), usd: t.usd + (+p.pnl_usd || 0), n: t.n + (p.positions_closed || 0) }), { sol: 0, usd: 0, n: 0 });
+}
+
 let nOpen = null;
 export async function getDlmm() {
   const S = st.S;
@@ -196,11 +238,16 @@ export async function getDlmm() {
     await Promise.all(wallets().map(async (w) => {
       const j = await jget("https://dlmm.datapi.meteora.ag/portfolio/open?user=" + w.a), t = j.total || {};
       const prev = S.dl[w.a]?.pools || [];
-      S.dl[w.a] = { pos: +(t.balancesSol || 0), fee: +(t.unclaimedFeesSol || 0), pnl: +(t.pnlSol || 0), rent: S.dl[w.a]?.rent, n: j.totalPositions || 0, pools: (j.pools || []).map((p) => { const addr = p.poolAddress || p.address || p.pool_address || "", o = prev.find((x) => x.addr && x.addr === addr); return { addr, bins: o?.bins, act: o?.act, px: o?.px, tok: o?.tok, lq: o?.lq, lqT: o?.lqT, ix: p.tokenXIcon || null, iy: p.tokenYIcon || null, done: !!o?.done, w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange }; }) };
-      await Promise.all(S.dl[w.a].pools.filter((q) => q.addr).map((q) => getBins(q)));
+      const classic = (j.pools || []).map((p) => { const addr = p.poolAddress || p.address || p.pool_address || "", o = prev.find((x) => x.addr && x.addr === addr && !x.pro); return { addr, bins: o?.bins, act: o?.act, px: o?.px, tok: o?.tok, lq: o?.lq, lqT: o?.lqT, ix: p.tokenXIcon || null, iy: p.tokenYIcon || null, done: !!o?.done, w: w.a, x: p.tokenX, y: p.tokenY, bin: p.binStep, sol: +(p.balancesSol || 0), fee: +(p.unclaimedFeesSol || 0), pnl: +(p.pnlSol || 0), out: !!p.outOfRange }; });
+      const pro = await openPro(w.a, prev).catch(() => ({ pools: prev.filter((x) => x.pro), pos: 0, fee: 0, pnl: 0, n: 0 }));
+      S.dl[w.a] = { pos: +(t.balancesSol || 0) + pro.pos, fee: +(t.unclaimedFeesSol || 0) + pro.fee, pnl: +(t.pnlSol || 0) + pro.pnl, rent: S.dl[w.a]?.rent, n: (j.totalPositions || 0) + pro.n, pools: classic.concat(pro.pools) };
+      await Promise.all(S.dl[w.a].pools.filter((q) => q.addr && !q.pro).map((q) => getBins(q)));
       const pk = [...new Set(S.dl[w.a].pools.flatMap((q) => q.pk || []))];
       S.dl[w.a].rent = await posRent(pk, Math.max(S.dl[w.a].n, pk.length));
-      try { const l = await jget("https://dlmm.datapi.meteora.ag/portfolio/total?user=" + w.a); S.life[w.a] = { sol: +(l.totalPnlSol || 0), usd: +(l.totalPnlUsd || 0), n: l.totalClosedPositions || 0 }; } catch (_) {}
+      let life = null;
+      try { const l = await jget("https://dlmm.datapi.meteora.ag/portfolio/total?user=" + w.a); life = { sol: +(l.totalPnlSol || 0), usd: +(l.totalPnlUsd || 0), n: l.totalClosedPositions || 0 }; } catch (_) {}
+      try { const pl = await proLife(w.a); life = life ? { sol: life.sol + pl.sol, usd: life.usd + pl.usd, n: life.n + pl.n } : pl; } catch (_) {}
+      if (life) S.life[w.a] = life;
     }));
     S.ok.dl = true; S.t.dl = Date.now();
     // Jumlah posisi terbuka berubah = ada yang baru ditutup/dibuka: riwayat langsung diperbarui.
@@ -276,6 +323,48 @@ async function closedOfWallet(w, cut) {
   return res.flat();
 }
 
+async function closedProPool(w, g, cut) {
+  const k = "pro:" + w + g.pool_address, c = clCache.get(k), last = g.last_activity_at;
+  if (c && c.last === last && c.cut <= cut) return c.list;
+  const inc = c && c.cut <= cut ? c.list.reduce((m, x) => Math.max(m, x.close), 0) : null;
+  const known = new Set(inc != null ? c.list.map((x) => x.id) : []);
+  const stop = inc ?? cut;
+  const meta = await getPool(g.pool_address).catch(() => null);
+  const out = [];
+  for (let page = 1; page <= 20; page++) {
+    const j = await dget(PROAPI + "wallets/" + w + "/positions/pools/" + g.pool_address + "?status=closed&page_size=100&page=" + page);
+    const ps = j.data || [];
+    for (const x of ps) {
+      if (!x.is_closed || !(x.closed_at >= cut) || known.has(x.position_address)) continue;
+      out.push({
+        id: x.position_address, w, pool: g.pool_address, pro: true,
+        x: meta?.x || "?", y: meta?.y || "?", mx: meta?.mx, my: meta?.my,
+        ix: (meta?.mx && st.ic[meta.mx]) || null, iy: (meta?.my && st.ic[meta.my]) || null,
+        open: x.created_at || x.closed_at, close: x.closed_at, sol: +x.pnl_sol || 0, usd: +x.pnl_usd || 0, pct: +x.pnl_sol_pct_change || 0,
+        fee: +(x.all_time_fees?.total?.sol) || 0,
+      });
+    }
+    const oldest = ps.length ? ps[ps.length - 1].closed_at : 0;
+    if (page >= (j.pages || 1) || !ps.length || oldest <= stop) break;
+  }
+  const list = inc != null ? out.concat(c.list).sort((a, b) => b.close - a.close) : out;
+  clCache.set(k, { last, cut: inc != null ? c.cut : cut, list });
+  return list;
+}
+
+async function closedProWallet(w, cut) {
+  const pools = [];
+  for (let page = 1; page <= 10; page++) {
+    const j = await dget(PROAPI + "wallets/" + w + "/positions/pools?status=closed&page_size=100&page=" + page);
+    const all = j.data || [], ok = all.filter((p) => p.last_activity_at >= cut);
+    pools.push(...ok);
+    if (ok.length < all.length || page >= (j.pages || 1) || !all.length) break;
+  }
+  const res = [];
+  for (let i = 0; i < pools.length; i += 3) res.push(...(await Promise.all(pools.slice(i, i + 3).map((p) => closedProPool(w, p, cut)))));
+  return res.flat();
+}
+
 let again = false;
 // force: abaikan jeda 60 detik (mis. saat rentang hari diperluas).
 export async function getClosed(force) {
@@ -285,10 +374,15 @@ export async function getClosed(force) {
   C.busy = true;
   const aid = acc().id, cut = clCut();
   try {
-    const all = (await Promise.all(wallets().map((w) => closedOfWallet(w.a, cut)))).flat();
+    const all = (await Promise.all(wallets().map(async (w) => {
+      const classic = await closedOfWallet(w.a, cut);
+      const pro = await closedProWallet(w.a, cut).catch(() => []);
+      return classic.concat(pro);
+    }))).flat();
     if (aid !== acc().id) return;
     const seen = new Set();
     C.list = all.filter((x) => !seen.has(x.id) && seen.add(x.id)).sort((a, b) => b.close - a.close);
+    loadIcons(C.list.flatMap((x) => [x.mx, x.my]));
     C.cut = cut; C.t = Date.now(); C.err = false;
   } catch (_) { if (aid === acc().id) C.err = true; }
   finally { saveClCache(); C.busy = false; if (again) { again = false; getClosed(true); } }
@@ -432,10 +526,14 @@ export async function transaksiPost(pin, body) {
 const ohlcvCache = new Map();
 const TF_SEC = { "5m": 300, "30m": 1800, "1h": 3600, "2h": 7200, "4h": 14400, "12h": 43200, "24h": 86400 };
 // API menolak rentang di atas ~100 candle ("time range too large"), jadi dipecah per 90 candle.
+async function poolApi(addr) {
+  try { return (await getPool(addr)).pro ? PROAPI : DATAPI; } catch (_) { return DATAPI; }
+}
 async function series(addr, path, tf, days) {
+  const base = await poolApi(addr);
   const step = TF_SEC[tf] * 90, end = Math.floor(Date.now() / 1000), start = end - days * 86400;
   const parts = [];
-  for (let a = start; a < end; a += step) parts.push(dget(DATAPI + "pools/" + addr + "/" + path + "?timeframe=" + tf + "&start_time=" + a + "&end_time=" + Math.min(a + step, end)));
+  for (let a = start; a < end; a += step) parts.push(dget(base + "pools/" + addr + "/" + path + "?timeframe=" + tf + "&start_time=" + a + "&end_time=" + Math.min(a + step, end)));
   const seen = new Map();
   for (const j of await Promise.all(parts)) for (const x of j.data || []) seen.set(x.timestamp, x);
   // Candle yang belum dimulai (API kadang ikut mengirimnya) dibuang.
@@ -463,21 +561,34 @@ export async function getVolHist(addr, days, tf = "1h") {
 // USD kecuali yang berakhiran Sol. Null kalau tidak ada posisi. Disimpan 60 detik.
 const posCache = new Map();
 export async function getPosStats(addr) {
-  const ws = wallets().filter((w) => (st.S.dl[w.a]?.pools || []).some((p) => p.addr === addr)).map((w) => w.a);
+  const held = wallets().flatMap((w) => (st.S.dl[w.a]?.pools || []).filter((p) => p.addr === addr).map((p) => ({ w: w.a, pro: !!p.pro })));
+  const ws = [...new Set(held.map((x) => x.w))];
   const k = addr + ws.join(), c = posCache.get(k);
   if (c && Date.now() - c.at < 60000) return c.p;
-  const ps = (await Promise.all(ws.map((w) => jget(DATAPI + "positions/" + addr + "/pnl?user=" + w + "&status=open&page_size=100")))).flatMap((j) => j.positions || []);
+  const pro = held.some((x) => x.pro);
+  const ps = pro
+    ? (await Promise.all(ws.map((w) => proPages("wallets/" + w + "/positions/pools/" + addr + "?status=open")))).flat()
+    : (await Promise.all(ws.map((w) => jget(DATAPI + "positions/" + addr + "/pnl?user=" + w + "&status=open&page_size=100")))).flatMap((j) => j.positions || []);
   let p = null;
   if (ps.length) {
     p = { fee: 0, feeSol: 0, val: 0, fpt: 0, open: Infinity, n: ps.length };
     for (const x of ps) {
-      const v = +x.unrealizedPnl?.balances || 0, un = x.unrealizedPnl || {};
-      // Fee terkumpul = fee yang sudah diklaim (allTimeFees) + fee yang masih nempel di posisi.
-      p.fee += (+x.allTimeFees?.total?.usd || 0) + (+un.unclaimedFeeTokenX?.usd || 0) + (+un.unclaimedFeeTokenY?.usd || 0);
-      p.feeSol += (+x.allTimeFees?.total?.sol || 0) + (+un.unclaimedFeeTokenX?.amountSol || 0) + (+un.unclaimedFeeTokenY?.amountSol || 0);
-      p.val += v;
-      p.fpt += (+x.feePerTvl24h || 0) * v;
-      p.open = Math.min(p.open, x.createdAt * 1000);
+      if (pro) {
+        const un = x.unrealized_pnl || {}, v = +un.balances || 0;
+        p.fee += (+x.all_time_fees?.total?.usd || 0) + (+un.unclaimed_fee_token_x?.usd || 0) + (+un.unclaimed_fee_token_y?.usd || 0);
+        p.feeSol += (+x.all_time_fees?.total?.sol || 0) + (+un.unclaimed_fee_token_x?.amount_sol || 0) + (+un.unclaimed_fee_token_y?.amount_sol || 0);
+        p.val += v;
+        p.fpt += (+x.fee_per_tvl_24h || 0) * v;
+        p.open = Math.min(p.open, (x.created_at || 0) * 1000);
+      } else {
+        const v = +x.unrealizedPnl?.balances || 0, un = x.unrealizedPnl || {};
+        // Fee terkumpul = fee yang sudah diklaim (allTimeFees) + fee yang masih nempel di posisi.
+        p.fee += (+x.allTimeFees?.total?.usd || 0) + (+un.unclaimedFeeTokenX?.usd || 0) + (+un.unclaimedFeeTokenY?.usd || 0);
+        p.feeSol += (+x.allTimeFees?.total?.sol || 0) + (+un.unclaimedFeeTokenX?.amountSol || 0) + (+un.unclaimedFeeTokenY?.amountSol || 0);
+        p.val += v;
+        p.fpt += (+x.feePerTvl24h || 0) * v;
+        p.open = Math.min(p.open, x.createdAt * 1000);
+      }
     }
     p.fpt = p.val ? p.fpt / p.val : 0; // persen per 24 jam
   }
@@ -489,17 +600,24 @@ const poolCache = new Map();
 export async function getPool(addr) {
   const c = poolCache.get(addr);
   if (c && Date.now() - c.at < 60000) return c.p;
-  const j = await jget(DATAPI + "pools/" + addr);
-  const n = (v) => (v != null && isFinite(+v) ? +v : null);
-  const p = {
-    x: j.token_x?.symbol, y: j.token_y?.symbol, px: +j.current_price || null, bin: j.pool_config?.bin_step,
-    vol24: n(j.volume?.["24h"]), vol1: n(j.volume?.["1h"]), tvl: n(j.tvl), fee24: n(j.fees?.["24h"]), apr: n(j.apr), volAll: n(j.cumulative_metrics?.volume), at: n(j.created_at),
-    dx: j.token_x?.decimals, dy: j.token_y?.decimals, ux: n(j.token_x?.price), uy: n(j.token_y?.price),
-    // Tarif swap efektif 24 jam (termasuk fee dinamis dan bagian protokol), cadangannya fee dasar pool.
-    swapFee: j.volume?.["24h"] > 0 && j.fees?.["24h"] > 0 ? ((j.fees["24h"] + (j.protocol_fees?.["24h"] || 0)) / j.volume["24h"]) * 100 : n(j.pool_config?.base_fee_pct) || 0,
-  };
+  let p, mx, my;
+  try {
+    const j = await jget(DATAPI + "pools/" + addr);
+    const n = (v) => (v != null && isFinite(+v) ? +v : null);
+    p = {
+      x: j.token_x?.symbol, y: j.token_y?.symbol, px: +j.current_price || null, bin: j.pool_config?.bin_step,
+      vol24: n(j.volume?.["24h"]), vol1: n(j.volume?.["1h"]), tvl: n(j.tvl), fee24: n(j.fees?.["24h"]), apr: n(j.apr), volAll: n(j.cumulative_metrics?.volume), at: n(j.created_at),
+      dx: j.token_x?.decimals, dy: j.token_y?.decimals, ux: n(j.token_x?.price), uy: n(j.token_y?.price),
+      // Tarif swap efektif 24 jam (termasuk fee dinamis dan bagian protokol), cadangannya fee dasar pool.
+      swapFee: j.volume?.["24h"] > 0 && j.fees?.["24h"] > 0 ? ((j.fees["24h"] + (j.protocol_fees?.["24h"] || 0)) / j.volume["24h"]) * 100 : n(j.pool_config?.base_fee_pct) || 0,
+    };
+    mx = j.token_x?.address; my = j.token_y?.address;
+  } catch (e) {
+    const j = await jget(PROAPI + "pools/" + addr);
+    p = proPool(j); mx = p.mx; my = p.my;
+  }
   poolCache.set(addr, { at: Date.now(), p });
-  if (p.x) { st.pm[addr] = { x: p.x, y: p.y, mx: j.token_x?.address, my: j.token_y?.address }; loadIcons([j.token_x?.address, j.token_y?.address]); }
+  if (p.x) { st.pm[addr] = { x: p.x, y: p.y, mx, my, pro: !!p.pro }; loadIcons([mx, my]); }
   return p;
 }
 
@@ -510,6 +628,7 @@ export async function getBinLiq(addr) {
   const c = binLiqCache.get(addr);
   if (c && Date.now() - c.at < 60000) return c.v;
   const p = await getPool(addr), get = accGetter(rpc);
+  if (p.pro) { binLiqCache.set(addr, { at: Date.now(), v: null }); return null; }
   if (p.dx == null || p.dy == null || !(p.ux > 0) || !(p.uy > 0) || !p.bin || !p.px) throw new Error("pool");
   const pair = await get(addr);
   if (!pair) throw new Error("lbpair");
@@ -543,28 +662,55 @@ const poolRow = (j) => ({
   tvl: +j.tvl || 0, vol24: +j.volume?.["24h"] || 0, ftr: +j.fee_tvl_ratio?.["24h"] || 0, at: j.created_at,
 });
 const listCache = new Map();
+const poolScore = (kind, p) => (kind === "baru" ? p.at || 0 : kind === "top" ? p.ftr : p.vol24);
 // kind = id dari POOL_LISTS, atau teks bebas ("sol usdc", "jup", alamat token) untuk pencarian.
 export async function findPools(kind) {
   const c = listCache.get(kind);
   if (c && Date.now() - c.at < 60000) return c.rows;
   const preset = POOL_LISTS.find((l) => l[1] === kind);
   const q = new URLSearchParams({ page_size: "20", ...(preset ? preset[2] : { query: kind, sort_by: "volume_24h:desc" }) });
-  const j = await dget(DATAPI + "pools?" + q);
-  const rows = (j.data || []).filter((p) => !p.is_blacklisted).map(poolRow);
+  const [classic, pro] = await Promise.allSettled([dget(DATAPI + "pools?" + q), dget(PROAPI + "pools?" + q)]);
+  if (classic.status !== "fulfilled" && pro.status !== "fulfilled") throw classic.reason;
+  const rows = [
+    ...(classic.status === "fulfilled" ? (classic.value.data || []).filter((p) => !p.is_blacklisted).map(poolRow) : []),
+    ...(pro.status === "fulfilled" ? (pro.value.data || []).filter((p) => !p.is_blacklisted).map(proRow) : []),
+  ].sort((a, b) => poolScore(kind, b) - poolScore(kind, a)).slice(0, 20);
   listCache.set(kind, { at: Date.now(), rows });
   loadIcons(rows.flatMap((r) => [r.mx, r.my]));
   return rows;
 }
-// Ikon token dari API token Jupiter (datapi Meteora tidak punya), satu request untuk semua mint yang belum ada.
-// Hasil masuk st.ic (mint -> url, null = tidak ada) supaya daftar yang sudah tampil ikut terisi.
+// Ikon token dari API token Jupiter (datapi Meteora tidak punya). Hasil masuk st.ic
+// (mint -> url, null = tidak ada) supaya daftar yang sudah tampil ikut terisi.
+// Permintaan digabung dan diulang saat Jupiter membatasi laju (429), supaya logo tidak tertinggal huruf.
+const iconQ = new Set();
+let iconBusy = false;
+async function iconBatch(mints) {
+  for (let n = 0; ; n++) {
+    try {
+      const j = await jget("https://lite-api.jup.ag/tokens/v2/search?query=" + mints.join(","));
+      for (const t of j || []) if (t.icon) st.ic[t.id] = t.icon;
+      return;
+    } catch (e) {
+      if (n >= 4 || (typeof e === "number" && e !== 429 && e < 500)) {
+        for (const m of mints) delete st.ic[m];
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 700 * 2 ** n + Math.random() * 300));
+    }
+  }
+}
 export async function loadIcons(mints) {
-  const need = [...new Set(mints)].filter((m) => m && !(m in st.ic));
-  if (!need.length) return;
-  for (const m of need) st.ic[m] = null;
+  for (const m of new Set(mints)) if (m && !(m in st.ic)) { st.ic[m] = null; iconQ.add(m); }
+  if (iconBusy || !iconQ.size) return;
+  iconBusy = true;
   try {
-    const j = await jget("https://lite-api.jup.ag/tokens/v2/search?query=" + need.join(","));
-    for (const t of j || []) if (t.icon) st.ic[t.id] = t.icon;
-  } catch (_) { for (const m of need) delete st.ic[m]; }
+    while (iconQ.size) {
+      const batch = [...iconQ].slice(0, 20);
+      for (const m of batch) iconQ.delete(m);
+      await iconBatch(batch);
+      if (iconQ.size) await new Promise((r) => setTimeout(r, 250));
+    }
+  } finally { iconBusy = false; }
 }
 // Buka halaman grafik pool dan catat di st.recent (terbaru dulu, maks 5, disimpan di localStorage).
 export function openPool(p) {

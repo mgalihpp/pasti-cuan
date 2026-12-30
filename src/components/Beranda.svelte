@@ -96,7 +96,7 @@
     <a class="t" href={q0 ? "#grafik-" + q0.addr : null}>
       <small>Posisi aktif{#if pls.length}<span class="n">{pls.length}</span>{/if}{#if q0}<span class="chev" aria-hidden="true">›</span>{/if}</small>
       <b class="num"><span class:sk={!have}>{@html IC_SOL}<Roll value={have ? mask(fmt(dlSol(), 3)) : "--"} /></span></b>
-      <em class="num">{#if q0}<span class="st" class:off={q0.out}></span>{q0.x}/{q0.y}&nbsp;<span class={cls(pnlPos)}>{mask((pnlPos >= 0 ? "+" : "−") + fmt(Math.abs(pnlPos), 3))}</span>{:else if have}0{/if}</em>
+      <em class="num">{#if q0}<span class="st" class:off={q0.out}></span>{q0.x}/{q0.y}{#if q0.pro}&nbsp;· DLMM Pro{/if}&nbsp;<span class={cls(pnlPos)}>{mask((pnlPos >= 0 ? "+" : "−") + fmt(Math.abs(pnlPos), 3))}</span>{:else if have}0{/if}</em>
       {#if mb}<span class="bn" style:--n={mb.cols.length} aria-hidden="true">
         {#each mb.cols as c, i}<i class="{c.kind} mo-gy" style:--b={i / mb.cols.length} style:--ys={c.ys + "%"} style:height={mb.height(c) + "%"}></i>{/each}
         {#if mb.active != null}<b class="bin-active" class:off={mb.out} style:left={mb.active + "%"}></b>{/if}

@@ -1,7 +1,7 @@
 <script>
   // Kartu posisi DLMM bergaya halaman "My Positions" Meteora:
   // range harga, PnL, likuiditas, fee belum klaim, lalu grafik bin dengan penanda harga pool.
-  import { mask } from "../lib/store.svelte.js";
+  import { mask, st } from "../lib/store.svelte.js";
   import { fmt, cls, pxParts } from "../lib/logic.js";
   import { IC_SOL } from "../lib/icons.js";
   import { marquee } from "../lib/marquee.js";
@@ -9,7 +9,9 @@
 
   let { q, nolink = false } = $props();
 
-  const step = $derived(q.bin || 0);
+  const step = $derived(q.pro ? 1 : q.bin || 0);
+  const unit = $derived(q.pro ? "tick" : "bin");
+  const gap = $derived(q.pro ? q.spacing : q.bin);
   const act = $derived(q.act ?? null);
   const bins = $derived(q.bins || []);
   const has = $derived(bins.length > 0);
@@ -78,7 +80,7 @@
 </script>
 
 {#snippet ico(k, c)}
-  {@const src = q["i" + k]}
+  {@const src = q["i" + k] || st.ic[q["m" + k]]}
   {@const sym = q[k] || "?"}
   <i class={c}>{#if src && !bad[k]}<img {src} alt="" loading="lazy" onerror={() => (bad = { ...bad, [k]: true })} />{:else}{sym.slice(0, 1)}{/if}</i>
 {/snippet}
@@ -96,13 +98,14 @@
     {:else}
       <span class="tk" aria-hidden="true">{@render ico("x", "tx")}{@render ico("y", "ty")}</span>
       <b class="pair" use:marquee>{q.x}/{q.y}</b>
+      {#if q.pro}<span class="pro">DLMM Pro</span>{/if}
     {/if}
     {#if has || q.out}<span class="st" class:off={q.out || out}><i></i>{q.out || out ? "Luar range" : "Dalam range"}</span>{:else if pend}<span class="st sk">Dalam range</span>{/if}
     {#if link}<svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>{/if}
   </div>
 
   <div class="rng num" use:marquee>
-    {#if has && minP != null}{@render price(minP)} – {@render price(maxP)}<span class="mut">&nbsp;·&nbsp;{nBin} bin&nbsp;·&nbsp;step {step}</span>{:else if pend}<span class="sk">0.0000 – 0.0000 · 00 bin · step 00</span>{:else}&nbsp;{/if}
+    {#if has && minP != null}{@render price(minP)} – {@render price(maxP)}<span class="mut">&nbsp;·&nbsp;{nBin} {unit}{#if gap}&nbsp;·&nbsp;{q.pro ? "spacing" : "step"} {gap}{/if}</span>{:else if pend}<span class="sk">0.0000 – 0.0000 · 00 bin · step 00</span>{:else}&nbsp;{/if}
   </div>
 
   <div class="st3" data-mo>
@@ -149,7 +152,7 @@
   {/if}
 
   {#if has}
-    <div class="ch" role="img" aria-label="Sebaran {nBin} bin, harga pool {out ? (out < 0 ? 'di bawah' : 'di atas') + ' range' : 'di dalam range'}">
+    <div class="ch" role="img" aria-label="Sebaran {nBin} {unit}, harga pool {out ? (out < 0 ? 'di bawah' : 'di atas') + ' range' : 'di dalam range'}">
       {#if act != null && hPx != null}
         <span class="tipx mo-glide" style:transform="translateX({hPos}%)"><span class="tip num" class:off={out && !hc}>{@render price(hPx)}{#if hc}<small>{hAct ? "aktif" : sg(pctOf(hc.s))}{#if hc.v > 0} · {fmt(hc.v, 3)} SOL{/if}</small>{/if}</span></span>
       {/if}
@@ -173,6 +176,7 @@
   .tk .tx { left: 0; z-index: 1; background: var(--tx); }
   .tk .ty { left: 14px; background: linear-gradient(135deg, #9945FF, #14F195); }
   .pair { font-size: 16px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pro { flex: none; font-size: 10px; font-weight: 650; letter-spacing: .02em; padding: 2px 6px; border-radius: 99px; }
   .st { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 99px; background: rgba(48, 209, 88, .14); color: #7ee79a; white-space: nowrap; }
   .st i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .st:not(.off) i { animation: p 2s infinite; }

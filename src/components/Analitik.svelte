@@ -149,6 +149,7 @@
   let rebal = $state(false);
   let nb = $state(69);
   const nBin = $derived(Math.max(1, Math.min(1400, Math.round(+nb) || 1)));
+  const unit = $derived(info?.pro ? "tick" : "bin");
   let amt = $state(curOk() ? "15000000" : "1000");
   // Rupiah: titik = pemisah ribuan, tanpa desimal. Dolar: koma = pemisah ribuan.
   const dep = $derived.by(() => { const v = +String(amt).replace(curOk() ? /\D/g : /[^\d.]/g, ""); return v > 0 ? (curOk() ? v / st.FX.idr : v) : 0; });
@@ -200,7 +201,7 @@
     if (short && fineErr) return "Data 5 menit pool ini gagal dimuat. Coba lagi sebentar.";
     if (!px || !hist || !info || binLiq === undefined || (short && !fine)) return null;
     if (!px.length) return "Pool ini belum punya riwayat harga.";
-    if (!info.bin) return "Ukuran bin pool ini belum ketahuan.";
+    if (!info.bin) return "Ukuran " + unit + " pool ini belum ketahuan.";
     if (px.length < 24) return `Pool ini baru jalan ${umur(px.length * HR)}. Simulasinya butuh data minimal 24 jam, tunggu bentar lagi ya.`;
     if (px.length < lama) return `Data pool ini baru ${umur(px.length * HR)}, belum cukup buat posisi ${lama / 24} hari. Coba pilih yang lebih pendek.`;
     return "Simulasinya belum bisa jalan di pool ini.";
@@ -307,7 +308,7 @@
     <i class="ra" style="color:{verdict ? verdict[1] : 'var(--pc-text-3)'}" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg></i>
     <span class="m">
       <b>Simulasi LP</b>
-      <small><span class:sk={!verdict && !simWhy} style:color={verdict?.[1]}><Swap text={verdict ? verdict[0] : simWhy ? "Belum bisa dihitung" : "Memuat simulasi"} /></span> · {nBin} bin</small>
+      <small><span class:sk={!verdict && !simWhy} style:color={verdict?.[1]}><Swap text={verdict ? verdict[0] : simWhy ? "Belum bisa dihitung" : "Memuat simulasi"} /></span> · {nBin} {unit}</small>
     </span>
     <span class="v num"><span class="rk-pill {sim ? (sim.netDay >= 0 ? 'up' : 'dn') : ''}" class:sk={!sim && !simWhy}><Roll pop value={sim ? (sim.netDay >= 0 ? "+" : "-") + money(Math.abs(sim.netDay)) : simWhy ? "--" : "+$0.00"} /></span><small>per hari</small></span>
     <span class="chev" class:open={simOpen} aria-hidden="true">›</span>
@@ -317,14 +318,14 @@
       <label class="amt"><span>Setoran</span><i>{curOk() ? "Rp" : "$"}</i>
         <input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Jumlah setoran" style:width="{Math.max(1, String(amt).length) + 0.6}ch" bind:value={amt} onfocus={(e) => e.currentTarget.select()} /></label>
       <div class="bins">
-        <span>Jumlah bin</span>
+        <span>Jumlah {unit}</span>
         <div class="stp">
-          <button type="button" aria-label="Kurangi bin" onclick={() => (nb = Math.max(1, nBin - 1))}>−</button>
-          <input type="text" inputmode="numeric" aria-label="Jumlah bin" bind:value={nb} onfocus={(e) => e.currentTarget.select()} onblur={() => (nb = nBin)} />
-          <button type="button" aria-label="Tambah bin" onclick={() => (nb = Math.min(1400, nBin + 1))}>+</button>
+          <button type="button" aria-label={"Kurangi " + unit} onclick={() => (nb = Math.max(1, nBin - 1))}>−</button>
+          <input type="text" inputmode="numeric" aria-label={"Jumlah " + unit} bind:value={nb} onfocus={(e) => e.currentTarget.select()} onblur={() => (nb = nBin)} />
+          <button type="button" aria-label={"Tambah " + unit} onclick={() => (nb = Math.min(1400, nBin + 1))}>+</button>
         </div>
       </div>
-      <div class="presets">{#each BIN_PRESET as b}<button type="button" class:on={nBin === b} onclick={() => (nb = b)}>{b} bin</button>{/each}
+      <div class="presets">{#each BIN_PRESET as b}<button type="button" class:on={nBin === b} onclick={() => (nb = b)}>{b} {unit}</button>{/each}
         <small class="num" class:sk={!rp}>{rp ? (rp[0] < 0 ? "−" : "+") + fmt(Math.abs(rp[0]), 1) + "% s/d " + (rp[1] < 0 ? "−" : "+") + fmt(Math.abs(rp[1]), 1) + "%" : "−00.0% s/d +00.0%"}</small></div>
       <Pills label="Bentuk" items={SHAPES} value={shape} onpick={(v) => (shape = v)} />
       <Pills label="Sisi range" items={SIDES} value={side} onpick={(v) => (side = v)} />

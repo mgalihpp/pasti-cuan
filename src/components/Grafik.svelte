@@ -23,6 +23,7 @@
   let info = $state(null); // cadangan nama token kalau posisi belum/tidak termuat
   const sx = $derived(q?.x || info?.x || st.pm[arg]?.x || "");
   const sy = $derived(q?.y || info?.y || st.pm[arg]?.y || "");
+  const isPro = $derived(!!(q?.pro || info?.pro || st.pm[arg]?.pro));
   const ix = $derived(q?.ix || st.ic[st.pm[arg]?.mx] || null);
   const iy = $derived(q?.iy || st.ic[st.pm[arg]?.my] || null);
   let bad = $state({});
@@ -106,7 +107,7 @@
   const band = $derived.by(() => {
     if (!q?.bins?.length || q.px == null || q.act == null) return null;
     const lo = Math.min(...q.bins.map((b) => b.lo)), hi = Math.max(...q.bins.map((b) => b.hi));
-    const px = (id) => q.px * Math.pow(1 + (q.bin || 0) / 10000, id - q.act);
+    const px = (id) => q.px * Math.pow(1 + (q.pro ? 1 : q.bin || 0) / 10000, id - q.act);
     return { a: px(lo), b: px(hi) };
   });
 
@@ -195,7 +196,7 @@
     <span class="tk" aria-hidden="true">
       <i class="tx">{#if ix && !bad.x}<img src={ix} alt="" onerror={() => (bad = { ...bad, x: true })} />{:else}{sx.slice(0, 1)}{/if}</i>
       <i class="ty">{#if iy && !bad.y}<img src={iy} alt="" onerror={() => (bad = { ...bad, y: true })} />{:else}{sy.slice(0, 1)}{/if}</i>
-    </span><h1 use:marquee>{sx}/{sy}</h1>
+    </span><h1 use:marquee>{sx}/{sy}</h1>{#if isPro}<span class="pro">DLMM Pro</span>{/if}
   {:else}
     <span class="tk sk-box" aria-hidden="true"></span><h1><span class="sk">TOKEN/SOL</span></h1>
   {/if}
@@ -311,6 +312,7 @@
   .lt { padding-top: 0; }
   .tt { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .tt h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pro { flex: none; font-size: 11px; font-weight: 650; letter-spacing: .02em; padding: 3px 7px; border-radius: 99px; }
   .tk { position: relative; width: 50px; height: 32px; flex: none; }
   .tk.one { width: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--pc-surface-1); animation: mo-spin .55s var(--mo-out) backwards; }
   .tk.one :global(svg.ic) { width: 18px; height: 18px; margin: 0; }

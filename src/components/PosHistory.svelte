@@ -88,7 +88,7 @@
 </script>
 
 {#snippet ico(x, k)}
-  {@const src = x["i" + k]}
+  {@const src = x["i" + k] || st.ic[x["m" + k]]}
   {@const sym = x[k] || "?"}
   <i class={k}>{#if src && !bad[src]}<img {src} alt="" loading="lazy" onerror={() => (bad = { ...bad, [src]: true })} />{:else}{sym.slice(0, 1)}{/if}</i>
 {/snippet}
@@ -219,10 +219,10 @@
       <div class="card" data-mo={gi < 2 ? "rows" : "scroll"}>
         {#if g.rows}
           {#each g.rows as x (x.id)}
-            <a class="pr" href={"https://app.meteora.ag/dlmm/" + x.pool} target="_blank" rel="noopener" aria-label="{x.x}/{x.y}, {sol(x.sol)} SOL">
+            <a class="pr" href={(x.pro ? "https://www.meteora.ag/dlmm-pro/" : "https://app.meteora.ag/dlmm/") + x.pool} target="_blank" rel="noopener" aria-label="{x.x}/{x.y}{x.pro ? ', DLMM Pro' : ''}, {sol(x.sol)} SOL">
               <span class="tk" aria-hidden="true">{@render ico(x, "x")}{@render ico(x, "y")}</span>
               <span class="pm">
-                <b use:marquee>{x.x}/{x.y}</b>
+                <b use:marquee>{x.x}/{x.y}{#if x.pro}<span class="pro">DLMM Pro</span>{/if}</b>
                 <small class="num" use:marquee>{wibAt(x.close).slice(11, 16)} · {dur(x.close - x.open)}</small>
               </span>
               <span class="pv num">
@@ -327,6 +327,7 @@
   .tk :global(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
   .pm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .pm b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pro { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 650; letter-spacing: .02em; padding: 1px 6px; border-radius: 99px; vertical-align: 1px; }
   .pm small, .pv small { font-size: 12px; color: var(--pc-text-2); margin-top: 2px; }
   .pv { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
   .pv b { font-size: 15px; font-weight: 600; }

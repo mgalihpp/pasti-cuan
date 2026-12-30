@@ -405,5 +405,16 @@
   "dep": 0,
   "auto": true,
   "note": "Otomatis: wallet 15.1109 + wSOL HawkFi 0.0000 + USDC 0.00 + posisi DLMM 0.0000 + fee 0.0000 + rent posisi 0.0000 SOL"
+ },
+ {
+  "d": "2026-12-30",
+  "sol": 14.188843209,
+  "price": 59.99087577295252,
+  "usd": 851.20113031302,
+  "pnlD": -51.04035574455622,
+  "pnlT": -15.111115816293506,
+  "dep": 0,
+  "auto": true,
+  "note": "Otomatis: wallet 14.1888 + wSOL HawkFi 0.0000 + USDC 0.00 + posisi DLMM 0.0000 + fee 0.0000 + rent posisi 0.0000 SOL"
  }
 ]
